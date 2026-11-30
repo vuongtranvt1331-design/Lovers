@@ -100,6 +100,10 @@ export const DAILY_WATER_MAX_PER_PROFILE = Math.max(...Object.values(DAILY_WATER
 export const DAILY_WATER_MAX = Object.values(DAILY_WATER_MAX_BY_PROFILE).reduce((sum, maximum) => sum + maximum, 0);
 export const STAGE_TARGETS = [62, 72, 82, 92, 102, 112, 122, 132, Math.ceil(DAILY_WATER_MAX * STAGE_MAINTENANCE_RATIO)];
 
+export function stageTarget(stage, growthDays) {
+  const index = stage - 1;
+  return STAGE_TARGETS[index] + STAGE_DAILY_INCREASES[index] * growthDays;
+}
 
 const spriteRoot = new URL("../assets/sprites/", import.meta.url);
 

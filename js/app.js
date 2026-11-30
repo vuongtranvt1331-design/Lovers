@@ -1,22 +1,22 @@
 import {
   ACTIVITY_GROUPS, ACTIVITY_TITLES, canSelectActivity, DAILY_QUESTS,
-  STAGE_TARGETS, STAGE_DAILY_INCREASES, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_PROGRESSION_DAYS,
+  STAGE_TARGETS, STAGE_DAILY_INCREASES, stageTarget, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_PROGRESSION_DAYS,
   DAILY_WATER_MAX_BY_PROFILE, DAILY_WATER_MAX, WATER_REWARDS, WATER_ACTIVITY_MINUTES,
-} from "./catalog.js?v=pocket-ios-5";
+} from "./catalog.js?v=pocket-ios-6";
 import { AudioEngine } from "./audio.js";
-import { CanvasRenderer, AnimationManager } from "./canvasRenderer.js?v=pocket-ios-5";
-import { FocusState } from "./state.js?v=pocket-ios-5";
-import { Timeline } from "./timeline.js?v=pocket-ios-5";
-import { createQuestDrawer } from "./quests.js?v=pocket-ios-5";
-import { createNotesDrawer } from "./notes.js?v=pocket-ios-5";
-import { PocketDB } from "./db.js?v=pocket-ios-5";
+import { CanvasRenderer, AnimationManager } from "./canvasRenderer.js?v=pocket-ios-6";
+import { FocusState } from "./state.js?v=pocket-ios-6";
+import { Timeline } from "./timeline.js?v=pocket-ios-6";
+import { createQuestDrawer } from "./quests.js?v=pocket-ios-6";
+import { createNotesDrawer } from "./notes.js?v=pocket-ios-6";
+import { PocketDB } from "./db.js?v=pocket-ios-6";
 import { offsetDay } from "./gameTime.js";
 
 const FocusUI = (() => {
   const byId = id => document.getElementById(id);
   const ui = Object.fromEntries([
     "appDate", "activeProfileName", "profileButton", "profileDialog", "profileClose", "choosePPA",
-    "chooseTBV", "plantCanvas", "plantPoke", "plantStage", "plantStageNumber", "plantStageName", "plantStatus", "partnerWater",
+    "chooseTBV", "plantCanvas", "plantPoke", "plantStageNumber", "plantStageName", "plantStatus", "partnerWater",
     "ownWater", "waterTotal", "waterTarget", "waterPartnerBar", "waterOwnBar", "rulesDialog", "rulesClose",
     "plantHelp", "plantGallery", "plantGalleryClose", "plantGalleryGrid", "rulesStreak", "galleryStreak",
     "ruleSleep", "ruleStudy", "ruleFocus", "ruleSport", "ruleChores", "ruleDailyActivities",
@@ -243,10 +243,6 @@ const FocusUI = (() => {
     }
   }
 
-  function stageTarget(index, growthDays) {
-    return STAGE_TARGETS[index] + STAGE_DAILY_INCREASES[index] * growthDays;
-  }
-
   function renderStreak(plant, total, currentDay = plant.date === FocusState.today()) {
     const settled = plant.streakDays;
     const todayMet = currentDay && total >= plant.targetDrops;
@@ -261,7 +257,7 @@ const FocusUI = (() => {
         + " với mốc " + STAGE_TARGETS[stage] + " giọt.";
     } else if (todayMet) {
       const growthDays = Math.min(STAGE_GROWTH_DAY_CAP, (plant.stageGrowthDays ?? 0) + 1);
-      const tomorrow = stageTarget(stage - 1, growthDays);
+      const tomorrow = stageTarget(stage, growthDays);
       ui.streakHint.textContent = "Đủ nước hôm nay · mốc ngày mai " + tomorrow + " giọt từ 00:00.";
     } else if (plant.shieldAvailable) {
       ui.streakHint.textContent = "🛡️ Có 1 khiên bảo vệ tiến độ.";
@@ -326,7 +322,7 @@ const FocusUI = (() => {
           const label = document.createElement("small");
           const start = STAGE_TARGETS[index];
           const increase = STAGE_DAILY_INCREASES[index];
-          const end = stageTarget(index, STAGE_GROWTH_DAY_CAP);
+          const end = stageTarget(index + 1, STAGE_GROWTH_DAY_CAP);
           label.textContent = dry ? "Héo" : increase
             ? start + "–" + end + " giọt · +" + increase + " sau mỗi ngày đủ nước"
             : start + " giọt mỗi ngày";

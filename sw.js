@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const VERSION = 'pocket-ios-5';
+const VERSION = 'pocket-ios-6';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
@@ -19,7 +19,7 @@ const SHELL_JS = ['app', 'audio', 'canvasRenderer', 'catalog', 'db', 'focusNote'
 const SHELL_CSS = ['style', 'components', 'modals', 'notes', 'pwa'].map(name => 'css/' + name + '.css');
 const SHELL_FILES = ['index.html', 'manifest.webmanifest', ...SHELL_JS, ...SHELL_CSS,
   'assets/icons/icon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
-  'assets/icons/apple-touch-icon.png'];
+  'assets/icons/apple-touch-icon.png', 'assets/sprites/fallback.png'];
 const OPTIONAL_IMAGES = ['assets/notes/ppa.png', 'assets/notes/tbv.png',
   'assets/sprites/ppa/ppa_home_idle_sheet.png', 'assets/sprites/tbv/tbv_home_idle_sheet.png',
   'assets/sprites/bonsai/bonsai_stage_01_healthy_strip.png', 'assets/sprites/bonsai/bonsai_stage_01_dry.png'];

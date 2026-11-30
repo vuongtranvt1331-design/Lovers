@@ -1,6 +1,6 @@
-import { ACTIVITY_GROUPS, ACTIVITY_TITLES } from "./catalog.js?v=pocket-ios-5";
-import { CanvasRenderer } from "./canvasRenderer.js?v=pocket-ios-5";
-import { FocusState } from "./state.js?v=pocket-ios-5";
+import { ACTIVITY_GROUPS, ACTIVITY_TITLES } from "./catalog.js?v=pocket-ios-6";
+import { CanvasRenderer } from "./canvasRenderer.js?v=pocket-ios-6";
+import { FocusState } from "./state.js?v=pocket-ios-6";
 import { DAY_MS, dateStart, GAME_TIME_ZONE, offsetDay, today } from "./gameTime.js";
 
 export const Timeline = (() => {

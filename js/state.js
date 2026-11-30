@@ -1,6 +1,6 @@
-import { BALANCE_VERSION, canSelectActivity, DAILY_QUESTS, DAILY_WATER_MAX, STAGE_DAILY_INCREASES, STAGE_GROWTH_DAY_CAP,
-  STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js?v=pocket-ios-5';
-import { PocketDB } from './db.js?v=pocket-ios-5';
+import { BALANCE_VERSION, canSelectActivity, DAILY_QUESTS, DAILY_WATER_MAX, stageTarget, STAGE_GROWTH_DAY_CAP,
+  STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js?v=pocket-ios-6';
+import { PocketDB } from './db.js?v=pocket-ios-6';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, offsetDay, timestamp, today } from './gameTime.js';
 
 export const FocusState = (() => {
@@ -44,7 +44,6 @@ export const FocusState = (() => {
   const bounded = (value, fallback, max = Number.MAX_SAFE_INTEGER) =>
     Number.isFinite(value) ? Math.min(max, Math.max(0, Math.trunc(value))) : fallback;
   const ruleFor = activity => activityRules.get(activity);
-  const stageTarget = (stage, growthDays) => STAGE_TARGETS[stage - 1] + STAGE_DAILY_INCREASES[stage - 1] * growthDays;
   const carryLimit = rule => Math.max(rule.minutes, rule.previousMinutes, rule.legacyMinutes ?? 0) * MINUTE - 1;
   const targetReward = (rule, plant) => rule.targetShare == null
     ? rule.reward : Math.ceil(plant.targetDrops * rule.targetShare);
