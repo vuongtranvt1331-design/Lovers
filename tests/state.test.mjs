@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { ACTIVITY_TITLES, BALANCE_VERSION, DAILY_WATER_MAX, DAILY_WATER_MAX_BY_PROFILE, DAILY_WATER_MAX_PER_PROFILE, spriteURL,
   STAGE_DAILY_INCREASES, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_TARGETS } from '../js/catalog.js';
-import { PocketDB, splitLog } from '../js/db.js?v=pocket-ios-7';
+import { PocketDB, splitLog } from '../js/db.js?v=pocket-ios-8';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, today } from '../js/gameTime.js';
 import { FocusState } from '../js/state.js';
 import { FocusState as PeerState } from '../js/state.js?peer';
@@ -899,6 +899,22 @@ test('sleep is wake-only and long sessions cannot create a history span above 24
   const intervals = logs.filter(entry => entry.kind === 'activity' && entry.user === 'ppa');
   assert(intervals.every(entry => entry.durationMinutes <= 24 * 60));
   assert.equal(intervals.reduce((sum, entry) => sum + entry.durationMinutes, 0), 24 * 60 + 1);
+});
+
+test('waking after several days saves the activity and timestamps its reward on the wake date', async () => {
+  await FocusState.open(noon);
+  await FocusState.changeActivity('tbv', 'home_sleeping', noon);
+  const wake = noon + 6 * DAY_MS + MINUTE;
+  await FocusState.refresh(wake);
+  assert.equal(await FocusState.changeActivity('tbv', 'home_idle', wake), true);
+  assert.equal(FocusState.data.users.tbv.currentActivity, 'home_idle');
+  assert.equal(FocusState.data.users.tbv.waterDropsAvailable, 10);
+  const credit = logs.filter(log => log.awardedWater > 0);
+  assert.equal(credit.length, 1);
+  assert.equal(credit[0].dateStr, today(wake));
+  assert.equal(today(credit[0].startTimestamp), today(wake));
+  assert.equal(credit[0].durationMinutes, 0);
+  assert(credit[0].endTimestamp <= wake);
 });
 
 test('sleep pays only the first eligible wake from cumulative same-day sleep', async () => {

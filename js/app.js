@@ -2,14 +2,14 @@ import {
   ACTIVITY_GROUPS, ACTIVITY_TITLES, canSelectActivity, DAILY_QUESTS,
   STAGE_TARGETS, STAGE_DAILY_INCREASES, stageTarget, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_PROGRESSION_DAYS,
   DAILY_WATER_MAX_BY_PROFILE, DAILY_WATER_MAX, WATER_REWARDS, WATER_ACTIVITY_MINUTES,
-} from "./catalog.js?v=pocket-ios-7";
+} from "./catalog.js?v=pocket-ios-8";
 import { AudioEngine } from "./audio.js";
-import { CanvasRenderer, AnimationManager } from "./canvasRenderer.js?v=pocket-ios-7";
-import { FocusState } from "./state.js?v=pocket-ios-7";
-import { Timeline } from "./timeline.js?v=pocket-ios-7";
-import { createQuestDrawer } from "./quests.js?v=pocket-ios-7";
-import { createNotesDrawer } from "./notes.js?v=pocket-ios-7";
-import { PocketDB } from "./db.js?v=pocket-ios-7";
+import { CanvasRenderer, AnimationManager } from "./canvasRenderer.js?v=pocket-ios-8";
+import { FocusState } from "./state.js?v=pocket-ios-8";
+import { Timeline } from "./timeline.js?v=pocket-ios-8";
+import { createQuestDrawer } from "./quests.js?v=pocket-ios-8";
+import { createNotesDrawer } from "./notes.js?v=pocket-ios-8";
+import { PocketDB } from "./db.js?v=pocket-ios-8";
 import { offsetDay } from "./gameTime.js";
 
 const FocusUI = (() => {

@@ -171,10 +171,10 @@ export function splitLog(entry, revision) {
     });
     startTimestamp = endTimestamp;
   }
-  // A reward at exactly midnight belongs to the new day, even when the
-  // underlying activity interval ends there and has no new-day segment.
+  // A reward can be credited after the logged interval ends. For example,
+  // a long sleep is credited on wake-up, but its reward interval caps at 24h.
   if (entry.waterDrops && entry.creditDate && !segments.some(segment => segment.dateStr === entry.creditDate)) {
-    const end = entry.endTimestamp;
+    const end = Math.max(entry.endTimestamp, dateStart(entry.creditDate));
     segments.push({
       ...entry, id: entry.id + '_' + entry.creditDate, sessionLogId: entry.id,
       dateStr: entry.creditDate, date: entry.creditDate, startTimestamp: end,
