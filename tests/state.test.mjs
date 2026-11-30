@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { ACTIVITY_TITLES, BALANCE_VERSION, DAILY_WATER_MAX, DAILY_WATER_MAX_BY_PROFILE, DAILY_WATER_MAX_PER_PROFILE, spriteURL,
   STAGE_DAILY_INCREASES, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_TARGETS } from '../js/catalog.js';
-import { PocketDB, splitLog } from '../js/db.js?v=pocket-ios-6';
+import { PocketDB, splitLog } from '../js/db.js?v=pocket-ios-7';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, today } from '../js/gameTime.js';
 import { FocusState } from '../js/state.js';
 import { FocusState as PeerState } from '../js/state.js?peer';
@@ -78,7 +78,7 @@ test('profile-specific leisure sessions preserve their own timers and history', 
   const activities = [
     ['ppa', 'tbv', 'home_play_with_cofi', 'Chơi với Cofi', 'care'],
     ['tbv', 'ppa', 'home_football', 'Xem bóng đá', null],
-    ['ppa', 'tbv', 'travel_thailand', 'Đi chơi Thái Lan', 'thailand'],
+    ['ppa', 'tbv', 'travel_thailand', 'Đi chơi Thái Lan', null],
   ];
   for (const [index, [owner, other, activity, title, category]] of activities.entries()) {
     const start = noon + index * 30 * MINUTE;
@@ -212,36 +212,37 @@ test('new activities grant the listed reward with cumulative time and group caps
   assert.equal(FocusState.data.users.ppa.waterDropsToday, 0);
 });
 
-test('PPA earns a rounded half of the completion-day quota after five hours in Thailand', async () => {
-  room.plant = { date: day, balanceVersion: BALANCE_VERSION, currentStage: 1,
-    waterHistoryByDate: { [day]: { ppa: 31, tbv: 31 } } };
+test('Thailand remains selectable and logs time across midnight without earning water', async () => {
   const start = midnight - 120 * MINUTE;
   const due = start + 300 * MINUTE;
   await FocusState.open(start);
   assert.equal(await FocusState.changeActivity('tbv', 'travel_thailand', start), false);
   await FocusState.changeActivity('ppa', 'travel_thailand', start);
-  assert.equal(FocusState.activityRewardStatus('ppa', 'travel_thailand', start).expected, 31);
-  await FocusState.refresh(due - 1);
-  assert.equal(FocusState.data.plant.targetDrops, 63);
-  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
+  assert.equal(FocusState.activityRewardStatus('ppa', 'travel_thailand', start).eligible, false);
   await Promise.all([FocusState.refresh(due), PeerState.refresh(due)]);
-  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 32);
+  assert.equal(FocusState.elapsedMs('ppa', due), 300 * MINUTE);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
   assert.equal(FocusState.data.users.ppa.waterDropsToday, 0);
-  await FocusState.changeActivity('ppa', 'home_idle', due + MINUTE);
-  await FocusState.changeActivity('ppa', 'travel_thailand', due + 2 * MINUTE);
-  await FocusState.refresh(due + 302 * MINUTE);
-  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 32);
-  assert.equal(logs.filter(entry => entry.activity === 'travel_thailand' && entry.awardedWater > 0).length, 1);
+  await FocusState.changeActivity('ppa', 'home_idle', due);
+  assert.deepEqual(logs.filter(entry => entry.activity === 'travel_thailand')
+    .map(entry => [entry.dateStr, entry.durationMinutes, entry.awardedWater]), [
+    [day, 120, 0], [nextDay(day), 180, 0],
+  ]);
 });
 
-test('an already-running Thailand session can earn water on its first day after upgrade', async () => {
-  room.plant = { date: day, balanceVersion: BALANCE_VERSION };
+test('an old Thailand payout deadline is cancelled and prior water is retained', async () => {
+  const previous = '2026-11-06';
+  room.plant = { date: day, balanceVersion: BALANCE_VERSION, activityRewardRulesVersion: 1,
+    rewardHistoryByDate: { [previous]: { ppa: { thailand: 31 } } } };
   room.users.ppa = { currentActivity: 'travel_thailand', startTime: noon,
-    explicitSession: true, waterDate: day, nextRewardAt: null, rewardTargetMs: null };
+    explicitSession: true, waterDate: day, waterDropsAvailable: 8,
+    nextRewardAt: noon + 300 * MINUTE, rewardTargetMs: 300 * MINUTE };
   await FocusState.open(noon + 200 * MINUTE);
-  assert.equal(FocusState.data.users.ppa.nextRewardAt, noon + 300 * MINUTE);
+  assert.equal(FocusState.data.users.ppa.nextRewardAt, null);
   await FocusState.refresh(noon + 300 * MINUTE);
-  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 31);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 8);
+  assert.equal(FocusState.data.plant.rewardHistoryByDate[previous].ppa.thailand, 31);
+  assert.equal(FocusState.data.plant.activityRewardRulesVersion, 2);
 });
 
 test('a reward earned exactly at midnight retains its new-day ledger row', async () => {

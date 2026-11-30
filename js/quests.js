@@ -1,7 +1,7 @@
-import { DAILY_QUESTS } from "./catalog.js?v=pocket-ios-6";
-import { FocusState } from "./state.js?v=pocket-ios-6";
+import { DAILY_QUESTS } from "./catalog.js?v=pocket-ios-7";
+import { FocusState } from "./state.js?v=pocket-ios-7";
 import { AudioEngine } from "./audio.js";
-import { PocketDB } from "./db.js?v=pocket-ios-6";
+import { PocketDB } from "./db.js?v=pocket-ios-7";
 
 const questRoot = new URL("../assets/quests/", import.meta.url);
 

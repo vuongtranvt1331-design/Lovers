@@ -1,6 +1,6 @@
 import { BALANCE_VERSION, canSelectActivity, DAILY_QUESTS, DAILY_WATER_MAX, stageTarget, STAGE_GROWTH_DAY_CAP,
-  STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js?v=pocket-ios-6';
-import { PocketDB } from './db.js?v=pocket-ios-6';
+  STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js?v=pocket-ios-7';
+import { PocketDB } from './db.js?v=pocket-ios-7';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, offsetDay, timestamp, today } from './gameTime.js';
 
 export const FocusState = (() => {
@@ -18,7 +18,7 @@ export const FocusState = (() => {
   const REWARD_RECEIPT_VERSION = 1;
   const ACTIVITY_SCHEDULE_VERSION = 1;
   const AUTO_QUEST_VERSION = 1;
-  const ACTIVITY_REWARD_RULES_VERSION = 1;
+  const ACTIVITY_REWARD_RULES_VERSION = 2;
   const PREVIOUS_MAINTENANCE_TARGETS = [150, 153];
   const MAX_SETTLEMENT_EVENTS = 48;
   const SLEEP_TIERS = WATER_REWARDS.sleep.tiers;
@@ -45,8 +45,6 @@ export const FocusState = (() => {
     Number.isFinite(value) ? Math.min(max, Math.max(0, Math.trunc(value))) : fallback;
   const ruleFor = activity => activityRules.get(activity);
   const carryLimit = rule => Math.max(rule.minutes, rule.previousMinutes, rule.legacyMinutes ?? 0) * MINUTE - 1;
-  const targetReward = (rule, plant) => rule.targetShare == null
-    ? rule.reward : Math.ceil(plant.targetDrops * rule.targetShare);
   const legacyReward = activity => activity === 'out_running' ? 15 : 10;
   const userKey = value => {
     const key = typeof value === 'string' ? value.toLowerCase() : '';
@@ -146,6 +144,7 @@ export const FocusState = (() => {
     const pairedFocusThrough = explicitSession ? Math.max(startTime, timestamp(raw.pairedFocusThrough) ?? startTime) : null;
     const pairedFocusTodayMs = explicitSession ? bounded(raw.pairedFocusTodayMs,
       today(startTime) === today(pairedFocusThrough) ? pairedFocusMs : 0, pairedFocusMs) : 0;
+    const hasRewardReceipt = activity => ruleFor(activity) || (key === 'ppa' && activity === 'travel_thailand');
     return {
       id: key,
       user: key,
@@ -165,9 +164,9 @@ export const FocusState = (() => {
       rewardProgress,
       rewardTargetMs,
       activityRewardClaims: raw?.waterDate === day && raw?.activityRewardClaims
-        ? Object.fromEntries(Object.entries(raw.activityRewardClaims).filter(([activity, claimed]) => claimed === true && ruleFor(activity))) : {},
+        ? Object.fromEntries(Object.entries(raw.activityRewardClaims).filter(([activity, claimed]) => claimed === true && hasRewardReceipt(activity))) : {},
       activityRewardAmounts: raw?.waterDate === day && raw?.activityRewardAmounts
-        ? Object.fromEntries(Object.entries(raw.activityRewardAmounts).filter(([activity, amount]) => ruleFor(activity)
+        ? Object.fromEntries(Object.entries(raw.activityRewardAmounts).filter(([activity, amount]) => hasRewardReceipt(activity)
           && Number.isSafeInteger(amount) && amount > 0)) : {},
       activitySchedule,
       scheduleAnchorAt,
@@ -183,7 +182,7 @@ export const FocusState = (() => {
   }
 
   function categories(raw) {
-    return Object.fromEntries([...Object.keys(WATER_REWARDS), 'meal'].map(key => [key, bounded(raw?.[key], 0)]));
+    return Object.fromEntries([...Object.keys(WATER_REWARDS), 'meal', 'thailand'].map(key => [key, bounded(raw?.[key], 0)]));
   }
 
   function dayCategories(raw) {
@@ -630,7 +629,7 @@ export const FocusState = (() => {
           const carry = carriedIntoDeadline(user);
           const pairedMs = user.pairedFocusMs + (carry?.pairedMs ?? 0);
           const bonus = rule.pairGroup && pairedMs * 5 >= user.rewardTargetMs * 4;
-          const amount = bonus ? Math.ceil(rule.reward * 1.2) : targetReward(rule, draft.plant);
+          const amount = bonus ? Math.ceil(rule.reward * 1.2) : rule.reward;
           award(draft, user, rule, user.rewardBlockStartedAt, eventAt, amount, logs);
           user.activityRewardClaims[user.currentActivity] = true;
           delete user.rewardProgress[user.currentActivity];
@@ -804,7 +803,7 @@ export const FocusState = (() => {
     const day = today(instant);
     const claimed = user.waterDate === day && user.activityRewardClaims[activity] === true;
     const amount = user.waterDate === day ? user.activityRewardAmounts[activity] ?? 0 : 0;
-    let expected = targetReward(rule, state.plant);
+    let expected = rule.reward;
     if (rule.wakeOnly) {
       const carry = user.waterDate === day ? user.rewardProgress[activity]?.elapsedMs ?? 0 : 0;
       const elapsed = user.currentActivity === activity ? Math.max(0, instant - user.startTime) : 0;
@@ -1038,7 +1037,7 @@ export const FocusState = (() => {
       return {
         category: rule?.category ?? null,
         minutes: user?.rewardTargetMs != null ? user.rewardTargetMs / MINUTE : null,
-        reward: rule ? targetReward(rule, model.plant) : null,
+        reward: rule?.reward ?? null,
         cap: rule?.cap ?? null,
         creditedToday: rule ? creditedOn(model.plant, user, rule.category, day) : 0,
         claimedToday,

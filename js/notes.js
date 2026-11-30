@@ -1,6 +1,6 @@
-import { PocketDB } from "./db.js?v=pocket-ios-6";
+import { PocketDB } from "./db.js?v=pocket-ios-7";
 import { DAY_MS, GAME_TIME_ZONE, dateStart, offsetDay, today } from "./gameTime.js";
-import { createFocusNote } from "./focusNote.js?v=pocket-ios-6";
+import { createFocusNote } from "./focusNote.js?v=pocket-ios-7";
 
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const RESERVED_ROWS = 8;

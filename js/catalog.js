@@ -67,7 +67,6 @@ export const WATER_REWARDS = {
   walking: { category: "walking", minutes: 25, reward: 4, cap: 4 },
   mobility: { category: "mobility", minutes: 20, reward: 2, cap: 4 },
   connection: { category: "connection", minutes: 45, reward: 3, cap: 6 },
-  thailand: { category: "thailand", minutes: 300, reward: null, targetShare: 0.5, cap: null },
 };
 export const WATER_ACTIVITY_MINUTES = {
   out_running: 30, out_gym: 20, home_cooking: 20, home_chores: 30,
@@ -82,13 +81,10 @@ export const WATER_ACTIVITY_CATEGORIES = {
   home_eating: "nutrition", out_walking: "walking",
   out_errand: "mobility", out_heading_home: "mobility", travel_driving_long: "mobility",
   social_cafe: "connection", social_dining: "connection", travel_hometown: "connection",
-  travel_thailand: "thailand",
 };
 
 export const DAILY_WATER_MAX_BY_PROFILE = Object.fromEntries(["ppa", "tbv"].map(profile => {
   const activityMaximum = Object.entries(WATER_REWARDS).reduce((sum, [category, rule]) => {
-    // Calculate the quota independently of the trip bonus that depends on it.
-    if (rule.targetShare != null) return sum;
     const eligibleCount = Object.entries(WATER_ACTIVITY_CATEGORIES)
       .filter(([activity, group]) => group === category && canSelectActivity(profile, activity)).length;
     const award = rule.pairGroup ? Math.ceil(rule.reward * 1.2) : rule.reward;
