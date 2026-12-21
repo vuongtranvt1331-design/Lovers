@@ -120,7 +120,7 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     assert.ok(classic.includes('href="./"'));
     assert.ok((await f.request('game/three.module.js')).ok);
     assert.ok((await f.request('game/nunito.ttf')).ok);
-    assert.equal((await (await f.request('manifest.webmanifest')).json()).orientation, 'landscape');
+    assert.equal((await (await f.request('manifest.webmanifest')).json()).orientation, 'any');
     assert.ok((await (await f.request('js/audio.js')).text()).includes('AudioEngine'));
     assert.ok((await (await f.request('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')).text()).includes('cachedSDK'));
     assert.equal(f.state.skip, 0);

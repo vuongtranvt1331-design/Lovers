@@ -1,6 +1,6 @@
-import { PocketDB } from '../js/db.js?v=pocket-3d-3';
-import { FocusState } from '../js/state.js?v=pocket-3d-3';
-import { STAGE_PROGRESSION_DAYS, STAGE_TARGETS } from '../js/catalog.js?v=pocket-3d-3';
+import { PocketDB } from '../js/db.js?v=pocket-3d-4';
+import { FocusState } from '../js/state.js?v=pocket-3d-4';
+import { STAGE_PROGRESSION_DAYS, STAGE_TARGETS } from '../js/catalog.js?v=pocket-3d-4';
 
 const levels = [
   'Mầm hạt',
@@ -15,14 +15,13 @@ const levels = [
 ];
 const ids = ['ppa', 'tbv'];
 const el = (id) => document.getElementById(id);
-export function bindTree({ view, profile, showMenu, choice, hint, dismiss, notify, play, cloud }) {
+export function bindTree({ view, profile, showMenu, choice, hint, dismiss, notify, play, recordError }) {
   let stop,
     clock,
     status,
     preview = 0,
     pending = false,
     active = false,
-    refreshing = false,
     loaded = false;
   function read() {
     const { users, plant } = FocusState.data;
@@ -58,20 +57,9 @@ export function bindTree({ view, profile, showMenu, choice, hint, dismiss, notif
     view.setTree({ stage: preview || stage, wilted: !preview && plant.wilted, watered: !preview && total > 0 });
   }
 
-  async function refresh() {
-    if (!active || refreshing || document.hidden || status !== 'online') return;
-    refreshing = true;
-    try {
-      if (!cloud && (!loaded || FocusState.nextRefreshAt() <= Date.now())) {
-        await FocusState.refresh();
-        loaded = true;
-      }
-    } catch {
-      if (active) notify('Chưa cập nhật được tiến độ cây.');
-    } finally {
-      refreshing = false;
-      render();
-    }
+  // The shared session already settles due activities and changes of day.
+  function refresh() {
+    if (active && !document.hidden) render();
   }
 
   function setActive(on) {
@@ -83,14 +71,9 @@ export function bindTree({ view, profile, showMenu, choice, hint, dismiss, notif
     if (!active) return;
     status = 'connecting';
     stop = PocketDB.subscribe((feed) => {
-      const previous = status;
       status = feed.status;
-      if (feed.raw) {
-        if (!cloud) FocusState.applyRemote(feed.raw);
-        loaded = true;
-      }
+      if (feed.raw) loaded = true;
       render();
-      if (previous !== status && status === 'online') void refresh();
     });
     void PocketDB.start().catch(() => render());
     clock = setInterval(refresh, 15000);
@@ -119,6 +102,7 @@ export function bindTree({ view, profile, showMenu, choice, hint, dismiss, notif
         notify(id.toUpperCase() + ' đã tưới ' + spent + ' giọt');
       } else notify('Bạn đã dùng hết số giọt hiện có.');
     } catch {
+      recordError('garden');
       notify('Chưa tưới được. Hãy kiểm tra kết nối rồi thử lại.');
     } finally {
       pending = false;

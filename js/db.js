@@ -13,6 +13,8 @@ const firebaseConfig = {
 
 const roles = ['ppa', 'tbv'];
 const subscribers = new Set();
+const errorSubscribers = new Set();
+const diagnosticCodes = ['offline', 'timeout', 'connection', 'activity', 'notes', 'garden', 'conflict', 'sync'];
 let feed = { status: 'connecting', raw: null, error: null };
 let initializing;
 let unsubscribeRoom;
@@ -140,6 +142,39 @@ function requireOnline() {
   if (!serverReady || navigator.onLine === false) {
     throw dbError('unavailable', 'Mất kết nối. Thay đổi chưa được lưu.');
   }
+}
+
+// Send only the fields below. No error strings, notes, or mutable server timestamps:
+// retrying an acknowledged event must produce an identical document.
+async function uploadEvent(collection, event) {
+  const { id, owner, at } = event;
+  const valid = collection === 'diagnostics'
+    ? diagnosticCodes.includes(event.code)
+    : ['applied', 'superseded'].includes(event.outcome)
+      && typeof event.activity === 'string' && /^[a-z_]{3,48}$/.test(event.activity);
+  if (!valid || !roles.includes(owner) || typeof id !== 'string' || !/^[A-Za-z0-9_-]{32,36}$/.test(id)
+    || !Number.isSafeInteger(at) || at <= 0) {
+    throw dbError('invalid-argument', 'Bản ghi ngoại tuyến không hợp lệ.');
+  }
+  const { fs, db } = await context();
+  requireOnline();
+  await fs.setDoc(fs.doc(db, 'pocket_space', collection, 'events', id), event);
+}
+
+function reportNoteFailure() {
+  for (const handler of errorSubscribers) {
+    try { handler('notes'); } catch { /* Diagnostics must not interrupt normal error handling. */ }
+  }
+}
+
+function watchNoteErrors(operation) {
+  return async (...args) => {
+    try { return await operation(...args); }
+    catch (error) {
+      if (error.code !== 'invalid-argument') reportNoteFailure();
+      throw error;
+    }
+  };
 }
 
 function equal(a, b) {
@@ -441,7 +476,11 @@ function subscribeNotes(owner, date, onChange, onError = () => {}) {
   const id = noteDayId(owner, date);
   let active = true;
   let unsubscribe;
-  const fail = error => { if (active) onError(error); };
+  const fail = error => {
+    if (!active) return;
+    reportNoteFailure();
+    onError(error);
+  };
   void context().then(({ fs, refs }) => {
     if (!active) return;
     unsubscribe = fs.onSnapshot(fs.doc(refs.noteDays, id), { includeMetadataChanges: true }, snapshot => {
@@ -627,5 +666,23 @@ export const PocketDB = {
   },
   mutate,
   historyDay,
-  notes: { subscribe: subscribeNotes, add: addNote, setDone: setNoteDone, remove: removeNote, move: moveNote, pin: pinNote, rollover: rolloverNotes },
+  uploadDiagnostic({ id, owner, code, at }) {
+    return uploadEvent('diagnostics', { id, owner, code, at });
+  },
+  uploadOfflineActivity({ id, owner, activity, at, outcome }) {
+    return uploadEvent('offline_activity', { id, owner, activity, at, outcome });
+  },
+  onError(handler) {
+    errorSubscribers.add(handler);
+    return () => errorSubscribers.delete(handler);
+  },
+  notes: {
+    subscribe: subscribeNotes,
+    add: watchNoteErrors(addNote),
+    setDone: watchNoteErrors(setNoteDone),
+    remove: watchNoteErrors(removeNote),
+    move: watchNoteErrors(moveNote),
+    pin: watchNoteErrors(pinNote),
+    rollover: watchNoteErrors(rolloverNotes),
+  },
 };

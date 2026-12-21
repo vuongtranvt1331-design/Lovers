@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-import { workshop } from './places.js';
+import { workshop } from './places.js?v=pocket-3d-4';
 
 const cream = 0xfff0cb, porcelain = 0xfff9ef, ink = 0x34445c;
 const oak = 0xd88950, honey = 0xf5ba69, walnut = 0x884933;
@@ -280,15 +280,20 @@ export function buildPark() {
     disk(gold, x, 1.58, -1.479, .116, .119);
   }
   rod(ink, [2.881, 2.424, -1.479], [5.699, 2.424, -1.479], .067);
+  const freeWeights = [];
   for (const x of [3.598, 5.122]) {
+    const pair = new THREE.Group();
+    root.add(pair);
+    freeWeights.push(pair);
     box(0xf8e4b9, x, .036, -.101, 1.198, .028, 2.227);
     box(x < 4 ? 0x55639a : 0xee8163, x, .054, -.101, 1.106, .021, 2.123);
     for (const dx of [-.25, .25]) {
-      rod(ink, [x + dx - .162, .157, 1.25], [x + dx + .162, .157, 1.25], .042);
+      pair.add(rod(ink, [x + dx - .162, .157, 1.25], [x + dx + .162, .157, 1.25], .042));
       for (const offset of [-.12, .12]) {
-        disk(0x424659, x + dx + offset, .157, 1.25, .119, .104).rotation.z = Math.PI / 2;
+        disk(0x424659, x + dx + offset, .157, 1.25, .119, .104, pair).rotation.z = Math.PI / 2;
       }
     }
+    pair.traverse(part => { part.userData.dynamic = true; });
   }
   return {
     root,
@@ -299,7 +304,9 @@ export function buildPark() {
       {id:'track', name:'Đường chạy', at:[.234,.14,3.6], seats:[[0,4.24,Math.PI/2],[0,2.96,Math.PI/2]]},
       {id:'gym', name:'Sân tập', at:[4.36,.6,-.101], seats:[[3.598,-.101,.1],[5.122,-.101,-.1]]}
     ],
-    update(t) {
+    update(t, players) {
+      freeWeights[0].visible = players?.ppa?.spot !== 'gym';
+      freeWeights[1].visible = players?.tbv?.spot !== 'gym';
       ducks.forEach((bird, index) => {
         const phase = .465 * t - index * 1.32;
         bird.position.set(lakeX + .789 * Math.sin(phase), .081 + .023 * Math.sin(t * 3 + index),

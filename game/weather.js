@@ -1,4 +1,4 @@
-import { icon } from './icons.js';
+import { icon } from './icons.js?v=pocket-3d-4';
 
 export const forecastURL =
   'https://api.open-meteo.com/v1/forecast?latitude=21.0285&longitude=105.8542&timezone=Asia%2FHo_Chi_Minh&forecast_days=2&current=temperature_2m,precipitation,is_day,weather_code,cloud_cover,uv_index,wind_speed_10m&hourly=precipitation,precipitation_probability&daily=sunrise,sunset';

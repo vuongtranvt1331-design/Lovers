@@ -5,6 +5,12 @@
   font-display: swap;
 }
 :root {
+  --play-width: 100vw;
+  --play-height: 100vh;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   --ink: #1e3049;
   --navy: #213856;
   --milk: #fffdf3;
@@ -12,6 +18,9 @@
   --edge: clamp(16px, 2vw, 32px);
   --size: clamp(48px, 4.3vw, 64px);
   --rim: 3px;
+  --dock-inset: 0.36em;
+  --dock-height: calc(max(44px, 3em) + 2 * var(--dock-inset) + 2 * var(--rim));
+  --camera-size: max(44px, var(--size));
   --shadow: 0 4px 0 #21354b8c, 0 7px 14px #293c5826;
   font:
     850 clamp(15px, 1.25vw, 19px) / 1.25 Nunito,
@@ -37,16 +46,21 @@ body,
 #scene,
 #markers,
 #effects,
-#loading,
-#rotate {
+#loading {
   position: absolute;
   inset: 0;
   overflow: hidden;
 }
 #world {
-  height: 100%;
-  height: 100dvh;
+  width: var(--play-width);
+  height: var(--play-height);
   touch-action: none;
+}
+@supports (height: 100dvh) {
+  :root {
+    --play-width: 100dvw;
+    --play-height: 100dvh;
+  }
 }
 #scene {
   width: 100%;
@@ -108,16 +122,16 @@ svg {
   height: var(--size);
 }
 .top {
-  top: max(var(--edge), env(safe-area-inset-top));
+  top: max(var(--edge), var(--safe-top));
 }
 .left {
-  left: max(var(--edge), env(safe-area-inset-left));
+  left: max(var(--edge), var(--safe-left));
 }
 .right {
-  right: max(var(--edge), env(safe-area-inset-right));
+  right: max(var(--edge), var(--safe-right));
 }
 .bottom {
-  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  bottom: max(var(--edge), var(--safe-bottom));
 }
 .tile.icon {
   width: var(--size);
@@ -194,14 +208,14 @@ svg {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  padding: 0.36em;
+  padding: var(--dock-inset);
   gap: 0.18em;
-  height: auto;
+  height: var(--dock-height);
   border-radius: 1.4em;
 }
 #zones button {
   gap: 0.46em;
-  height: 3em;
+  height: 100%;
   padding: 0 0.88em;
   width: max-content;
   border-radius: 1.02em;
@@ -258,16 +272,24 @@ svg {
   inset: auto auto -0.08em;
   border-radius: 50%;
 }
-#locate svg {
-  width: 52%;
-  height: 52%;
-  color: var(--gold);
+.row.camera-tools {
+  height: var(--dock-height);
+  gap: 2px;
 }
-.bottom .icon {
-  height: calc(var(--size) * 0.92);
-  width: calc(var(--size) * 0.92);
+.camera-tools button {
+  width: var(--camera-size);
+  height: 100%;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.camera-tools svg {
+  width: 82%;
+  height: auto;
+  filter: drop-shadow(0 2px 0 #14263c80) drop-shadow(0 2px 3px #18284555);
 }
 button.tile,
+.camera-tools button,
 #zones button,
 .choice {
   transition:
@@ -276,12 +298,14 @@ button.tile,
 }
 @media (hover: hover) {
   button.tile:hover,
+  .camera-tools button:hover,
   .choice:hover {
     filter: brightness(1.13);
     translate: 0 -2px;
   }
 }
 button.tile:active,
+.camera-tools button:active,
 .choice:active,
 #zones button:active {
   translate: 0 2px;
@@ -355,8 +379,23 @@ button.tile:active,
     box-shadow: var(--shadow);
   }
 }
+.cofi {
+  translate: -50% -50%;
+  border-radius: 50%;
+  z-index: 2;
+}
+.cofi:focus-visible {
+  outline: 3px dashed var(--milk);
+}
+@media (hover: hover) {
+  .cofi:hover {
+    box-shadow: 0 0 0 2px #fff8d3, 0 0 12px 3px #ffc247a1;
+  }
+}
 .actor {
-  --label: #ef6177;
+  --label: #e54f8d;
+  white-space: nowrap;
+  width: max-content;
   translate: -50% -100%;
   border: 2px solid white;
   color: white;
@@ -393,7 +432,7 @@ button.tile:active,
   border-color: #fffadc;
   outline: 2px solid #ffbd3d;
 }
-#bond {
+#markers #bond {
   pointer-events: none;
   translate: -50% -88%;
   color: #ff587e;
@@ -443,8 +482,13 @@ button.tile:active,
   animation: enter 0.2s ease both;
 }
 dialog {
-  width: min(23em, 94vw);
-  max-height: calc(100dvh - 30px);
+  position: fixed;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  margin: 0;
+  width: min(23em, calc(var(--play-width) - 24px));
+  max-width: none;
+  max-height: calc(var(--play-height) - 30px);
   border: 3px solid var(--milk);
   border-radius: 1.6em;
   background: #fbf5e5;
@@ -497,24 +541,6 @@ h2 {
   gap: 0.52em;
   padding: 0.9em;
 }
-.scope {
-  display: flex;
-  gap: 0.28em;
-  padding: 0.23em;
-  background: #e3ddc9;
-  border-radius: 1em;
-}
-.scope button {
-  flex: 1;
-  min-height: 44px;
-  font-weight: 950;
-  border-radius: 0.84em;
-}
-.scope [aria-pressed='true'] {
-  background: var(--navy);
-  color: white;
-  box-shadow: 0 2px 4px #3049622e;
-}
 .choice {
   display: flex;
   align-items: center;
@@ -560,8 +586,7 @@ h2 {
   height: 2.75em;
   width: 2.75em;
 }
-#loading,
-#rotate {
+#loading {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -571,19 +596,7 @@ h2 {
   color: white;
   text-align: center;
 }
-#rotate {
-  display: none;
-}
-#rotate svg {
-  color: #ffdb70;
-  width: 5em;
-  height: 5em;
-}
-#rotate p {
-  max-width: 80vw;
-}
-#loading strong,
-#rotate strong {
+#loading strong {
   color: #ffdb70;
   font-size: 1.68em;
   font-weight: 1000;
@@ -599,13 +612,14 @@ h2 {
     --rim: 2px;
   }
   #zones button {
-    padding: 0 0.74em;
+    padding: 0 0.43em;
   }
 }
 @media (max-width: 940px), (max-height: 500px) {
   :root {
     --size: 43px;
     --edge: 10px;
+    --dock-inset: 4px;
     font-size: 13px;
   }
   .row {
@@ -616,11 +630,9 @@ h2 {
     padding-right: 0.8em;
   }
   #zones {
-    padding: 4px;
     gap: 2px;
   }
   #zones button {
-    height: 2.88em;
     gap: 0.26em;
     padding: 0 0.58em;
   }
@@ -652,12 +664,11 @@ h2 {
     min-height: 44px;
   }
 }
-@media (max-width: 780px) {
+@media (orientation: landscape) and (max-width: 900px) {
   #zones button {
     flex-direction: column;
     gap: 0;
     min-width: 4.8em;
-    height: 3.44em;
     padding: 0 0.52em;
     font-size: 0.9em;
   }
@@ -666,26 +677,16 @@ h2 {
     height: 1.95em;
   }
 }
-@media (max-width: 665px) {
+@media (orientation: landscape) and (max-width: 665px) {
   #zones button span {
     display: none;
   }
   #zones button {
     min-width: 3.55em;
-    height: 3.25em;
   }
   #zones button svg {
     width: 2.29em;
     height: 2.29em;
-  }
-}
-@media (orientation: portrait) and (max-width: 1024px) {
-  #rotate {
-    display: flex;
-    z-index: 5;
-  }
-  dialog[open] {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -733,7 +734,7 @@ h2 {
 }
 @media (max-height: 500px) and (orientation: landscape) {
   #panel[data-menu="pause"] {
-    width: min(37em, 94vw);
+    width: min(37em, calc(var(--play-width) - 24px));
   }
   #panel[data-menu="pause"] header {
     padding-block: .25em;
@@ -755,15 +756,25 @@ h2 {
     min-width: 44px;
   }
 }
-@media (max-width: 730px) {
+@media (orientation: landscape) and (max-width: 730px) {
   #zones button {
     padding: 0 0.33em;
     min-width: 4.6em;
   }
 }
-@media (max-width: 665px) {
+@media (orientation: landscape) and (max-width: 665px) {
   #zones button {
     min-width: 44px;
+  }
+}
+/* Give the two camera controls their own space even with a display cutout. */
+@media (orientation: landscape) and (max-width: 730px) {
+  #zones {
+    left: max(var(--edge), var(--safe-left));
+    right: calc(max(var(--edge), var(--safe-right)) + var(--camera-size) * 2 + 8px);
+    width: max-content;
+    margin-inline: auto;
+    transform: none;
   }
 }
 #gardenBar {
@@ -837,7 +848,7 @@ h2 {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: max(22%, calc(5.1em + max(var(--edge), env(safe-area-inset-bottom))));
+  bottom: max(22%, calc(5.1em + max(var(--edge), var(--safe-bottom))));
   height: auto;
   padding: 0.21em;
   gap: 0.3em;
@@ -876,20 +887,245 @@ h2 {
   min-width: 12em;
   text-align: center;
 }
-@media (max-height: 500px) {
+@media (max-height: 500px), (max-width: 500px) {
   #careRow,
   #previewRow {
     font-size: 0.91em;
-    bottom: calc(4.96em + max(var(--edge), env(safe-area-inset-bottom)));
+    bottom: calc(4.96em + max(var(--edge), var(--safe-bottom)));
   }
   #gardenBar {
     gap: 0.65em;
     font-size: 0.96em;
   }
 }
-@media (max-height: 360px) {
+@media (max-height: 360px), (max-width: 360px) {
   #careRow,
   #previewRow {
-    bottom: calc(4.9em + var(--edge));
+    bottom: calc(4.9em + max(var(--edge), var(--safe-bottom)));
+  }
+}
+
+/* Native portrait HUD. Reserve a separate strip for the camera controls so
+   neither their touch targets nor the partner badge cover a destination. */
+@media (orientation: portrait) {
+  :root {
+    --size: clamp(46px, 10vw, 54px);
+    --edge: clamp(8px, 2.65vw, 16px);
+    --dock-height: clamp(62px, 16vw, 77px);
+    --dock-bottom: max(var(--edge), var(--safe-bottom));
+    --tools-bottom: calc(var(--dock-bottom) + var(--dock-height) + 6px);
+    --row-bottom: calc(var(--tools-bottom) + var(--camera-size) + 6px);
+  }
+  #zones {
+    display: grid;
+    grid-template-columns: minmax(44px, .87fr) minmax(0, 1.14fr) minmax(0, 1.26fr)
+      minmax(44px, 1fr) minmax(44px, .86fr) minmax(44px, .95fr);
+    width: min(530px, calc(100% - 2 * var(--edge)));
+    gap: 1px;
+    padding: 4px;
+  }
+  #zones button {
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+    font-size: clamp(9px, 2.75vw, 13px);
+    padding: 0;
+    line-height: 1.18;
+  }
+  #zones button svg {
+    width: clamp(26px, 7vw, 35px);
+    height: clamp(26px, 7vw, 35px);
+  }
+  #zones .presence {
+    top: -8px;
+    right: -1px;
+    width: 1.94em;
+    height: 1.94em;
+  }
+  #zones .presence:after {
+    left: 2px;
+    rotate: 30deg;
+    border-width: .3em;
+    border-top-width: .46em;
+  }
+  .row.camera-tools {
+    bottom: var(--tools-bottom);
+    height: var(--camera-size);
+  }
+  #gardenBar {
+    top: calc(max(var(--safe-top), var(--edge)) + var(--size) + 9px);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+  #gardenTotal {
+    white-space: nowrap;
+  }
+  #careRow,
+  #previewRow {
+    bottom: var(--row-bottom);
+    max-width: calc(100% - 2 * var(--edge));
+    font-size: clamp(11px, 3.15vw, 14px);
+  }
+  #previewLabel {
+    min-width: 0;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  #toast {
+    bottom: var(--row-bottom);
+    width: max-content;
+    text-align: center;
+  }
+  #treeTools:not([hidden]) ~ #toast {
+    bottom: calc(var(--row-bottom) + 60px);
+  }
+}
+@media (orientation: portrait) and (min-width: 811px) {
+  #gardenBar {
+    left: auto;
+    right: max(var(--edge), var(--safe-right));
+    top: max(var(--edge), var(--safe-top));
+    transform: none;
+  }
+}
+
+/* Weather and both activity chips share a single HUD row. */
+#hud {
+  gap: clamp(5px, 0.72vw, 12px);
+}
+#hud #weather {
+  height: var(--size);
+}
+.player-chip {
+  --accent: #ffb2ca;
+  color: var(--milk);
+  background: var(--navy);
+  border: var(--rim) solid var(--milk);
+  border-radius: calc(var(--size) * .34);
+  box-shadow: var(--shadow), inset 0 -3px 0 #13263fa8;
+  height: var(--size);
+  width: clamp(138px, 11.8vw, 206px);
+  justify-content: flex-start;
+  padding: 0 .54em 0 .36em;
+  gap: .53em;
+  text-align: left;
+  font-size: .91em;
+  font-weight: 900;
+  line-height: 1.19;
+}
+.player-chip[data-id='tbv'] {
+  --accent: #96d8ff;
+}
+.player-chip img {
+  border-radius: 50%;
+  background: var(--accent);
+  width: calc(var(--size) * .68);
+  height: calc(var(--size) * .68);
+  flex: none;
+  border: 2px solid var(--accent);
+  object-fit: cover;
+}
+.player-chip span {
+  min-width: 0;
+}
+.player-chip b,
+.player-chip small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.player-chip small {
+  font-size: .9em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.player-chip:active {
+  translate: 0 2px;
+}
+@media (max-width: 940px) {
+  :root {
+    --size: 44px;
+  }
+  #hud {
+    gap: 5px;
+  }
+  .player-chip {
+    font-size: 12px;
+    width: 124px;
+  }
+}
+@media (max-width: 810px) and (orientation: landscape) {
+  #gardenBar {
+    top: calc(max(var(--safe-top), var(--edge)) + var(--size) + 9px);
+  }
+}
+@media (max-width: 590px) {
+  #hud {
+    display: grid;
+    right: max(var(--edge), var(--safe-right));
+    grid-template-columns: var(--size) minmax(0, 1.15fr) repeat(2, minmax(0, 1fr));
+  }
+  #hud #weather {
+    font-size: 11.5px;
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  #skyIcon svg {
+    width: 24px;
+    height: 24px;
+  }
+  .player-chip {
+    width: 100%;
+    font-size: clamp(10px, 2.74vw, 12px);
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .player-chip img {
+    width: clamp(22px, 6.5vw, 29px);
+    height: clamp(22px, 6.5vw, 29px);
+    border-width: 1px;
+  }
+}
+@media (max-width: 459px) {
+  #hud {
+    grid-template-columns: var(--size) minmax(0, 1.04fr) repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #skyIcon {
+    display: none;
+  }
+  #hud #weather {
+    font-size: clamp(9.5px, 2.7vw, 11.5px);
+    padding-inline: 1px;
+  }
+  .metrics {
+    gap: 1px;
+  }
+  .metrics i:nth-of-type(2) {
+    margin-left: 2px;
+  }
+}
+@media (max-width: 360px) {
+  .player-chip {
+    gap: 3px;
+    padding-inline: 2px;
+  }
+}
+/* The garden actions sit immediately above the dock on short screens. */
+@media (orientation: landscape) and (max-height: 570px) {
+  #treeTools:not([hidden]) ~ #zones .presence {
+    top: -4px;
+    right: -1px;
+    width: 1.76em;
+    height: 1.76em;
+  }
+  #treeTools:not([hidden]) ~ #zones .presence:after {
+    left: 1px;
+    rotate: 30deg;
+    border-width: .29em;
+    border-top-width: .42em;
   }
 }

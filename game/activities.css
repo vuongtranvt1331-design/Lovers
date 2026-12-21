@@ -1,0 +1,88 @@
+#markers { isolation: isolate; }
+.character-hit {
+  translate: -50% -50%;
+  border-radius: 45%;
+  z-index: 2;
+}
+.character-hit:focus-visible {
+  outline: 2px dashed white;
+}
+#markers .actor {
+  z-index: 3;
+  max-width: min(40vw, 205px);
+  white-space: normal;
+  line-height: 1.3;
+  padding: .35em .7em;
+}
+.actor span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.actor::before, .actor::after { left: var(--tip, 50%); }
+#markers #bond { z-index: 3; }
+.player-chip[data-me="true"] img { border-color: var(--gold); }
+@media (max-width: 590px) {
+  .player-chip b {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    line-height: 1.07;
+  }
+  .player-chip small { line-height: 1.1; margin-top: 1px; }
+}
+#panel[data-menu="quick"] {
+  width: min(34em, calc(100vw - 18px));
+}
+#panel[data-menu="quick"] #choices { padding: 0 .65em .7em; }
+.quick-zones {
+  display: grid;
+  position: sticky;
+  top: var(--heading, 58px);
+  background: #fbf5e5;
+  padding: .55em 0;
+  gap: .24em;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  z-index: 1;
+}
+.quick-zones button {
+  font-size: .8em;
+  min-height: 44px;
+  border-radius: .88em;
+  color: #43546b;
+  background: #ece5d6;
+  padding: .24em;
+}
+.quick-zones [aria-pressed=true] {
+  color: var(--ink);
+  background: #ffdc75;
+  box-shadow: inset 0 -3px 0 #ecad33;
+}
+#quickList { display:grid; gap:.54em; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#quickList button { font-size: .9em; padding: .55em .64em; }
+#quickList .choice:not(.active) > svg { display:none; }
+#quickList .choice small { font-size: .86em; }
+#panel[data-menu="quick"] .choice span { min-width: 0; }
+#panel .choice .reward {
+  display: flex;
+  align-items: center;
+  gap: .22em;
+  margin-top: .2em;
+  color: #29658a;
+  font-weight: 950;
+}
+#panel .choice .reward svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  margin: 0;
+}
+.reward svg path { fill:#46b6ef; stroke:#217ba8; }
+#panel .choice .reward.disabled { color:#717379; }
+@media (max-width: 350px) {
+  #quickList button { font-size: .86em; }
+  .quick-zones button { font-size: .77em; }
+}

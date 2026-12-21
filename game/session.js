@@ -1,13 +1,14 @@
-import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js?v=pocket-3d-3';
-import { FocusState } from '../js/state.js?v=pocket-3d-3';
-import { PocketDB } from '../js/db.js?v=pocket-3d-3';
+import { journal } from './journal.js?v=pocket-3d-4';
+import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js?v=pocket-3d-4';
+import { FocusState } from '../js/state.js?v=pocket-3d-4';
+import { PocketDB } from '../js/db.js?v=pocket-3d-4';
 
 export const zones = { home: 'Nhà', park: 'Công viên', school: 'Trường học', town: 'Phố nhỏ', garden: 'Vườn' };
 export const profiles = ['ppa', 'tbv'];
 const library = {
   home: {
     sofa: {
-      home_idle: 'sit',
+      home_idle: 'relax',
       home_bed_rot: 'phone',
       home_gaming: 'play',
       home_football: 'football',
@@ -55,54 +56,53 @@ for (const [zone, locations] of Object.entries(library)) {
   }
 }
 export function optionsFor(zone, spot, profile) {
-  return Object.keys(library[zone][spot])
+  return (spot ? Object.keys(library[zone][spot]) : Object.values(library[zone]).flatMap(Object.keys))
     .filter((id) => canSelectActivity(profile, id))
     .map((id) => activities[id]);
 }
 const profileKey = 'pocket-focus-profile';
-const localKey = (id) => 'pocket-3d-local-' + id;
-const modeKey = 'pocket-3d-mode';
-function read(key, fallback) {
-  try {
-    return localStorage.getItem(key) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-function save(key, value) {
-  try {
-    localStorage.setItem(key, value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-const hosted = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && location.protocol === 'https:';
-export const cloud = read(modeKey, hosted ? 'online' : 'local') === 'online';
-export function toggleMode() {
-  if (!save(modeKey, cloud ? 'local' : 'online')) return false;
-  location.reload();
-  return true;
-}
 export function getProfile() {
-  let saved = read(profileKey);
-  try {
-    saved = sessionStorage.getItem(profileKey) ?? saved;
-  } catch {}
+  let saved;
+  try { saved = sessionStorage.getItem(profileKey) ?? localStorage.getItem(profileKey); } catch {}
   return profiles.includes(saved) ? saved : 'ppa';
 }
 export function rememberProfile(id) {
-  save(profileKey, id);
+  try { localStorage.setItem(profileKey, id); } catch {}
   try {
     sessionStorage.setItem(profileKey, id);
   } catch {}
 }
 
-export function session(notify, changed) {
+export function session(notify, changed, currentProfile = getProfile) {
   const players = {};
-  let status = cloud ? 'connecting' : 'local';
+  let status = 'connecting';
   let syncing = false;
+  let known = false, unavailableSince = null, warning, warned = false;
+  let store;
+  try { store = localStorage; } catch {}
+  const url = new URL(location.href);
+  const demo = ['127.0.0.1','localhost'].includes(url.hostname) && url.searchParams.get('emulator') === '1';
+  const prefix = 'pocket-3d:' + (demo ? 'demo:' : 'shared:') + 'queue:';
+  const online = () => status === 'online' && navigator.onLine !== false;
+  const log = journal({ store, prefix, db: PocketDB, state: FocusState, online, notify });
   const initialTime = Date.now();
+
+  function connection() {
+    if (online()) {
+      clearTimeout(warning);
+      warned = false;
+      unavailableSince = null;
+      return;
+    }
+    if (unavailableSince !== null) return;
+    unavailableSince = Date.now();
+    warning = setTimeout(() => {
+      if (online()) return;
+      warned = true;
+      log.error(currentProfile(),status === 'connecting' ? 'timeout' : status === 'offline' ? 'offline' : 'connection');
+      notify('Chưa kết nối được phòng chung. Hoạt động sẽ tự đồng bộ khi có mạng.');
+    }, 5000);
+  }
   function use(id, activity, start) {
     const item = (canSelectActivity(id, activity) && activities[activity]) || activities.home_idle;
     const old = players[id];
@@ -112,84 +112,101 @@ export function session(notify, changed) {
       entered: old ? (old.id === item.id ? old.entered : performance.now()) : -1000
     };
   }
-  function loadLocal(id) {
-    let record;
-    try {
-      record = JSON.parse(read(localKey(id), 'null'));
-    } catch {}
-    use(id, record?.activity, record?.start);
-    if (!record) save(localKey(id), JSON.stringify({ activity: 'home_idle', start: initialTime }));
-  }
   function applyRoom() {
     const { users } = FocusState.data;
+    const waiting = log.pending();
     for (const id of profiles) {
       const u = users[id];
-      use(id, u.currentActivity, u.startTime ?? u.idleStartedAt);
+      const latest = waiting.findLast(r => r.owner === id);
+      if (latest) use(id, latest.activity, latest.at);
+      else use(id, u.currentActivity, u.startTime ?? u.idleStartedAt);
     }
     changed();
   }
   async function refresh(force = false) {
-    if (status !== 'online' || syncing || (!force && FocusState.nextRefreshAt() > Date.now())) return;
+    if (syncing || !online()) return;
     syncing = true;
     try {
-      await FocusState.refresh();
-      applyRoom();
+      const queued = log.pending().length > 0;
+      await log.flush();
+      let updated = false;
+      if (online() && !log.pending().length && (force || queued || FocusState.nextRefreshAt() <= Date.now())) {
+        updated = await FocusState.refresh();
+        known = true;
+      }
+      if (updated || force || queued) applyRoom();
     } catch {
-      notify('Chưa thể đồng bộ. Kiểm tra kết nối trong menu tạm dừng.');
+      log.error(currentProfile(), 'sync');
+      if (!online()) connection();
     } finally {
       syncing = false;
     }
   }
+  function tick() {
+    if (document.hidden) return;
+    if (online()) void refresh();
+    else if (navigator.onLine !== false && warned) void PocketDB.reconnect().catch(() => {});
+  }
   function start() {
-    if (!cloud) {
-      for (const id of profiles) loadLocal(id);
-      addEventListener('storage', (e) => {
-        const id = profiles.find((role) => localKey(role) === e.key);
-        if (id) {
-          loadLocal(id);
-          changed();
-        }
-      });
-      return;
-    }
     for (const id of profiles) use(id, 'home_idle');
+    for (const r of log.pending()) use(r.owner, r.activity, r.at);
+    PocketDB.onError?.(code => log.error(currentProfile(),code));
     PocketDB.subscribe((feed) => {
       const was = status;
       status = feed.status;
-      if (feed.raw && FocusState.applyRemote(feed.raw)) applyRoom();
-      if (status === 'online' && was !== 'online') void refresh(true);
-      if (was !== status && ['error', 'offline'].includes(status))
-        notify('Mất kết nối. Có thể chuyển sang chơi trên máy trong menu.');
+      connection();
+      let applied = false;
+      if (feed.raw) {
+        known = true;
+        applied = FocusState.applyRemote(feed.raw);
+      }
+      if (applied) applyRoom();
+      else if (status !== was) changed();
+      if (online() && was !== 'online') void refresh(true);
     });
     void PocketDB.start().catch(() => {});
-    setInterval(() => {
-      if (!document.hidden) void refresh();
-    }, 10000);
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) void refresh();
+    setInterval(tick, 10000);
+    document.addEventListener('visibilitychange', tick);
+    addEventListener('online', () => {
+      if (!online()) void PocketDB.reconnect().catch(() => {});
+      else void refresh(true);
+    });
+    addEventListener('storage', e => {
+      if (e.key?.startsWith(prefix)) applyRoom();
     });
   }
-  async function choose(id, item) {
-    if (!canSelectActivity(id, item.id)) return false;
+  function keep(id, item, now, version) {
+    log.queue(id, item.id, now, version);
+    use(id, item.id, now);
+    changed();
+    if (online()) void refresh(true);
+    return true;
+  }
+  // Resolve the owner here, once per command. A location can never target a partner or a group.
+  async function choose(item) {
+    const id = currentProfile();
+    if (!profiles.includes(id) || !canSelectActivity(id, item?.id)) return false;
     if (item.id === players[id].id) return true;
     const now = Date.now();
-    if (cloud) {
-      if (status !== 'online') throw new Error('Chưa kết nối phòng chung. Hãy thử lại hoặc chọn chơi trên máy.');
-      const version = FocusState.data.users[id].sessionVersion;
-      const ok = await FocusState.changeActivity(id, item.id, now, version);
-      applyRoom();
-      if (!ok && players[id].id !== item.id)
-        throw new Error('Hoạt động đã thay đổi trên máy khác. Vui lòng chọn lại.');
-    } else {
-      const saved = save(localKey(id), JSON.stringify({ activity: item.id, start: now }));
-      use(id, item.id, now);
-      changed();
-      if (!saved) notify('Trình duyệt chỉ giữ phiên này tới khi đóng trang.');
+    const version = known ? FocusState.data.users[id].sessionVersion : null;
+    if (!online() || log.pending(id).length) return keep(id, item, now, version);
+    let ok;
+    try {
+      ok = await FocusState.changeActivity(id, item.id, now, version ?? undefined);
+    } catch (error) {
+      log.error(id, 'activity');
+      if (status === 'offline' || navigator.onLine === false || ['unavailable','deadline-exceeded'].includes(error.code))
+        return keep(id, item, now, version);
+      throw error;
     }
+    applyRoom();
+    if (!ok && players[id].id !== item.id)
+      throw new Error('Hoạt động đã thay đổi trên máy khác. Vui lòng chọn lại.');
     return true;
   }
   return {
     players,
+    recordError: code => log.error(currentProfile(), code),
     start,
     choose,
     get status() {

@@ -1,4 +1,4 @@
-import { spriteURL } from "./catalog.js?v=pocket-3d-3";
+import { spriteURL } from "./catalog.js?v=pocket-3d-4";
 
 export const CanvasRenderer = (() => {
   const LOGICAL_SIZE = 80;

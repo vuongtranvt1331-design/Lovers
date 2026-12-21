@@ -187,6 +187,27 @@ service cloud.firestore {
       allow update: if known() && validProfile(request.resource.data, role())
         && mirrored(request.resource.data, role()) && validSessionChange(resource.data, request.resource.data, role());
     }
+    // These two write-only streams never modify room, reward, or history state.
+    function validEvent(data, eventId) {
+      return data.id == eventId && eventId.matches('[A-Za-z0-9_-]{32,36}')
+        && data.owner in ['ppa', 'tbv']
+        && data.at is int && data.at > 0 && data.at <= request.time.toMillis() + 120000;
+    }
+    match /pocket_space/diagnostics/events/{eventId} {
+      allow create: if validEvent(request.resource.data, eventId)
+        && request.resource.data.keys().hasOnly(['id', 'owner', 'code', 'at'])
+        && request.resource.data.code in ['offline', 'timeout', 'connection', 'activity', 'notes', 'garden', 'conflict', 'sync'];
+      allow update: if request.resource.data == resource.data;
+      allow read, delete: if false;
+    }
+    match /pocket_space/offline_activity/events/{eventId} {
+      allow create: if validEvent(request.resource.data, eventId)
+        && request.resource.data.keys().hasOnly(['id', 'owner', 'activity', 'at', 'outcome'])
+        && validActivity(request.resource.data.owner, request.resource.data.activity)
+        && request.resource.data.outcome in ['applied', 'superseded'];
+      allow update: if request.resource.data == resource.data;
+      allow read, delete: if false;
+    }
     match /pocket_space/live_interactions/events/{interaction} {
       allow read: if true;
       allow create: if request.resource.data.from in ['ppa', 'tbv']

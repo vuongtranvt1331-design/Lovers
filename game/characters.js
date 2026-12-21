@@ -309,26 +309,40 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
 }
 
 function makeCofi(body) {
-  const fur = 0x513b38;
-  const cat = part(body, ({add, ball, line}) => {
-    ball(fur, 0, -.026, -.01, .186, .143, .149);
-    ball(cream, 0, -.047, .078, .117, .109, .101);
-    ball(cream, 0, .111, .05, .189, .151, .138);
+  const fur = 0x34313c, white = 0xfff5dd;
+  const cat = part(body, ({ball}) => {
+    ball(fur, 0, -.026, -.01, .209, .16, .163);
+    ball(white, 0, -.047, .079, .147, .131, .122);
+    for (const s of sides) ball(white, s * .111, -.109, .136, .074, .061, .083);
+  });
+  const head = part(cat, ({add, ball, line}) => {
+    ball(white, 0, 0, 0, .229, .169, .169);
     for (const s of sides) {
-      ball(cream, s * .092, -.106, .112, .069, .054, .071);
-      add(new THREE.ConeGeometry(.082, .181, 4), fur, s * .12, .238, .045, 1, 1, 1, .11, 0, -.21 * s);
-      add(new THREE.ConeGeometry(.047, .108, 4), 0xff9d8a, s * .12, .251, .077, 1, 1, 1, .11, 0, -.21 * s);
-      ball(fur, s * .103, .169, .047, .091, .105, .13, 0, 0, -s * .38);
-      ball(0x281a24, s * .074, .107, .18, .018, .025, .017);
-      line(fur, .005, [[s * .101, .073, .178], [s * .212, .086, .151]]);
+      add(new THREE.ConeGeometry(.097, .198, 4), fur, s * .145, .153, 0, 1, 1, 1, .11, 0, -.27 * s);
+      add(new THREE.ConeGeometry(.062, .125, 4), 0xff9d91, s * .146, .166, .037, 1, 1, 1, .11, 0, -.27 * s);
+      ball(fur, s * .114, .047, .007, .117, .138, .15, 0, 0, -s * .34);
+      ball(white, s * .039, -.053, .138, .063, .047, .039);
+      for (const y of [-.022,.022]) line(fur, .005, [[s * .126, -.051, .145], [s * .272, -.052 + y, .118]]);
+      line(ink, .006, [[0, -.054, .176], [s * .023, -.068, .176], [s * .044, -.057, .176]]);
     }
-    ball(0xe47977, 0, .075, .182, .02, .013, .014);
+    ball(0xeb787b, 0, -.036, .177, .026, .018, .016);
   });
-  const tail = part(body, ({line, ball}) => {
-    line(fur, .038, [[0, 0, 0], [-.116, -.039, .022], [-.2, .083, .028], [-.267, .154, .063]]);
-    ball(cream, -.268, .151, .064, .041, .042, .041);
+  const eyes = part(head, ({ball}) => {
+    for (const s of sides) {
+      ball(0x181121, s * .088, .004, .157, .028, .037, .021);
+      ball(white, s * .088 - .008, .018, .176, .01, .012, .007);
+    }
   });
-  return [cat, tail];
+  const lids = part(head, ({line}) => {
+    for (const s of sides) line(0x17121b, .011, [[s * .055, .003, .168], [s * .091, .024, .161], [s * .125, .003, .154]]);
+  });
+  const tail = part(cat, ({line, ball}) => {
+    line(fur, .042, [[0, 0, 0], [-.165, -.059, .082], [-.258, .043, .105], [-.29, .161, .105]]);
+    line(white, .043, [[-.29, .158, .105], [-.299, .204, .103], [-.325, .23, .093]]);
+    ball(white, -.325, .23, .093, .043, .043, .043);
+  });
+  tail.position.set(-.117, -.057, -.007);
+  return [cat, tail, head, eyes, lids];
 }
 
 function accessories(body, ppa) {
@@ -410,7 +424,7 @@ function accessories(body, ppa) {
 }
 
 const seatedActions = new Set([
-  'sit', 'read', 'type', 'eat', 'play', 'phone', 'coffee', 'bored', 'football', 'cofi',
+  'sit', 'relax', 'read', 'type', 'eat', 'play', 'phone', 'coffee', 'bored', 'football', 'cofi',
 ]);
 
 export function createCharacter(id) {
@@ -471,7 +485,7 @@ export function createCharacter(id) {
   function pose(action, t, paired = false, yaw = root.rotation.y) {
     if (previous !== action) {
       for (const [key, props] of Object.entries(items)) {
-        for (const prop of props) prop.visible = key === action;
+        for (const prop of props) prop.visible = key === action || (action === 'relax' && key === 'coffee');
       }
       previous = action;
     }
@@ -590,9 +604,11 @@ export function createCharacter(id) {
         }
         break;
       case 'play':
-        left.arm(-.162, .19 + .017 * nod, .318);
-        right.arm(.162, .19 - .017 * nod, .318);
-        items.play[0].position.set(0, .19, .344);
+        body.rotation.z += .061 * nod;
+        face.rotation.x = .045 + .03 * breath;
+        left.arm(-.162, .21 + .017 * nod, .318);
+        right.arm(.162, .21 - .017 * nod + .012 * sin(t * 23), .318);
+        items.play[0].position.set(0, .21, .344);
         items.play[0].rotation.z = -.114 * nod;
         break;
       case 'phone':
@@ -601,14 +617,22 @@ export function createCharacter(id) {
         items.phone[0].position.set(0, .321, .384);
         items.phone[0].rotation.x = .554;
         break;
+      case 'relax':
       case 'coffee': {
-        const sip = Math.max(0, breath);
+        const rest = action === 'relax';
+        const sip = rest ? Math.max(0, sin(phase * .93)) ** 3 : Math.max(0, breath);
         const mug = items.coffee[0];
-        mug.position.set(.058, .325 + sip * .23, .423);
+        const low = rest ? .175 : .325;
+        mug.position.set(.058 - sip * .038, low + sip * (.515 - low), .413 - .056 * sip);
         mug.rotation.x = -.532 * sip;
-        left.arm(-.051, mug.position.y - .033, .422);
-        right.arm(.181, mug.position.y, .411);
-        face.rotation.x = -.077 * sip;
+        left.arm(mug.position.x - .106, mug.position.y - .033, mug.position.z);
+        right.arm(mug.position.x + .123, mug.position.y, mug.position.z);
+        face.rotation.x = -.077 * sip + .038 * breath;
+        if (rest) {
+          body.rotation.x = -.084 + .072 * sip;
+          face.rotation.z += .061 * sin(phase * 1.26);
+          if (sip > .78) { lids.visible = true; eyes.visible = false; }
+        }
         break;
       }
       case 'bored':
@@ -629,13 +653,20 @@ export function createCharacter(id) {
         break;
       }
       case 'cofi': {
-        const [cat, tail] = items.cofi;
-        cat.position.set(0, .211 + .012 * breath, .347);
-        cat.rotation.z = .058 * nod;
-        tail.position.set(-.101, .164, .342);
-        tail.rotation.y = .621 * nod;
-        left.arm(-.171, .176, .311);
-        right.arm(.026 + .089 * nod, .457 + .022 * breath, .418);
+        const [cat, tail, head, catEyes, catLids] = items.cofi;
+        const stroke = phase * 3.15;
+        const nuzzle = .5 + .5 * cos(stroke);
+        cat.position.set(0, .23 + .006 * breath, .362);
+        head.position.set(.023 * nuzzle, .127 + .022 * nuzzle, .091);
+        head.rotation.set(-.39 - .21 * nuzzle, .19 * nuzzle, -.155 * nuzzle);
+        catLids.visible = nuzzle > .84 || phase % 4.24 < .14;
+        catEyes.visible = !catLids.visible;
+        tail.rotation.set(.19 * nod, .41 * sin(phase * 3.8), .28 * cos(phase * 4.1));
+        left.arm(-.193, .169, .445);
+        // Stroke the cheek under the right ear, following the cat's upward lean.
+        right.arm(.233 + .019 * nuzzle, .355 + .129 * nuzzle, .46 + .035 * sin(stroke));
+        face.rotation.x = .105 + .088 * nuzzle;
+        face.rotation.z = -.065 * cos(stroke);
         break;
       }
       case 'water': {

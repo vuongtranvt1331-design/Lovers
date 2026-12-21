@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
   <meta name="theme-color" content="#213551">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -10,15 +10,17 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
-  <link rel="stylesheet" href="./game/game.css?v=pocket-3d-3">
-  <link rel="stylesheet" href="./game/notebook.css?v=pocket-3d-3">
+  <link rel="stylesheet" href="./game/game.css?v=pocket-3d-4">
+  <link rel="stylesheet" href="./game/notebook.css?v=pocket-3d-4">
+  <link rel="stylesheet" href="./game/chat.css?v=pocket-3d-4">
+  <link rel="stylesheet" href="./game/activities.css?v=pocket-3d-4">
 </head>
 <body>
   <main id="world" aria-label="Pocket Space">
     <canvas id="scene" tabindex="0" aria-label="Thế giới 3D. Kéo để di chuyển, lăn chuột hoặc chụm hai ngón để thu phóng."></canvas>
     <canvas id="atmosphere" aria-hidden="true"></canvas>
     <div id="markers"></div>
-    <header class="row top left">
+    <header class="row top left" id="hud">
       <button class="tile icon" id="pause" data-icon="pause" aria-label="Tạm dừng"></button>
       <button class="tile" id="weather" aria-label="Thời tiết Hà Nội" aria-haspopup="dialog">
         <span id="skyIcon" data-icon="weather"></span>
@@ -26,6 +28,12 @@
           <b>Hà Nội <strong id="temperature">—°</strong></b>
           <span class="metrics"><i data-icon="drop"></i><span id="rain">— mm</span><i data-icon="rays"></i><span id="uv">UV —</span></span>
         </span>
+      </button>
+      <button id="status-ppa" class="player-chip" data-id="ppa" aria-haspopup="dialog">
+        <img alt=""><span><b></b><small></small></span>
+      </button>
+      <button id="status-tbv" class="player-chip" data-id="tbv" aria-haspopup="dialog">
+        <img alt=""><span><b></b><small></small></span>
       </button>
     </header>
     <section id="treeTools" hidden aria-label="Chăm cây">
@@ -51,8 +59,9 @@
     <nav class="tile bottom" id="zones" aria-label="Địa điểm">
       <button id="notesOpen" aria-label="Ghi chú" aria-controls="notesDrawer" aria-haspopup="dialog" title="Ghi chú"><i data-icon="notes"></i><span>Ghi chú</span></button>
     </nav>
-    <div class="row bottom right">
-      <button class="tile icon" id="locate" aria-label="Về vị trí của tôi" data-icon="locate"></button>
+    <div class="row bottom right camera-tools">
+      <button id="zoom" aria-label="Phóng to" data-icon="zoomIn"></button>
+      <button id="locate" aria-label="Về vị trí của tôi" data-icon="locate"></button>
     </div>
     <div id="effects" aria-hidden="true"></div>
     <div id="toast" role="status" hidden></div>
@@ -61,7 +70,6 @@
       <div id="choices"></div>
     </dialog>
     <div id="loading" role="status"><strong>Pocket Space</strong><span>Đang mở cửa nhà…</span></div>
-    <aside id="rotate"><span data-icon="rotate"></span><strong>Xoay ngang điện thoại</strong><p>Để thấy trọn vẹn thế giới của PPA và TBV</p></aside>
   </main>
   <dialog id="notesDrawer" aria-labelledby="notesTitle">
     <header>
@@ -83,18 +91,19 @@
       <input id="notesDatePicker" type="date" aria-label="Ngày ghi chú">
       <button id="notesDateApply">Đến ngày</button>
     </div>
+    <div class="note-tools">
+      <form id="notesCompose">
+        <input id="notesInput" type="text" inputmode="text" enterkeyhint="done" maxlength="100" autocomplete="off" aria-describedby="notesStatus" aria-label="Việc cần làm" placeholder="Thêm một việc…" required>
+        <button id="notesAdd" type="submit"><span aria-hidden="true">＋</span> Thêm</button>
+      </form>
+      <button id="notesToday" type="button" hidden>Về hôm nay</button>
+      <span id="bookProgress" aria-label="Số việc đã xong"></span>
+    </div>
     <p id="notesStatus" role="status" hidden></p>
     <div id="notesScroll" tabindex="0" aria-label="Danh sách ghi chú">
       <ul id="notesList" aria-label="Việc trong ngày"></ul>
     </div>
-    <footer>
-      <form id="notesCompose">
-        <input id="notesInput" type="text" inputmode="text" enterkeyhint="done" maxlength="100" autocomplete="off" aria-describedby="notesStatus" aria-label="Việc cần làm" placeholder="Thêm một việc…" required>
-        <button id="notesAdd" type="submit">Thêm</button>
-      </form>
-      <span id="bookProgress" aria-label="Số việc đã xong"></span>
-    </footer>
   </dialog>
-  <script type="module" src="./game/main.js?v=pocket-3d-3"></script>
+  <script type="module" src="./game/main.js?v=pocket-3d-4"></script>
 </body>
 </html>

@@ -16,7 +16,6 @@ const shapes = {
   mute: '<path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16 9 6 6m-6 0 6-6"/>',
   x: '<path d="m6 6 12 12M6 18 18 6"/>',
   pin: '<path d="M20 10c0 5.2-8 12-8 12S4 15.2 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.4" fill="currentColor"/>',
-  locate: '<path d="M3 10.6 21 3l-7.6 18-2.2-8.5z" fill="currentColor" stroke-width="1.8"/>',
   check: '<path stroke-width="3" d="m4 12 5 5L20 6"/>',
   arrow: '<path d="m9 6 6 6-6 6"/>',
   heart:
@@ -26,7 +25,26 @@ const shapes = {
   weather:
     '<g stroke="#ffcd4f" stroke-width="2"><circle cx="10.8" cy="10.5" r="5.9" fill="#ffbd32"/><path d="M10.8 1v1M4 3.7l.8.8M1 10.5h1M17.8 3.7l-.8.8M20.6 10h-1M4 17.5l.8-.8M10.8 20v-1"/></g><path d="M7.7 21a3.4 3.4 0 1 1 1.9-6.2 5.6 5.6 0 0 1 10.8.4c4.9-.3 5.1 5.8.4 5.8Z" fill="#b8dff4" stroke="none"/><path d="M7.6 19.7a2.9 2.9 0 1 1 2-5 5.4 5.4 0 0 1 10.8.4c4-.2 4.5 4.6.3 4.6Z" fill="#fff" stroke="none"/>'
 };
+const lens = (plus) => `
+  <g stroke="#fffdf3">
+    <path d="M24 24l9 9" stroke-width="13"/>
+    <circle cx="16" cy="16" r="12" stroke-width="7"/>
+  </g>
+  <path d="M23 23l10 10" stroke-width="9"/>
+  <path d="M24 24l9 9" stroke="#ee8b39" stroke-width="4.7"/>
+  <path d="M25 24l8 8" stroke="#ffdb72" stroke-width="2.6"/>
+  <circle cx="16" cy="16" r="12" fill="#70cde4" stroke-width="2.8"/>
+  <circle cx="15.6" cy="14.5" r="9" fill="#bff4fa" stroke="none"/>
+  <path d="M8.6 12.2Q10.2 8.8 14 8" stroke="#fff" stroke-width="2.3"/>
+  <path d="M10.3 16h11.4${plus ? 'M16 10.3v11.4' : ''}" stroke-width="3.4"/>`;
 const art = {
+  zoomIn: lens(true),
+  zoomOut: lens(false),
+  locate: `
+    <path d="M4 17 36 4 23 36l-5-13Z" stroke="#fffdf3" stroke-width="7.5"/>
+    <path d="M4 17 36 4 23 36l-5-13Z" fill="#ffd656" stroke-width="3"/>
+    <path d="m19 22 14-15-9.9 24.6Z" fill="#f39635" stroke="none"/>
+    <path d="m11 16.6 12-5" stroke="#fff5bc" stroke-width="2.1"/>`,
   garden:
     '<path fill="#b36d47" d="M18 26q9-6-2-10l3-6h4l-2 5 5 3 3-4 2 2-4 5-5 6z"/><path fill="#61c489" d="M6 18a5 5 0 0 1 3-9q1-6 8-3 8-9 13 1 8 4 1 8H17q-5 6-11 3Z"/><path fill="#80da91" d="M27 22q-7-6 2-8 3-5 7 0 6 7-3 8z"/><path fill="#ff909e" d="M5 25h30l-4 10H9Z"/><rect x="4" y="24" width="32" height="5" rx="2" fill="#ffc6ae"/><path stroke="#ffe692" stroke-width="3" d="M12 11h1m8-3h1m8 10h1"/>',
   notes:

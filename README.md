@@ -1,6 +1,6 @@
 # Pocket Space
 
-Game 3D cho PPA và TBV. Chạy bằng trình duyệt có WebGL, xoay ngang màn hình trên điện thoại. Bất kỳ ai có quyền truy cập phòng chung đều có thể đọc dữ liệu chung và thực hiện thao tác của cả hai hồ sơ.
+Game 3D cho PPA và TBV. Khi cầm điện thoại dọc, camera nhìn dọc theo nhà và sổ ghi chú mở theo chiều dọc. Mỗi lệnh chỉ đổi hoạt động của hồ sơ đang chọn. Phòng chung vẫn cho phép đổi hồ sơ không cần mật khẩu.
 
 Xem [hướng dẫn Firestore và GitHub Pages](./FIREBASE-SETUP.md). Chạy trên Windows bằng Mo-Pocket-Space.bat hoặc dùng Python.
 
@@ -13,16 +13,24 @@ Bộ kiểm thử logic chạy với Node.js 22+.
 ## Chơi trong thế giới 3D
 
 - Mở [trang chính](./index.html) trên localhost. Lần đầu chơi là PPA. Bấm **Tạm dừng → Đổi nhân vật** để chuyển hồ sơ. Lần sau ứng dụng nhớ nhân vật đã chọn.
+- Thanh trên hiển thị hoạt động và thời lượng bên cạnh ảnh từng người. Chạm nhân vật hoặc ảnh của mình để chọn nhanh và xem số giọt sẽ nhận. Chạm người kia để nhắn tin, thả tim, thơm má hoặc đấm yêu. Bong bóng trên nhân vật hiển thị tin gần nhất mà người đó gửi.
+- Đèn bàn, màn hình và các vật dụng thay đổi theo người sử dụng.
+- Màn hình dọc mở ở góc toàn cảnh dọc theo ngôi nhà. Khung nhìn gần trên điện thoại dọc được nới rộng để thấy thêm đồ vật. Chạm kính lúp để đổi giữa cận cảnh và toàn cảnh. Mũi tên đưa bạn về nhân vật đang chọn, kể cả khi đang xem khu vực khác.
+- Khi chơi PPA, chạm vào Cofi đang đi lại hoặc nằm nghỉ trong nhà để chơi trên sofa. Cũng có thể chọn **Phòng khách → Chơi với Cofi**. Khi PPA đổi hoạt động, Cofi lại đi dạo. Đường đi của mèo được mô phỏng riêng trên từng máy.
 - Chạm dấu **!** hoặc đồ vật để chọn hoạt động. Thanh dưới cho phép xem Nhà, Công viên, Trường học và Phố nhỏ mà vẫn giữ nguyên hoạt động. Nút mũi tên đưa camera về nhân vật của bạn. Khi hai người ở khác khu, ảnh tròn trên thanh dưới chỉ vị trí người còn lại.
 - Chạm đường chạy để đi bộ hoặc chạy liên tục quanh công viên. Có thể chọn riêng hồ, ghế, dã ngoại và sân tập tạ. Khi cùng đi xe, TBV cầm lái và PPA ngồi sau.
-- **Chơi trên máy** lưu hoạt động trong trình duyệt và cho phép chọn **Cả hai**. Trên localhost đây là mặc định. Chọn **Tạm dừng → Cài đặt game → Vào phòng chung** để đồng bộ hoạt động và tích nước từ các hoạt động trên hai thiết bị. Trên trang HTTPS đã triển khai, mặc định là phòng chung.
+- Game tự vào phòng chung, kể cả trên localhost. Mỗi người tự chọn hoạt động. Khi cùng chọn một nơi, hai nhân vật sẽ tự ghép cảnh. Để thử riêng với trình giả lập Firestore, dùng đường dẫn `http://127.0.0.1:8765/?emulator=1` với máy chủ giả lập cổng 8080.
 - **Vườn** hiển thị cây chung từ Firestore. Bấm tên cây để xem thử 9 cấp, dùng dấu × để quay lại cây thật. Bấm **Tưới cây** để xác nhận dùng hết giọt đang giữ. Mỗi tỷ lệ trên thanh nước được tính so với mục tiêu chung trong ngày. Khi vượt mục tiêu, hai phần màu được thu theo tỷ lệ để vừa thanh.
 - **Thời tiết Hà Nội** dùng [Open-Meteo](https://open-meteo.com/) với tọa độ cố định, cập nhật mỗi 15 phút khi mở game, không cần quyền định vị. Bấm ô thời tiết để xem mưa, UV, gió, giờ mặt trời mọc và lặn. Các chỉ số được làm tròn. Nếu mất kết nối quá 90 phút, game chỉ mô phỏng chu kỳ ngày và đêm. Đây là [gói miễn phí cho dự án phi thương mại](https://open-meteo.com/en/pricing).
 - Trong **Tạm dừng**, dùng nút loa hoặc thanh âm lượng. Trong **Cài đặt game**, có thể tắt mưa, sét và tia nắng. Mưa trong cảnh không làm thay đổi số giọt của cây.
-- **Ghi chú** luôn dùng cùng sổ Firestore với bản 2D, kể cả khi đang chơi trên máy. Đường dẫn là `pocket_space/notes_state/days/{owner}_{YYYY-MM-DD}`. Chạm ngày ở giữa để chọn ngày khác, chạm ảnh để đổi sổ. Ghi thay đổi cần kết nối. Sổ cũ không cần nhập lại hay chuyển dữ liệu.
+- **Ghi chú** luôn dùng cùng sổ Firestore với bản 2D. Đường dẫn là `pocket_space/notes_state/days/{owner}_{YYYY-MM-DD}`. Chạm ngày ở giữa để chọn ngày khác, chạm ảnh để đổi sổ. Cả hai có thể thêm, xóa, sắp xếp và đánh dấu việc trong cả hai sổ hôm nay hoặc tương lai. Các ngày trước chỉ cho xem. Ghi thay đổi cần kết nối. Sổ cũ không cần nhập lại hay chuyển dữ liệu.
 - **Pocket Space 2D** trong menu tạm dừng mở [bản cũ](./classic.html) với bonsai, nhiệm vụ và lịch sử.
 
-Trước khi phát hành bản 3D, triển khai `firestore.rules` cùng dự án Firebase để hỗ trợ các hoạt động công viên mới. Sổ ghi chú dùng quy tắc cũ.
+## Đồng bộ khi mất mạng
+
+Sau 5 giây chưa kết nối được, game thông báo một lần. Khi mất mạng, các lần chọn hoạt động được xếp theo thời gian trên thiết bị. Khi mạng trở lại, game đối chiếu phiên của từng người với Firestore trước khi áp dụng. Nếu có phiên mới hơn hoặc ngày đã chốt, sự kiện cũ chỉ được ghi lại ở nhật ký riêng. Cần kết nối để lưu ghi chú, gửi tin nhắn và xác nhận tưới.
+
+Quy tắc Firestore cho phép ghi sự kiện vào `pocket_space/offline_activity/events` và mã lỗi vào `pocket_space/diagnostics/events`. Nhật ký lỗi chỉ gồm mã sự kiện, hồ sơ, mã lỗi và thời điểm. Hai bộ nhật ký này chỉ được đọc bằng quyền quản trị. Phòng chung không yêu cầu đăng nhập nên người mở liên kết vẫn có thể chọn bất kỳ hồ sơ nào.
 
 ## Cài lên Màn hình chính iPhone
 

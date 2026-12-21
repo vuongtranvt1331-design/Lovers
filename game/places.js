@@ -7,6 +7,45 @@ const pink = 0xff8b9b, gold = 0xffc548, jade = 0x288c7a, sky = 0x8adbe1;
 const books = [0x4999ba, 0xef7958, 0x5cb78b, 0xf6c558, 0x91669b, 0xf09199];
 const tau = Math.PI * 2;
 
+// Illuminate the animated layer without rebuilding the static shadow map.
+// A single small radial texture serves the lamp lenses and the pools of light.
+let glowMap;
+function live(obj) {
+  obj.userData.dynamic = true;
+  obj.castShadow = false;
+  return obj;
+}
+function glow(parent, color, x, y, z, w, h, level, flat = false) {
+  if (!glowMap) {
+    const n = 64, pixels = new Uint8Array(n * n * 4);
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const r = Math.hypot(i - 31.5, j - 31.5) / 32;
+        const alpha = Math.pow(Math.max(0, 1 - r), 2);
+        pixels.set([255, 255, 255, 255 * alpha], (j * n + i) * 4);
+      }
+    }
+    glowMap = new THREE.DataTexture(pixels, n, n);
+    glowMap.magFilter = glowMap.minFilter = THREE.LinearFilter;
+    glowMap.needsUpdate = true;
+  }
+  const config = {map:glowMap, color, transparent:true, opacity:level, blending:THREE.AdditiveBlending, depthWrite:false};
+  const mesh = flat
+    ? new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial(config))
+    : new THREE.Sprite(new THREE.SpriteMaterial(config));
+  mesh.position.set(x, y, z);
+  mesh.scale.set(w, h, 1);
+  if (flat) mesh.rotation.x = -Math.PI / 2;
+  parent.add(mesh);
+  return live(mesh);
+}
+
+function litSurface(mesh, color) {
+  mesh.material = new THREE.MeshBasicMaterial({color});
+  return live(mesh);
+}
+const activeAt = (players, spot) => players?.ppa?.spot === spot || players?.tbv?.spot === spot;
+
 // Geometry and material caches belong to a single scene so a discarded scene can be freed.
 export function workshop() {
   const root = new THREE.Group();
@@ -95,6 +134,45 @@ export function workshop() {
 export function buildWork() {
   const {root, box, disk, rod, ball, plant, bookPile, legSet, seat, sofa} = workshop();
   const sea = 0x437d80, mint = 0x8cd0be, paper = 0xfffef6;
+  const stations = [], meetingBars = [];
+  // The desk lamp and blue monitor reflection belong to one fixed seat.
+  function workstation(x, user) {
+    const dx = x - .97, lx = x - .69;
+    disk(ink, dx, .814, -1.815, .169, .054);
+    rod(ink, [dx,.841,-1.815], [dx-.055,1.434,-1.815], .032);
+    rod(ink, [dx-.055,1.434,-1.815], [lx,1.598,-1.96], .031);
+    ball(gold, dx-.055, 1.434, -1.815, .057,.057,.057);
+    ball(ink, lx, 1.572, -1.96, .068,.071,.068);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(.096,.206,.209,12),
+      new THREE.MeshStandardMaterial({color:gold,roughness:.75}));
+    shade.position.set(lx, 1.458, -1.96);
+    shade.castShadow = true;
+    root.add(shade);
+    disk(cream, lx, 1.346, -1.96, .208, .032);
+    const lamp = glow(root, 0xffb538, lx, 1.473, -1.808, 1.32, 1.32, .82);
+    const pool = glow(root, 0xffc760, lx, .795, -1.987, 1.52, 1.14, .72, true);
+    const edge = litSurface(box(sky, x, 1.398, -1.719, .924, .029, .064), 0x90f6ff);
+    const power = litSurface(disk(sky, x, 1.137, -1.593, .06, .023), 0xaeffff);
+    power.rotation.x = Math.PI/2;
+    const light = live(new THREE.PointLight(0xa3eaff, 0, 1.6, 1.2));
+    light.position.set(x,1.376,-2.06);
+    root.add(light);
+    const reflection = glow(root,0x61dfff,x,1.417,-1.731,2.18,1.41,.74);
+    const key = litSurface(box(sky,x,.876,-2.412,.095,.023,.037),0xbffffe);
+    const effects = [lamp, pool, edge, power, reflection, key];
+    effects.forEach(obj=>obj.visible=false);
+    stations.push((t, players)=>{
+      const typing = players?.[user]?.id === 'work_locked_in';
+      for (const obj of effects) obj.visible = typing;
+      if (!typing) { light.intensity = 0; return; }
+      const beat = t + (user === 'ppa' ? 0 : 1.18);
+      const pulse = .5 + .5 * Math.sin(beat*4.2);
+      light.intensity = .152 + .062*pulse;
+      reflection.material.opacity = .41 + pulse*.21;
+      key.position.x = x + Math.round(2.5*Math.sin(Math.floor(beat*6)*4.7))*.091;
+      key.position.z = -2.487 + (Math.floor(beat*6)%3)*.067;
+    });
+  }
 
   function roomWall(x, z, w, d, h, paint) {
     box(paint, x, h / 2, z, w, h, d);
@@ -216,7 +294,13 @@ export function buildWork() {
   for (const y of [2.069, 2.254]) chalk([[-4.493, y], [-4.094, y]], pink);
   chalk([[-3.855, 2.382], [-3.675, 2.482], [-3.462, 2.39], [-3.462, 2.262], [-3.861, 1.912], [-3.422, 1.912]]);
   chalk([[-5.901, 1.674], [-5.901, 1.026], [-3.485, 1.026]], cream);
-  chalk([[-5.825, 1.143], [-5.169, 1.52], [-4.73, 1.276], [-4.205, 1.398], [-3.729, 1.735]], gold);
+  const graph = [[-5.825, 1.143], [-5.169, 1.52], [-4.73, 1.276], [-4.205, 1.398], [-3.729, 1.735]];
+  chalk(graph, gold);
+  const underline = litSurface(box(cream,-6.2,1.83,-4.574,1,.056,.028),0xffcc71);
+  const chalkTip = glow(root,0xffb440,-6.2,1.83,-4.559,.55,.55,1.5);
+  const chalkStick = litSurface(box(paper,-6.2,1.83,-4.518,.179,.075,.075),0xfff1c1);
+  chalkStick.rotation.z = .67;
+  underline.visible = chalkTip.visible = chalkStick.visible = false;
   disk(sea, -2.444, 2.408, -4.702, .39, .132).rotation.x = Math.PI / 2;
   disk(cream, -2.444, 2.408, -4.626, .341, .063).rotation.x = Math.PI / 2;
   const hands = [.209, .279].map(length => {
@@ -249,7 +333,7 @@ export function buildWork() {
   rug(5.683, -2.161, 5.653, 3.859, 0x84b8c1, cream);
   plant(3.012, 0, -4.068, 1.306, 0xf6c15e);
   plant(8.303, 0, -4.019, 1.255, 0xe0845e);
-  for (const x of [4.419, 6.965]) {
+  for (const [x,user] of [[4.419,'ppa'], [6.965,'tbv']]) {
     seat(x, -2.914, sea);
     table(x, -2.081, 2.411, 1.066, 0xffde9f);
     box(ink, x, .815, -1.774, .491, .061, .299);
@@ -260,7 +344,8 @@ export function buildWork() {
     disk(0xb1dfdf, x, 1.137, -1.615, .061, .022).rotation.x = Math.PI / 2;
     box(0xdedbce, x, .821, -2.409, .701, .068, .249);
     for (let i = 0; i < 3; i++) box(sea, x, .858, -2.487 + i * .067, .645, .019, .03);
-    mug(x - .746, .784, -2.162, x > 6 ? pink : jade);
+    mug(x + .676, .784, -2.365, x > 6 ? pink : jade);
+    workstation(x,user);
     plant(x + .871, .793, -1.882, .564, cream);
     box(oak, x + .847, .383, -2.094, .504, .703, .852);
     for (const h of [.216, .515]) {
@@ -295,9 +380,13 @@ export function buildWork() {
   plant(-8.113, .967, 3.971, .82, 0xe77b62);
   sofa(-5.143, 2.235, 3.377, 0xd77554, 0xf69571);
   table(-5.146, 3.151, 2.904, .88, cream);
+  const steam = [];
   for (const x of [-5.879, -4.407]) {
     disk(mint, x, .809, 3.167, .255, .035);
     mug(x, .83, 3.167, porcelain);
+    const puff = glow(root,0xfff7dc,x,1.19,3.167,.24,.53,.85);
+    puff.visible=false;
+    steam.push(puff);
   }
   plant(-5.136, .795, 3.219, .464, pink);
   plant(-2.773, .989, .904, .683, cream);
@@ -317,7 +406,8 @@ export function buildWork() {
   box(paper, 5.753, 1.624, .344, 3.464, 1.309, .043);
   for (let i = 0; i < 5; i++) {
     const height = [.39, .65, .53, .91, .79][i];
-    box(books[i], 4.402 + i * .317, 1.134 + height / 2, .379, .216, height, .015);
+    const bar = live(box(books[i], 4.402 + i * .317, 1.134 + height / 2, .379, .216, height, .015));
+    meetingBars.push({bar,height});
     box(0x86aaa9, 6.721, 2.013 - i * .178, .381, 1.026 - i * .086, .061, .013);
   }
   plant(8.337, 0, 1.225, 1.462);
@@ -327,6 +417,12 @@ export function buildWork() {
     box(gold, .273, .049, 1.41 + i * 1.166, .251, .014, .251).rotation.y = Math.PI / 4;
   }
   let clockSecond;
+  disk(walnut,-.103,.483,-1.214,.14,.037);
+  disk(gold,-.103,.723,-1.214,.032,.465);
+  disk(jade,-.103,1.019,-1.214,.166,.198);
+  disk(honey,-.103,.926,-1.214,.173,.033);
+  const readingLamp = glow(root,0xffc761,-.103,.968,-1.041,1.72,1.72,1.08);
+  readingLamp.visible = false;
   return {
     root,
     spots: [
@@ -336,7 +432,32 @@ export function buildWork() {
       {id:'cafe', name:'Góc cà phê', at:[-5.138, .888, 3.163], seats:[[-5.879, 2.235, .165], [-4.407, 2.235, -.165]]},
       {id:'meeting', name:'Phòng họp', at:[5.777, .948, 2.791], seats:[[4.692, 1.739, .183], [6.847, 1.739, -.183]]}
     ],
-    update() {
+    update(t, players) {
+      for (const station of stations) station(t,players);
+      const teaching = activeAt(players,'classroom');
+      underline.visible = chalkTip.visible = chalkStick.visible = teaching;
+      if(teaching) {
+        const length = Math.min(1,(t % 5.7)/3.7) * 2.824;
+        chalkStick.visible = chalkTip.visible = t%5.7 < 3.7;
+        underline.scale.x = length;
+        underline.position.x = -6.205+length*.5;
+        chalkTip.position.x = -6.205+length;
+        chalkStick.position.x = chalkTip.position.x+.069;
+        chalkStick.position.y = 1.896+.022*Math.sin(34*t);
+      }
+      const presenting = activeAt(players,'meeting');
+      meetingBars.forEach(({bar,height},i)=>{
+        bar.scale.y = presenting ? .59 + .36*Math.sin(t*2.14+i*1.17) : height;
+        bar.position.y = 1.134 + bar.scale.y/2;
+      });
+      readingLamp.visible = activeAt(players,'library');
+      steam.forEach((puff,i)=>{
+        puff.visible = players?.[i?'tbv':'ppa']?.spot==='cafe';
+        const age=(t*.8+i*.48)%1;
+        puff.position.y = 1.187+age*.562;
+        puff.position.x = (i ? -4.407 : -5.879)+Math.sin(age*tau)*.055;
+        puff.material.opacity = Math.sin(age*Math.PI)*1.22;
+      });
       const second = Math.floor(Date.now() / 1000);
       if (clockSecond === second) return;
       clockSecond = second;
@@ -667,6 +788,16 @@ export function buildTown() {
   plant(3.862, .65, -1.978, .826, 0x5ca194);
 
   const scooter = buildScooter();
+  // The lens and road reflection use the vehicle's local coordinates so both
+  // follow the forks on the return bend, without moving a scene light.
+  const headlight = glow(scooter,0xffef96,0,1.115,.939,1.24,1.24,1.45);
+  const tail = glow(scooter,0xff4832,0,.542,-1.095,.79,.79,1.12);
+  const beam = glow(scooter,0xffecad,0,.058,2.182,1.84,3.068,.61,true);
+  headlight.visible = tail.visible = beam.visible = false;
+  const lamp = litSurface(box(gold,-5.996,2.282,-3.36,4.29,.078,.083),0xffdd78);
+  const shopGlow = glow(root,0xffc854,-5.996,2.199,-3.198,5.152,1.64,.75);
+  const signGlow = glow(root,0xffc458,-.116,2.69,-2.984,2.51,2.51,.65);
+  lamp.visible = shopGlow.visible = signGlow.visible = false;
   const yaw = 1.04, roadZ = 3.02;
   scooter.position.set(0, 0, roadZ);
   scooter.rotation.y = yaw;
@@ -681,7 +812,11 @@ export function buildTown() {
         [-passengerGap * Math.sin(yaw), roadZ - passengerGap * Math.cos(yaw), yaw], [0, roadZ, yaw]
       ]}
     ],
-    update(t) {
+    update(t, players) {
+      headlight.visible = tail.visible = beam.visible = activeAt(players,'car');
+      lamp.visible = shopGlow.visible = activeAt(players,'shop');
+      signGlow.visible = activeAt(players,'coffee');
+      signGlow.material.opacity = .42+.13*Math.sin(t*2.89);
       lanterns.forEach((light, i) => { light.rotation.z = Math.sin(t * 1.551 + i * .44) * .078; });
     }
   };

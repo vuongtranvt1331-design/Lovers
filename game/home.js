@@ -1,6 +1,8 @@
 import * as THREE from './three.module.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { makeProp } from './props.js';
+import { homeEffects } from './homeEffects.js?v=pocket-3d-4';
+import { createCofi } from './cofi.js?v=pocket-3d-4';
 
 const cream = 0xfff3d6, white = 0xfffef7, gold = 0xffbb4c, coral = 0xf07960;
 const oak = 0xcb8454, pine = 0xf1b977, walnut = 0x905339, navy = 0x28445b;
@@ -15,7 +17,7 @@ export function buildHome() {
   const cube = new THREE.BoxGeometry();
   const disc = new THREE.CylinderGeometry(1, 1, 1, 20);
   const sphere = new THREE.SphereGeometry(1, 10, 6);
-  const steam = [];
+  const effects = homeEffects(root);
 
   function part(parent, geometry, color, x, y, z) {
     if (!materials.has(color)) {
@@ -250,16 +252,12 @@ export function buildHome() {
       cylinder(root, side < 0 ? coral : fern, x, .912, z, .256, .173);
       cylinder(root, white, x, .993, z, .258, .031);
       cylinder(root, 0xfba042, x, 1.009, z, .229, .018);
+      const soup = group(root,x,1.022,z);
       for (const s of sides) {
         box(root, navy, x + s * .28, .936, z, .107, .053, .094, .016);
-        oval(root, s < 0 ? cream : fern, x + .105 * s, 1.022, z - .017, .065, .02, .053);
+        oval(soup, s < 0 ? cream : fern, .105 * s, 0, -.017, .065, .02, .053);
       }
-      for (let i = 0; i < 3; i++) {
-        const puff = oval(root, white, x, 1.105, z, .02, .02, .02);
-        puff.userData.dynamic = true;
-        puff.castShadow = false;
-        steam.push({ puff, x, phase: i / 3 + side * .082 });
-      }
+      effects.pot(soup, side);
     }
     box(root, oak, 3.144, .813, -1.819, .542, .036, .363, .015).rotation.y = -.22;
     for (const s of sides) oval(root, coral, 3.123 + .099 * s, .906, -1.821, .089, .091, .089);
@@ -300,6 +298,7 @@ export function buildHome() {
     prop('books', -5.631, 1.352, .034, .682);
     rug(-6.13, 2.706, 4.323, 3.584, 0xb490ba);
     prop('lamp', -8.303, 0, 1.027, 1.084);
+    effects.reading();
     for (const side of sides) {
       const seat = group(root, -6.213 + side * .924, 0, 2.189, -side * .37);
       const color = side < 0 ? 0xe88170 : 0xe69a3c;
@@ -329,13 +328,16 @@ export function buildHome() {
     bouquet(-.899, .459, 2.789, .663);
     for (const s of sides) {
       const x = -.54 + s * .721;
-      cylinder(root, cream, x, .539, 2.677, .089, .169);
-      cylinder(root, walnut, x, .623, 2.677, .069, .014);
+      const cup = group(root, x, .539, 2.677);
+      cylinder(cup, cream, 0, 0, 0, .089, .169);
+      cylinder(cup, walnut, 0, .084, 0, .069, .014);
+      effects.coffee(cup,s);
     }
     box(root, navy, -.207, .486, 2.935, .111, .043, .296, .019).rotation.y = -.311;
     box(root, walnut, -.54, .171, 4.478, 3.02, .294, .533, .044);
     box(root, pine, -.54, .36, 4.478, 3.153, .104, .596, .025);
-    prop('tv', -.54, .412, 4.445, .841, Math.PI);
+    const tv = prop('tv', -.54, .412, 4.445, .841, Math.PI);
+    effects.television(tv);
     prop('plant', -1.809, .412, 4.414, .487);
     prop('books', .726, .412, 4.431, .742);
     prop('plant', 2.176, 0, 4.161, .848);
@@ -344,7 +346,7 @@ export function buildHome() {
   function studio() {
     rug(5.829, 2.678, 5.171, 3.626, 0x6887b3);
     prop('cabinet', 5.735, 0, .051, [1.62, .885, 1.137]);
-    prop('fan', 6.246, .999, .061, .651);
+    effects.fan(prop('fan', 6.246, .999, .061, .651));
     prop('books', 5.195, .999, .093, .958);
     prop('plant', 8.158, 0, .29, 1.219);
     for (const side of sides) {
@@ -363,12 +365,23 @@ export function buildHome() {
       box(desk, navy, 0, .817, .99, .424, .073, .233, .026);
       box(desk, navy, 0, .967, .981, .094, .288, .092);
       box(desk, navy, 0, 1.128, 1.084, 1.023, .575, .112, .047).rotation.x = .122;
-      box(desk, sky, 0, 1.128, 1.029, .934, .492, .018).rotation.x = .122;
+      box(desk, navy, 0, 1.128, 1.029, .934, .492, .018).rotation.x = .122;
       const sticker = group(desk, 0, 1.12, 1.153);
       for (const s of sides) {
         oval(sticker, side > 0 ? sky : rose, s * .038, 0, 0, .052, .086, .019).rotation.z = -s * .714;
       }
-      prop('plant', .783 * side, .759, .983, .465, -.25, desk);
+      // Articulated desk lamp, bent toward the keyboard.
+      const x = .854 * side;
+      cylinder(desk, navy, x, .789, .973, .13, .065);
+      box(desk, navy, x, 1.051, 1.024, .046, .51, .046).rotation.x=.21;
+      oval(desk, gold, x, 1.301, 1.075, .053, .053, .053);
+      box(desk, navy, x, 1.393, .878, .046, .046, .451).rotation.x=.44;
+      const hood = group(desk, x, 1.427, .678);
+      hood.rotation.z = -side * .41;
+      hood.rotation.x = .22;
+      part(hood,new THREE.CylinderGeometry(.086,.182,.177,14),side<0?rose:sage,0,0,0);
+      cylinder(hood, cream, 0, -.092, 0, .185, .026);
+      effects.workstation(desk, hood, sticker, side);
       prop('books', -.781 * side, .759, .982, .668, .124, desk);
     }
   }
@@ -398,13 +411,11 @@ export function buildHome() {
       seats: [[4.071, 1.934, .59], [7.543, 1.934, -.59]] },
   ];
 
-  function update(t) {
-    for (const { puff, x, phase } of steam) {
-      const age = (t * .73 + phase + 1) % 1;
-      puff.position.x = x + Math.sin(phase * 11 + age * 4) * .073;
-      puff.position.y = 1.032 + age * .396;
-      puff.scale.setScalar(.051 * Math.sin(age * Math.PI));
-    }
+  const { cofi, update: roam } = createCofi();
+  root.add(cofi);
+  function update(t, players) {
+    effects.update(t, players);
+    roam(t, players);
   }
-  return { root, spots, update };
+  return { root, spots, cofi, update };
 }

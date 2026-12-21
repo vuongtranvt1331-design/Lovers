@@ -1,8 +1,8 @@
 import * as T from './three.module.js';
-import { buildHome } from './home.js';
-import { buildWork, buildTown } from './places.js';
-import { buildPark, routeAt, onPath } from './park.js';
-import { createCharacter } from './characters.js';
+import { buildHome } from './home.js?v=pocket-3d-4';
+import { buildWork, buildTown } from './places.js?v=pocket-3d-4';
+import { buildPark, routeAt, onPath } from './park.js?v=pocket-3d-4';
+import { createCharacter } from './characters.js?v=pocket-3d-4';
 import { garden } from './garden.js';
 import { createLighting } from './lighting.js';
 import { buildCamp } from './campsite.js';
@@ -222,6 +222,8 @@ export function createWorld(canvas) {
     focusX = 0,
     focusZ = 0;
   let drivingSince = null;
+  // Stationary scenery only needs a new lighting pass when a person starts or stops using a prop.
+  let previousPpa, previousTbv;
   const center = new T.Vector3(),
     ray = new T.Raycaster(),
     floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -229,11 +231,24 @@ export function createWorld(canvas) {
     pointer = new T.Vector2();
   function aim() {
     viewChanged = true;
+    const vertical = height > width;
+    // Look down the long axis in portrait. Ease toward a three-quarter angle when
+    // zoomed so faces are readable. All taps and captions use this same camera.
+    if (vertical) {
+      const requiredWidth = place === 'town' ? 14.2 : place === 'garden' ? 12.2 : 12.45;
+      frameWidth = Math.max(requiredWidth, 22 * width / height);
+    } else if (place === 'home' && width > 1024) {
+      frameWidth = Math.max(20.1, (10.55 * width) / height);
+    } else frameWidth = Math.max(21.9, (11.1 * width) / height);
     const w = frameWidth / zoom;
     const h = (w * height) / width;
     Object.assign(camera, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
     center.set(focusX, 0.99, focusZ);
-    camera.position.set(focusX + 2.55, 16.7, focusZ + 19);
+    if (vertical && place !== 'garden') {
+      const proximity = T.MathUtils.smoothstep(zoom, 1, 1.35);
+      const azimuth = 1.485 - 0.62 * proximity;
+      camera.position.set(focusX + 18 * Math.sin(azimuth), 28 - 9 * proximity, focusZ + 18 * Math.cos(azimuth));
+    } else camera.position.set(focusX + 2.55, 16.7, focusZ + 19);
     camera.lookAt(center);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -241,9 +256,9 @@ export function createWorld(canvas) {
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
+    if (following) zoom = height > width ? 1.35 : 2.15;
     renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2, Math.sqrt(2400000 / (width * height))));
     renderer.setSize(width, height, false);
-    frameWidth = Math.max(21.9, (11.1 * width) / height);
     aim();
   }
   function reset() {
@@ -311,7 +326,8 @@ export function createWorld(canvas) {
       if (built.scooter) built.root.add(built.scooter, built.shadow);
       if (cacheView)
         built.root.traverse((m) => {
-          if (m.userData.dynamic) m.layers.set(1);
+          if (m.isLight) m.layers.enable(1);
+          else if (m.userData.dynamic) m.layers.set(1);
         });
       zones.set(zone, built);
     }
@@ -351,7 +367,12 @@ export function createWorld(canvas) {
     return area.spots.reduce((a, b) => (distance(a) < distance(b) ? a : b));
   }
   function frame(t, players) {
-    area.update?.(t);
+    if (previousPpa !== players.ppa.id || previousTbv !== players.tbv.id) {
+      previousPpa = players.ppa.id;
+      previousTbv = players.tbv.id;
+      viewChanged = true;
+    }
+    area.update?.(t, players);
     area.tree?.update(t);
     if (area.scooter) {
       const driving = ids.some((id) => players[id].spot === 'car');
@@ -434,9 +455,21 @@ export function createWorld(canvas) {
     const { x, y, z } = actor.position;
     return project(x, y + 2.06, z);
   }
+  function actorHit(id) {
+    const actor = actors[id].root;
+    if (!actor.visible) return null;
+    const { x, y, z } = actor.position;
+    return [...project(x, y + 1.06, z), width * zoom / frameWidth];
+  }
+  function cofiPoint() {
+    if (!area?.cofi?.visible) return null;
+    const { x, y, z } = area.cofi.position;
+    return [...project(x, y + 0.37, z), width * zoom / frameWidth];
+  }
   function locate(id) {
     following = id;
-    zoom = 2.15;
+    // The portrait follow view shows about 60% more width than the original close-up.
+    zoom = height > width ? 1.35 : 2.15;
     aim();
   }
   resize();
@@ -455,8 +488,11 @@ export function createWorld(canvas) {
   return {
     open,
     frame,
+    get zoomed() { return zoom > 1.05; },
     project,
     actorPoint,
+    actorHit,
+    cofiPoint,
     faces,
     resize,
     pan,

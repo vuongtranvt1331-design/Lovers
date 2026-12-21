@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const VERSION = 'pocket-3d-3';
+const VERSION = 'pocket-3d-4';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
@@ -17,11 +17,11 @@ const IMAGE_LIMIT = 96;
 const SHELL_JS = ['app', 'audio', 'canvasRenderer', 'catalog', 'db', 'focusNote',
   'gameTime', 'notes', 'pwa', 'quests', 'state', 'timeline'].map(name => 'js/' + name + '.js');
 const SHELL_CSS = ['style', 'components', 'modals', 'notes', 'pwa'].map(name => 'css/' + name + '.css');
-const GAME_JS = ['main', 'session', 'world', 'characters', 'places', 'park', 'home', 'garden', 'props',
+const GAME_JS = ['main', 'session', 'journal', 'chat', 'world', 'characters', 'places', 'park', 'home', 'homeEffects', 'cofi', 'garden', 'props',
   'icons', 'notebook', 'atmosphere', 'lighting', 'weather', 'campsite', 'bonsai', 'treePanel',
   'three.module', 'RoundedBoxGeometry'].map(name => 'game/' + name + '.js');
 const SHELL_FILES = ['index.html', 'classic.html', 'manifest.webmanifest', ...SHELL_JS, ...SHELL_CSS,
-  ...GAME_JS, 'game/game.css', 'game/notebook.css', 'game/nunito.ttf',
+  ...GAME_JS, 'game/game.css', 'game/notebook.css', 'game/activities.css', 'game/chat.css', 'game/nunito.ttf',
   'assets/icons/icon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   'assets/icons/apple-touch-icon.png', 'assets/sprites/fallback.png'];
 const OPTIONAL_IMAGES = ['assets/notes/ppa.png', 'assets/notes/tbv.png',

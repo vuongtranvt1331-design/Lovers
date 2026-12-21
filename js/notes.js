@@ -1,6 +1,6 @@
-import { PocketDB } from "./db.js?v=pocket-3d-3";
+import { PocketDB } from "./db.js?v=pocket-3d-4";
 import { DAY_MS, GAME_TIME_ZONE, dateStart, offsetDay, today } from "./gameTime.js";
-import { createFocusNote } from "./focusNote.js?v=pocket-3d-3";
+import { createFocusNote } from "./focusNote.js?v=pocket-3d-4";
 
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const RESERVED_ROWS = 8;
@@ -13,6 +13,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     "drawer", "days", "prev", "previousDate", "PPA", "centerDate", "TBV", "nextDate", "next",
     "dateFallback", "datePicker", "dateApply", "status", "scroll", "list", "compose", "input", "add", "close",
   ].map(key => [key, document.getElementById("notes" + key[0].toUpperCase() + key.slice(1))]));
+  const returnToday = document.getElementById("notesToday");
   let owner = "ppa";
   let currentDay = today();
   let selected = currentDay;
@@ -23,6 +24,8 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
   let selectionToken = 0;
   let pending = false;
   let connected = false;
+  let waitingTimer;
+  let showWaiting = false;
   let rolledDay = "";
   let rollover;
   let rolloverAgain = false;
@@ -77,20 +80,36 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     }
   }
 
+  function resetWaiting() {
+    clearTimeout(waitingTimer);
+    waitingTimer = undefined;
+    showWaiting = false;
+  }
+
   function renderStatus() {
+    // Cached results often arrive a moment before the live subscription.
+    // Keep the draft editable, but don't announce a disconnect during that gap.
+    const waiting = !canAct() || phase === "loading" || snapshot.fromCache;
+    if (!waiting) resetWaiting();
+    else if (!showWaiting && waitingTimer === undefined && ui.drawer.open) {
+      waitingTimer = setTimeout(() => {
+        showWaiting = true;
+        if (ui.drawer.open) renderStatus();
+      }, 5000);
+    }
     let message = notice;
-    if (!message && !canAct()) message = "Mất kết nối. Bạn có thể nhập trước; kết nối lại để lưu.";
-    if (!message && phase === "error") message = "Chưa tải được ghi chú. Hãy mở lại sổ để thử.";
-    if (!message && (phase === "loading" || snapshot.fromCache)) message = "Đang tải ghi chú… Bạn có thể nhập trước.";
-    if (!message && pending) message = "Đang lưu…";
+    if (!message && !editable() && returnToday) message = "Ngày đã qua chỉ có thể xem.";
+    if (!message && showWaiting && !canAct()) message = "Bạn có thể nhập trước. Cần kết nối để lưu.";
+    if (!message && phase === "error" && canAct()) message = "Chưa tải được ghi chú. Hãy mở lại sổ để thử.";
+    if (!message && showWaiting) message = "Đang tải ghi chú… Bạn có thể nhập trước.";
     if (!message && remainingByOwner[owner] > 0) {
       message = "Còn " + remainingByOwner[owner] + " việc cũ đang chờ chuyển. Xóa bớt việc hôm nay để dành chỗ.";
     }
     const completed = snapshot.tasks.filter(note => note.done).length;
     onProgress?.(snapshot, completed, phase);
-    const text = message || announcement || completed + "/" + snapshot.tasks.length + " việc đã xong.";
+    const text = message || (pending ? "Đang lưu…" : announcement) || (waiting ? "" : completed + "/" + snapshot.tasks.length + " việc đã xong.");
     ui.status.hidden = false;
-    ui.status.classList.toggle("sr-only", !notice && !remainingByOwner[owner] && canAct() && phase !== "error");
+    ui.status.classList.toggle("sr-only", !message);
     ui.status.dataset.error = String(Boolean(notice) || phase === "error");
     if (ui.status.textContent !== text) ui.status.textContent = text;
   }
@@ -98,6 +117,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
   function renderControls() {
     const canWrite = writable();
     ui.compose.hidden = !editable();
+    if (returnToday) returnToday.hidden = editable();
     // Draft entry must stay native and focusable while the server catches up.
     // Only committed actions depend on connection/snapshot readiness.
     ui.input.disabled = !editable();
@@ -374,7 +394,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
 
   function renderComposerHint(now) {
     const late = selected === currentDay && now - dateStart(currentDay) >= DAY_MS - 3600000;
-    const hint = late ? "23:00 · Xem lại ghi chú" : "Thêm một việc…";
+    const hint = late ? "23:00 · Xem lại ghi chú" : returnToday ? "Thêm việc cho " + owner.toUpperCase() + "…" : "Thêm một việc…";
     if (ui.input.placeholder !== hint) ui.input.placeholder = hint;
   }
 
@@ -478,6 +498,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     }
     ui.centerDate.addEventListener("click", openDatePicker);
     ui.dateApply.addEventListener("click", applyDate);
+    returnToday?.addEventListener("click", () => { hideDatePicker(); selectDate(today()); });
     ui.datePicker.addEventListener("input", () => ui.datePicker.setCustomValidity(""));
     ui.datePicker.addEventListener("change", () => {
       if (ui.dateFallback.classList.contains("is-native")) applyDate();
@@ -512,6 +533,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     });
     ui.drawer.addEventListener("close", () => {
       if (ui.drawer.open) return;
+      resetWaiting();
       clearDrag();
       expandedId = null;
       selectionToken++;

@@ -1,9 +1,9 @@
-import { createNotesDrawer } from '../js/notes.js?v=pocket-3d-3';
-import { PocketDB } from '../js/db.js?v=pocket-3d-3';
-import { FocusState } from '../js/state.js?v=pocket-3d-3';
-import { DAILY_QUESTS } from '../js/catalog.js?v=pocket-3d-3';
+import { createNotesDrawer } from '../js/notes.js?v=pocket-3d-4';
+import { PocketDB } from '../js/db.js?v=pocket-3d-4';
+import { FocusState } from '../js/state.js?v=pocket-3d-4';
+import { DAILY_QUESTS } from '../js/catalog.js?v=pocket-3d-4';
 
-// Both games edit the same owner/day document. Local play only affects avatar activities.
+// Both games edit the same owner/day document.
 export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
   const dialog = document.getElementById('notesDrawer');
   const progress = document.getElementById('bookProgress');
@@ -39,11 +39,16 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
 
   function fitKeyboard() {
     const viewport = window.visualViewport;
-    if (!viewport) return;
-    dialog.style.setProperty('--view', viewport.height + 'px');
-    dialog.classList.toggle('compact', viewport.height < 270);
-    dialog.classList.toggle('tiny', viewport.height < 165);
-    dialog.style.top = viewport.offsetTop + 'px';
+    const { width, height, offsetTop = 0, offsetLeft = 0 } =
+      viewport || { width: innerWidth, height: innerHeight };
+    // Center in the visible screen, including Safari's offset when the keyboard opens.
+    dialog.style.setProperty('--view-width', width + 'px');
+    dialog.style.setProperty('--view-height', height + 'px');
+    dialog.classList.toggle('compact', height < 270);
+    dialog.classList.toggle('tiny', height < 165);
+    dialog.classList.toggle('narrow', width < 500);
+    dialog.style.top = offsetTop + height / 2 + 'px';
+    dialog.style.left = offsetLeft + width / 2 + 'px';
   }
   function tick() {
     if (dialog.open && !document.hidden) notes.watchClock();
@@ -52,6 +57,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
     if (dialog.open) return;
     pauseWorld();
     fitKeyboard();
+    window.addEventListener('resize', fitKeyboard);
     window.visualViewport?.addEventListener('resize', fitKeyboard);
     window.visualViewport?.addEventListener('scroll', fitKeyboard);
     document.addEventListener('visibilitychange', tick);
@@ -62,12 +68,12 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
       online = ready;
       notes.connectionChanged();
     });
-    // Subscribing to the selected day lazily starts the original Firestore connection.
     notes.open();
   };
   dialog.addEventListener('close', () => {
     stop?.();
     clearInterval(clock);
+    window.removeEventListener('resize', fitKeyboard);
     document.removeEventListener('visibilitychange', tick);
     window.visualViewport?.removeEventListener('resize', fitKeyboard);
     window.visualViewport?.removeEventListener('scroll', fitKeyboard);
