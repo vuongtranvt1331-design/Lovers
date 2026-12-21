@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-import { workshop } from './places.js?v=pocket-3d-7';
+import { workshop } from './places.js?v=pocket-3d-8';
 
 const cream = 0xfff0cb, porcelain = 0xfff9ef, ink = 0x34445c;
 const oak = 0xd88950, honey = 0xf5ba69, walnut = 0x884933;

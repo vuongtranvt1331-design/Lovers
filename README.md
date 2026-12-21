@@ -19,7 +19,7 @@
 
 | Khu vực | Có thể thử |
 | --- | --- |
-| Nhà | Chạm máy tính để làm việc. Đèn và màn hình sáng riêng ở từng bàn. Phòng tắm có máy giặt. PPA có thể chạm Cofi để chơi cùng mèo trên sofa. |
+| Nhà | Chạm máy tính để làm việc. Đèn và màn hình sáng riêng ở từng bàn. Trong Phòng tắm, chọn Vệ sinh, Tắm rửa hoặc Giặt quần áo. Khi giặt, nhân vật đứng cạnh máy, lồng quay và thân máy rung nhẹ. PPA có thể chạm Cofi để chơi cùng mèo trên sofa. |
 | Nhà → Nhà bếp | Một dấu **!** chung cho Nấu ăn, Dùng bữa và Dọn nhà. Chạm bếp hoặc bàn ăn đều mở cùng danh sách. |
 | Nhà → Bàn làm việc | Dùng chung một dấu **!** cho Làm việc ở nhà và Hàn xì chế tạo. Chỉ TBV có thể chọn hàn. PPA vẫn dùng được máy tính khi TBV đang hàn. |
 | Công viên | Đi bộ hoặc chạy quanh đường vòng, ngắm hồ, ngồi ghế, tập tạ, dã ngoại. |

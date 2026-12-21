@@ -1,7 +1,7 @@
 export const ACTIVITY_GROUPS = [
   ["Tại nhà", [
     ["home_idle", "Nghỉ ngơi", "🌿"], ["home_sleeping", "Đi ngủ", "☾"], ["home_morning", "Vệ sinh", "✿"],
-    ["home_laundry", "Giặt quần áo", "🧺"],
+    ["home_showering", "Tắm rửa", "🚿"], ["home_laundry", "Giặt quần áo", "🧺"],
     ["home_desk_work", "Làm việc ở nhà", "▤"], ["home_studying", "Học bài", "📖"],
     ["home_welding", "Hàn xì chế tạo", "⚙", "tbv"],
     ["home_french_studying", "Học tiếng Pháp", "🇫🇷", "tbv"],

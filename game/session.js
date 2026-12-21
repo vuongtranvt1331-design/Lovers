@@ -1,7 +1,7 @@
-import { journal } from './journal.js?v=pocket-3d-7';
-import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js?v=pocket-3d-7';
-import { FocusState } from '../js/state.js?v=pocket-3d-7';
-import { PocketDB } from '../js/db.js?v=pocket-3d-7';
+import { journal } from './journal.js?v=pocket-3d-8';
+import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js?v=pocket-3d-8';
+import { FocusState } from '../js/state.js?v=pocket-3d-8';
+import { PocketDB } from '../js/db.js?v=pocket-3d-8';
 
 export const zones = { home: 'Nhà', park: 'Công viên', school: 'Chỗ làm', town: 'Ra ngoài', garden: 'Vườn' };
 export const profiles = ['ppa', 'tbv'];
@@ -15,7 +15,7 @@ const library = {
       home_play_with_cofi: 'cofi'
     },
     bed: { home_sleeping: 'sleep', home_nap: 'sleep' },
-    bath: { home_morning: 'wash', home_laundry: 'laundry' },
+    bath: { home_morning: 'wash', home_showering: 'shower', home_laundry: 'laundry' },
     kitchen: { home_cooking: 'cook', home_eating: 'eat', home_chores: 'clean' },
     desk: { home_desk_work: 'type', home_welding: 'weld' },
     books: { home_studying: 'read', home_french_studying: 'read' }

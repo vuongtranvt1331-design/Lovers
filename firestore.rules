@@ -22,7 +22,7 @@ service cloud.firestore {
             && data.startTime <= request.time.toMillis() + 120000));
     }
     function validActivity(role, activity) {
-      return activity in ['home_idle', 'home_sleeping', 'home_morning', 'home_desk_work', 'home_studying',
+      return activity in ['home_idle', 'home_sleeping', 'home_morning', 'home_showering', 'home_desk_work', 'home_studying',
         'home_cooking', 'home_eating', 'home_chores', 'home_laundry', 'home_bed_rot', 'home_gaming', 'home_nap',
         'work_locked_in', 'work_teaching', 'work_meeting', 'work_bored_staring', 'work_fake_working',
         'work_coffee_escape', 'work_counting_down', 'out_walking', 'out_running', 'out_gym', 'out_errand',

@@ -1,12 +1,13 @@
 import * as T from './three.module.js';
-import { buildHome } from './home.js?v=pocket-3d-7';
-import { buildWork, buildTown } from './places.js?v=pocket-3d-7';
-import { buildPark, routeAt, parkSpotAt } from './park.js?v=pocket-3d-7';
-import { createCharacter } from './characters.js?v=pocket-3d-7';
+import { buildHome } from './home.js?v=pocket-3d-8';
+import { actorSeat } from './layout.js?v=pocket-3d-8';
+import { buildWork, buildTown } from './places.js?v=pocket-3d-8';
+import { buildPark, routeAt, parkSpotAt } from './park.js?v=pocket-3d-8';
+import { createCharacter } from './characters.js?v=pocket-3d-8';
 import { garden } from './garden.js';
 import { createLighting } from './lighting.js';
-import { createSnow } from './snow.js?v=pocket-3d-7';
-import { snowing } from './weather.js?v=pocket-3d-7';
+import { createSnow } from './snow.js?v=pocket-3d-8';
+import { snowing } from './weather.js?v=pocket-3d-8';
 import { buildCamp } from './campsite.js';
 import { createBonsai } from './bonsai.js';
 
@@ -414,7 +415,7 @@ export function createWorld(canvas) {
       if (!spot) continue;
       const sibling = players[ids[1 - i]];
       const together = state.spot === sibling.spot;
-      let [x, z, yaw] = (state.action === 'laundry' ? spot.laundrySeats : spot.seats)[i];
+      let [x, z, yaw] = actorSeat(spot, state.action, together ? sibling.action : null, i);
       let y = 0,
         action = state.action;
       if (spot.id === 'track') {

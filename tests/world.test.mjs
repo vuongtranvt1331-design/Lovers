@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import { ACTIVITY_IDS, canSelectActivity } from '../js/catalog.js';
 import { createCharacter } from '../game/characters.js';
 import { buildHome } from '../game/home.js';
+import { actorSeat } from '../game/layout.js';
 import { buildPark, onPath, routeAt, parkSpotAt } from '../game/park.js';
 import { buildTown, buildWork } from '../game/places.js';
-import { Vector3 } from '../game/three.module.js';
+import { Matrix4, Vector3 } from '../game/three.module.js';
 import { createSnow } from '../game/snow.js';
 import { placeAreaMarker, placeCaptions } from '../game/captions.js';
 
@@ -92,16 +93,78 @@ test('washer door faces the room, with the toilet immediately to its right in bo
     assert.ok(face.dot(front) > .99);
     assert.ok(delta.dot(right) > .75 && delta.dot(right) < 1.25);
     assert.ok(Math.abs(delta.dot(front)) < .25);
-    const drum = washer.children.find(child => child.geometry?.type === 'CircleGeometry' && child.userData.dynamic);
+  }
+});
+
+test('the washer vibrates and turns while either person does laundry, then settles', () => {
+  for (const portrait of [false, true]) {
+    const home = buildHome(portrait);
+    const washer = home.root.getObjectByName('washer');
+    const drum = washer.getObjectByName('washerDrum');
+    const rest = washer.position.clone();
+    // World batching must leave the housing and the moving drum together.
+    washer.traverse(node => { if (node.isMesh) assert.ok(node.userData.dynamic); });
     const players = { ppa: {action: 'wash'}, tbv: {action: 'laundry'} };
     home.update(.1, players);
     assert.ok(drum.visible);
     const start = drum.rotation.z;
+    const offset = washer.position.distanceTo(rest);
+    assert.ok(offset > 0 && offset < .03);
+    players.ppa.action = 'laundry';
     home.update(.3, players);
     assert.notEqual(drum.rotation.z, start);
+    assert.ok(Math.abs(washer.rotation.z) > 0 && Math.abs(washer.rotation.z) < .02);
     players.tbv.action = 'wash';
     home.update(.4, players);
+    assert.ok(drum.visible);
+    players.ppa.action = 'shower';
+    home.update(.5, players);
     assert.equal(drum.visible, false);
+    assert.equal(drum.rotation.z, 0);
+    assert.deepEqual(washer.position, rest);
+    assert.equal(washer.rotation.z, 0);
+  }
+});
+
+test('bathroom users stay apart, face the washer at arm’s reach and get their own shower stream', () => {
+  for (const portrait of [false, true]) {
+    const home = buildHome(portrait);
+    const bath = home.spots.find(s => s.id === 'bath');
+    const door = home.root.getObjectByName('washerDrum').getWorldPosition(new Vector3());
+    const spray = home.root.getObjectByName('showerSpray');
+    const actions = ['shower', 'wash', 'laundry', null];
+    for (const a of actions) for (const b of actions) {
+      const first = a && actorSeat(bath, a, b, 0);
+      const second = b && actorSeat(bath, b, a, 1);
+      if (a && b) {
+        assert.ok(Math.hypot(first[0] - second[0], first[1] - second[1]) > 1, [a,b].join('/'));
+      }
+      home.update(.85, {ppa:{action:a}, tbv:{action:b}});
+      const bathers = Number(a === 'shower') + Number(b === 'shower');
+      assert.equal(spray.visible, bathers > 0);
+      if (bathers) assert.equal(spray.count, bathers * spray.instanceMatrix.count / 2);
+      for (const [action, seat] of [[a, first], [b, second]]) {
+        if (!seat) continue;
+        const [x,z,yaw] = seat;
+        if (action === 'laundry') {
+          const dx = door.x - x, dz = door.z - z;
+          const distance = Math.hypot(dx, dz);
+          assert.ok(distance > .6 && distance < 1.1);
+          assert.ok((dx * Math.sin(yaw) + dz * Math.cos(yaw)) / distance > .9);
+        }
+        if (action === 'shower') {
+          // Check droplets in world space, so a portrait-only rotation bug fails here.
+          let nearby = 0;
+          const matrix = new Matrix4(), point = new Vector3();
+          for (let i = 0; i < spray.count; i++) {
+            spray.getMatrixAt(i, matrix);
+            spray.localToWorld(point.setFromMatrixPosition(matrix));
+            if (point.y < 1.7 && Math.hypot(point.x - x, point.z - z) < .75) nearby++;
+          }
+          assert.ok(nearby > 5);
+        }
+      }
+    }
   }
 });
 
@@ -145,7 +208,7 @@ test('each area lists its activities once and keeps the correct physical destina
     const desks = [['home_desk_work','desk']];
     if (profile === 'tbv') desks.push(['home_welding','workshop']);
     assert.deepEqual(optionsFor('home','desk',profile).map(a => [a.id, a.spot]), desks);
-    assert.deepEqual(optionsFor('home', 'bath', profile).map(a => a.id), ['home_morning', 'home_laundry']);
+    assert.deepEqual(optionsFor('home', 'bath', profile).map(a => a.id), ['home_morning', 'home_showering', 'home_laundry']);
     assert.equal(optionsFor('town', 'study', profile)[0].id, 'out_going_to_school');
     assert.ok(!optionsFor('school', null, profile).some(a => a.id === 'out_going_to_school'));
     const activities = [];
@@ -177,8 +240,8 @@ test('an offline command affects only the selected profile and the room sees a s
   globalThis.addEventListener = () => {};
   t.mock.timers.enable({ apis: ['setTimeout','setInterval'] });
   const {session,optionsFor} = await import('../game/session.js');
-  const {PocketDB} = await import('../js/db.js?v=pocket-3d-7');
-  const {FocusState} = await import('../js/state.js?v=pocket-3d-7');
+  const {PocketDB} = await import('../js/db.js?v=pocket-3d-8');
+  const {FocusState} = await import('../js/state.js?v=pocket-3d-8');
   let broadcast;
   t.mock.method(PocketDB, 'subscribe', cb => { broadcast = cb; cb({status:'connecting'}); });
   t.mock.method(PocketDB, 'start', async () => {});
@@ -329,6 +392,40 @@ test('both park lanes stay on the track and travel continuously through repeated
       previous = { x, z };
     }
     assert.ok(laps >= 2);
+  }
+});
+
+test('shower keeps both hands moving at the hairline and restores the entire everyday outfit on exit', () => {
+  for (const id of ['PPA', 'TBV']) {
+    const {root, pose} = createCharacter(id);
+    const visibleMeshes = () => {
+      const ids = [];
+      root.traverseVisible(node => { if (node.isMesh) ids.push(node.id); });
+      return ids;
+    };
+    const everyday = visibleMeshes();
+    const wrap = root.getObjectByName('bathTowel');
+    const foam = root.getObjectByName('shampooFoam');
+    const hands = ['leftHand', 'rightHand'].map(name => root.getObjectByName(name));
+    assert.ok(!wrap.visible && !foam.visible);
+    pose(id === 'TBV' ? 'weld' : 'read', 1);
+    pose('shower', 0);
+    const start = hands.map(hand => hand.position.clone());
+    const lather = foam.scale.y;
+    for (let n = 1; n <= 40; n++) {
+      pose('shower', n * .1, true, 0, n > 20);
+      assert.ok(wrap.visible && foam.visible);
+      for (const [index, hand] of hands.entries()) {
+        const contact = foam.parent.worldToLocal(hand.getWorldPosition(new Vector3()));
+        assert.ok(contact.y > .23 && contact.y < .38);
+        assert.ok(contact.x * (index ? 1 : -1) > .29);
+        assert.ok(contact.length() > .45 && contact.length() < .61);
+        if (n === 4) assert.ok(hand.position.distanceTo(start[index]) > .035);
+      }
+    }
+    assert.notEqual(foam.scale.y, lather);
+    pose('idle', 0);
+    assert.deepEqual(visibleMeshes(), everyday);
   }
 });
 

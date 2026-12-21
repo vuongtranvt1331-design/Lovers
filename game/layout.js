@@ -1,5 +1,15 @@
 import { Group, Vector3 } from './three.module.js';
 
+// One bathroom marker serves three fixtures. The first spot at each is for
+// solo use. When mixing activities, use the free side of the washbasin.
+export function actorSeat(spot, action, otherAction, i) {
+  if (spot.id !== 'bath') return spot.seats[i];
+  const paired = action === otherAction;
+  if (action === 'laundry') return spot.laundrySeats[paired ? i : 0];
+  if (action === 'shower') return spot.showerSeats[paired ? i : 0];
+  return spot.seats[paired ? i : Number(otherAction === 'shower')];
+}
+
 // Turn a furnished area and its occupants together, before baking the stationary meshes.
 // +X points towards the viewer in portrait, +Z in landscape.
 export function roomLayout(root, portrait) {
@@ -28,6 +38,7 @@ export function roomLayout(root, portrait) {
       };
       spot.seats = spot.seats.map(place);
       if (spot.laundrySeats) spot.laundrySeats = spot.laundrySeats.map(place);
+      if (spot.showerSeats) spot.showerSeats = spot.showerSeats.map(place);
     }
     return spots;
   }

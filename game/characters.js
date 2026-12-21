@@ -240,10 +240,15 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
     add(new THREE.CylinderGeometry(.091, .087, .069, 12), 0xffcc45, 0, -.706, 0);
   });
   const forearm = part(body, ({ball}) => ball(skin, 0, -.34, 0, .067, .75, .066));
+  // Keep the rounded end caps at the joints even when the raised arms bend.
+  const bareArm = radius => part(body, ({add}) =>
+    add(new THREE.CapsuleGeometry(radius, .37, 4, 10), skin, 0, -.5, 0, 1, 1 / .37, 1));
+  const bareUpper = bareArm(.074), bareLower = bareArm(.067);
   const fist = part(body, ({ball}) => {
     ball(skin, 0, 0, 0, .073, .077, .076);
     ball(skin, -s * .047, .016, .038, .035, .04, .04);
   });
+  fist.name = s < 0 ? 'leftHand' : 'rightHand';
 
   const thigh = joint(hips, s * .106);
   const knee = joint(thigh, 0, -.219);
@@ -305,7 +310,81 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
     knee.rotation.x = bend;
     ankle.rotation.set(toe - hip - bend, -s * spread, 0);
   }
-  return {arm, leg, hand, fist};
+  function bathing(active) {
+    thigh.visible = !active;
+    bareUpper.visible = bareLower.visible = active;
+    if (active) {
+      upper.visible = lower.visible = tee.visible = forearm.visible = false;
+    }
+  }
+
+  function scrub(face, phase) {
+    // Rotate the contact point with the head. The elbows bend outwards,
+    // keeping both hands in the foam and clear of the eyes.
+    const stroke = phase * 6.4 + s * 1.45;
+    hand.set(s * (.35 + .046 * cos(stroke)), .303 - .061 * cos(stroke), .272 + .035 * sin(stroke))
+      .multiplyScalar(face.scale.x).applyQuaternion(face.quaternion).add(face.position);
+    elbow.set(s * (.465 + .026 * cos(stroke)), .564 + .034 * sin(stroke), .252);
+    segment(bareUpper, shoulder, elbow);
+    segment(bareLower, elbow, hand);
+    fist.position.copy(hand);
+  }
+  return {arm, leg, hand, fist, bathing, scrub};
+}
+
+function showerGear(hips, body, face, skin) {
+  const white = 0xffffff, edge = 0xc5e8ed;
+  const towel = part(body, ({add, ball, line}) => {
+    ball(skin, 0, .386, 0, .234, .068, .133);
+    ball(skin, 0, .436, 0, .104, .102, .104);
+    // A closed wrap with a rolled top edge, overlap and stitched hem.
+    add(new THREE.CylinderGeometry(.219, .254, .499, 24), white, 0, .115, 0, 1, 1, .81);
+    for (const [y, radius, thickness, color] of [
+      [.35, .212, .027, white], [.316, .219, .006, edge], [-.092, .252, .008, edge],
+      [-.113, .254, .005, edge], [-.128, .244, .012, white],
+    ]) add(new THREE.TorusGeometry(radius, thickness, 6, 24), color, 0, y, 0, 1, .81, 1, PI / 2);
+    line(edge, .009, [[.121, .345, .153], [.099, .15, .175], [.066, -.123, .202]]);
+    ball(white, .12, .345, .162, .048, .036, .041);
+  });
+  towel.name = 'bathTowel';
+  const feet = part(hips, ({ball}) => {
+    for (const s of sides) {
+      ball(skin, s * .108, -.247, 0, .081, .228, .089);
+      ball(skin, s * .108, -.476, .042, .09, .074, .133);
+    }
+  });
+  const foam = part(face, ({ball}) => {
+    ball(white, 0, .454, 0, .356, .142, .315);
+    for (let i = 0; i < 14; i++) {
+      const angle = i * PI / 7;
+      const radius = .102 + .026 * sin(2.3 * i);
+      ball(i % 3 ? white : 0xdcf6ff, .333 * sin(angle), .367 + .05 * sin(3 * angle),
+        .295 * cos(angle), radius, radius, radius);
+    }
+    ball(white, -.086, .556, .03, .158, .137, .165);
+    ball(0xe3f9ff, .12, .538, .145, .114, .123, .115);
+    ball(white, -.183, .492, .215, .126, .105, .118);
+    for (const s of sides) {
+      ball(white, s * .319, .328, .25, .09, .077, .077);
+      ball(0xd7f5ff, s * .365, .299, .183, .05, .054, .05);
+    }
+  });
+  foam.name = 'shampooFoam';
+  const bubbles = Array.from({length: 4}, () => part(face, ({ball}) => {
+    ball(0x9edff0, 0, 0, 0, .064, .064, .064);
+    ball(white, -.021, .034, .046, .018, .018, .018);
+  }));
+  function animate(phase) {
+    foam.scale.y = 1 + .044 * sin(phase * 6.4);
+    foam.rotation.z = .042 * sin(phase * 3.2);
+    for (let i = 0; i < bubbles.length; i++) {
+      const age = (phase * .84 + i * .25) % 1;
+      bubbles[i].scale.setScalar(sin(PI * age) * (i < 2 ? 1 : .68));
+      bubbles[i].position.set((i % 2 ? 1 : -1) * (.29 + .095 * sin(phase * 3 + i)),
+        .39 + age * .63, .225 - age * .15);
+    }
+  }
+  return {props: [towel, feet, foam, ...bubbles], animate};
 }
 
 function weldingGear(root, body, face, left, right) {
@@ -480,6 +559,8 @@ export function createCharacter(id) {
   const {face, eyes, lids} = makeHead(body, ppa, skin);
   const [left, right] = sides.map(s => limbs(body, hips, ppa, jacket, skin, denim, s));
   const items = accessories(body, ppa);
+  const bath = showerGear(hips, body, face, skin);
+  items.shower = bath.props;
   if (!ppa) items.weld = weldingGear(root, body, face, left, right);
   const inverseTorso = new THREE.Quaternion();
   const grip = new THREE.Vector3();
@@ -523,6 +604,8 @@ export function createCharacter(id) {
 
   function pose(action, t, paired = false, yaw = root.rotation.y, portrait = false) {
     if (previous !== action) {
+      left.bathing(action === 'shower');
+      right.bathing(action === 'shower');
       for (const [key, props] of Object.entries(items)) {
         for (const prop of props) prop.visible = key === action || (action === 'relax' && key === 'coffee');
       }
@@ -544,7 +627,7 @@ export function createCharacter(id) {
     const strideHeight = running ? .538 + .046 * swing * swing : .111 + .44 * cos(strideAngle);
     const look = paired ? Math.pow(Math.max(0, sin(t * 1.37)), 3) : 0;
     const page = action === 'read' || action === 'type' || action === 'phone' || action === 'cofi';
-    clothes.visible = !sport;
+    clothes.visible = !sport && action !== 'shower';
     if (kit) {
       kit.visible = running;
       jersey.visible = cheering;
@@ -564,6 +647,18 @@ export function createCharacter(id) {
     );
     lids.visible = sleeping || phase % 3.69 > 3.55;
     eyes.visible = !lids.visible;
+
+    if (action === 'shower') {
+      face.position.y = .721;
+      face.scale.setScalar(.865);
+      face.rotation.set((portrait ? -.32 : -.23) + .062 * nod, .082 * breath, .065 * sin(phase * 3.2));
+      lids.visible = breath > -.51;
+      eyes.visible = !lids.visible;
+      left.scrub(face, phase);
+      right.scrub(face, phase);
+      bath.animate(phase);
+      return;
+    }
 
     if (action === 'scooter' || action === 'hugRide') {
       scooterPose(action === 'hugRide', t, yaw);
@@ -646,10 +741,10 @@ export function createCharacter(id) {
         break;
       case 'laundry': {
         const reach = .5 + .5 * sin(phase * 2);
-        body.rotation.x = .13 + .21 * reach;
+        body.rotation.x = .14 + .24 * reach;
         face.rotation.x = .16;
         left.arm(-.19, .21, .325);
-        right.arm(.12, .26 - .095 * reach, .31 + .14 * reach);
+        right.arm(.095, .27 - .098 * reach, .348 + .246 * reach);
         break;
       }
       case 'clean':

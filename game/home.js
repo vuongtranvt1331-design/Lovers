@@ -1,10 +1,10 @@
 import * as THREE from './three.module.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { makeProp } from './props.js';
-import { homeEffects } from './homeEffects.js?v=pocket-3d-7';
-import { createCofi } from './cofi.js?v=pocket-3d-7';
-import { roomLayout } from './layout.js?v=pocket-3d-7';
-import { makeWeldingBench } from './places.js?v=pocket-3d-7';
+import { homeEffects } from './homeEffects.js?v=pocket-3d-8';
+import { createCofi } from './cofi.js?v=pocket-3d-8';
+import { roomLayout } from './layout.js?v=pocket-3d-8';
+import { makeWeldingBench } from './places.js?v=pocket-3d-8';
 
 const cream = 0xfff3d6, white = 0xfffef7, gold = 0xffbb4c, coral = 0xf07960;
 const oak = 0xcb8454, pine = 0xf1b977, walnut = 0x905339, navy = 0x28445b;
@@ -219,27 +219,20 @@ export function buildHome(portrait = false) {
     prop('plant', portrait ? -4.52 : -4.037, 0, -2.25, .88);
   }
 
-  // Keep the folding area clear of the kitchen wall in the portrait view.
-  const foldingX = portrait ? -1.135 : -.786;
-  const foldingZ = portrait ? -2.01 : -1.65;
+  // The first position is used by either bather when the shower is not shared.
+  const showerSeats = [[-2.547, -3.137, .12], [-1.177, -3.131, -.12]];
   function bath() {
     // Face all four fixtures into the room. The whole row turns together on phones.
-    prop('shower', -2.713, 0, -4.16, [.704, .89, .908]);
+    const shower = prop('shower', -2.713, 0, -4.16, [.704, 1.075, .908]);
+    effects.shower(shower, showerSeats);
     const vanity = prop('vanity', -1.672, 0, -4.355, [.755, .883, .913]);
     effects.basin(vanity);
     const washer = prop('washer', -.681, 0, -4.21, .873);
     prop('toilet', .155, 0, -4.24, .824);
     prop('towelRack', -2.95, 0, -1.591, .9, halfPi);
     prop('plant', .024, 1.23, -.076, .466, 0, washer);
+    effects.washer(washer);
     rug(-1.011, -1.845, 2.74, 1.116, 0x67b1cc);
-
-    // The folding basket only comes out during laundry. Both players can reach it.
-    const basket = group(root, foldingX, .035, foldingZ + .216);
-    box(basket, sage, 0, .26, 0, .6, .52, .514, .065);
-    box(basket, cream, 0, .493, 0, .649, .096, .56, .041);
-    for (let i = -1; i <= 1; i++) box(basket, fern, .151 * i, .254, .258, .051, .22, .018, .009);
-    for (const side of sides) oval(basket, side < 0 ? white : rose, side * .12, .544, 0, .162, .108, .205);
-    effects.washer(washer, basket);
   }
 
   function kitchen() {
@@ -435,8 +428,8 @@ export function buildHome(portrait = false) {
     { id: 'bed', name: 'Phòng ngủ', at: [-6.15, 1.39, -3.25],
       seats: [[-6.901, -3.425, 0], [-5.399, -3.425, 0]] },
     { id: 'bath', name: 'Phòng tắm', at: [-1.422, 1.982, -2.805],
-      seats: [[-2.284, -3.043, .31], [-1.051, -3.043, -.31]],
-      laundrySeats: sides.map(side => [foldingX + side * .81, foldingZ, -side * 1.07]) },
+      seats: [[-2.197, -3.043, .31], [-1.043, -3.043, -.31]], showerSeats,
+      laundrySeats: [[.09, -3.174, -2.29], [-1.452, -3.174, 2.29]] },
     { id: 'kitchen', name: 'Nhà bếp', at: [3.121, 2.031, -2.637],
       seats: [[2.413, -2.716, 0], [3.829, -2.716, 0]] },
     { id: 'dining', name: 'Bàn ăn', at: [6.926, 1.984, -2.767],

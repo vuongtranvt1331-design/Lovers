@@ -250,7 +250,48 @@ export function homeEffects(root, layout) {
     });
   }
 
-  function washer(machine, basket) {
+  function shower(fixture, seats) {
+    // Local coordinates here rotate with the bathroom. All the water, including
+    // the second stream, uses a single draw call and stays behind the faces.
+    const head = new T.Vector3(.124, 2.142, .06825).multiply(fixture.scale).add(fixture.position);
+    const count = 28;
+    const spray = dynamic(root, new T.InstancedMesh(new T.SphereGeometry(1, 6, 4),
+      new T.MeshBasicMaterial({ color: 0xa9f1ff, transparent: true, opacity: .85, depthWrite: false }),
+      count * seats.length), 0, 0, 0);
+    const drop = new T.Object3D();
+    spray.name = 'showerSpray';
+    spray.visible = false;
+    spray.frustumCulled = false;
+    spray.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    effects.push((t, players) => {
+      const bathers = Number(players.ppa?.action === 'shower') + Number(players.tbv?.action === 'shower');
+      spray.visible = bathers > 0;
+      if (!bathers) return;
+      spray.count = count * bathers;
+      for (let i = 0; i < spray.count; i++) {
+        const [x, z] = seats[Math.floor(i / count)];
+        const age = (t * 1.57 + i * .618034) % 1;
+        const reach = Math.min(1, age * 2.7);
+        const side = Math.cos(i * 2.328);
+        const distance = x - head.x + .53 * side;
+        const depth = z - .16 - head.z + .147 * Math.sin(i * 2.328);
+        drop.position.set(
+          head.x + .079 * side + reach * distance,
+          head.y - age * age * (head.y - .04),
+          head.z + depth * reach
+        );
+        const streak = age < .34;
+        drop.rotation.set(streak ? -1.22 : 0, streak ? Math.atan2(distance, depth) : 0, 0, 'YXZ');
+        const size = i % 4 ? .022 : .032;
+        drop.scale.set(size, streak ? .087 : .061, size);
+        drop.updateMatrix();
+        spray.setMatrixAt(i, drop.matrix);
+      }
+      spray.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  function washer(machine) {
     const indicator = glow(machine, -.115, 1.045, .457, 0x52ffad, .36);
     const drum = glow(machine, 0, .553, .496, 0x68daff, .54);
     // One coloured disc turns behind the existing glass highlight and rim.
@@ -263,12 +304,25 @@ export function homeEffects(root, layout) {
     }
     cloth.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     const laundry = dynamic(machine, new T.Mesh(cloth, new T.MeshBasicMaterial({vertexColors:true})), 0, .553, .486);
-    basket.traverse(node => { node.userData.dynamic = true; });
-    basket.visible = laundry.visible = false;
+    laundry.name = 'washerDrum';
+    // Keep the housing, plant and drum together when the static room is batched.
+    machine.traverse(node => { node.userData.dynamic = true; });
+    const rest = machine.position.x;
+    laundry.visible = indicator.visible = drum.visible = false;
     effects.push((t, players) => {
       const on = ids.some((id) => players[id]?.action === 'laundry');
-      basket.visible = laundry.visible = indicator.visible = drum.visible = on;
-      if (!on) return;
+      if (!on && !laundry.visible) return;
+      laundry.visible = indicator.visible = drum.visible = on;
+      if (!on) {
+        machine.position.x = rest;
+        machine.rotation.z = 0;
+        laundry.rotation.z = 0;
+        drum.position.set(0, .553, .496);
+        indicator.material.opacity = .65;
+        return;
+      }
+      machine.position.x = rest + .011 * Math.sin(24 * t);
+      machine.rotation.z = .008 * Math.cos(24 * t);
       laundry.rotation.z = 4 * t;
       indicator.material.opacity = .75 + .24 * Math.sin(3 * t);
       drum.position.x = .085 * Math.cos(4 * t);
@@ -307,5 +361,5 @@ export function homeEffects(root, layout) {
     for (const id of ids) lamps[id].intensity = 0;
     for (const effect of effects) effect(t, players);
   }
-  return { pot, reading, workstation, television, fan, coffee, washer, basin, update };
+  return { pot, reading, workstation, television, fan, coffee, washer, shower, basin, update };
 }
