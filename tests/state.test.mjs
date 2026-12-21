@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { ACTIVITY_TITLES, BALANCE_VERSION, DAILY_WATER_MAX, DAILY_WATER_MAX_BY_PROFILE, DAILY_WATER_MAX_PER_PROFILE,
   STAGE_DAILY_INCREASES, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_TARGETS } from '../js/catalog.js';
-import { PocketDB, splitLog } from '../js/db.js?v=pocket-3d-5';
+import { PocketDB, splitLog } from '../js/db.js?v=pocket-3d-6';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, today } from '../js/gameTime.js';
 import { FocusState } from '../js/state.js';
 import { FocusState as PeerState } from '../js/state.js?peer';
+import { chatMessages } from '../game/chat.js';
 
 const day = '2026-11-07';
 const midnight = dateStart(nextDay(day));
@@ -41,6 +42,27 @@ beforeEach(() => {
     logs: structuredClone(logs.filter(entry => entry.dateStr === date)),
     users: structuredClone(room.users),
   });
+});
+
+test('chat shows typed messages and emoji without erasing saved quick interactions', async () => {
+  await FocusState.open(noon);
+  const legacy = ['heart', 'kiss', 'bonk', 'punch'].map((kind, i) => ({
+    id: 'old-' + i, from: 'ppa', to: 'tbv', kind, text: '❤️', at: noon + i, order: i + 1,
+  }));
+  room.messages = structuredClone(legacy);
+  for (const {kind} of legacy) {
+    assert.equal(await FocusState.send('ppa', 'tbv', kind, '❤️', noon + 5), null);
+  }
+  await FocusState.send('ppa', 'tbv', 'text', '❤️', noon + 6);
+  await FocusState.send('tbv', 'ppa', 'text', 'Đến nhà rồi', noon + 7);
+  assert.deepEqual(room.messages.slice(0, legacy.length), legacy);
+  const messages = chatMessages([...room.messages,
+    {kind: 'quest_request', from: 'ppa', to: 'tbv', text: 'Quest'},
+    {kind: 'message', from: 'PPA', to: 'TBV', text: 'Chào bạn'},
+  ]);
+  assert.deepEqual(messages.map(({from,text}) => [from,text]), [
+    ['ppa', '❤️'], ['tbv', 'Đến nhà rồi'], ['ppa', 'Chào bạn'],
+  ]);
 });
 
 test('Firestore map key order does not cause a false queue repair', async () => {

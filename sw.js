@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const VERSION = 'pocket-3d-5';
+const VERSION = 'pocket-3d-6';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';

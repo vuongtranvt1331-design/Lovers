@@ -8,7 +8,7 @@
 
 1. Mở cùng đường dẫn trên cả hai máy. Lần đầu, game chọn PPA. Trên máy còn lại, vào **Tạm dừng → Đổi nhân vật → TBV**. Game nhớ hồ sơ đã chọn.
 2. Chạm nhân vật của mình để chọn nhanh hoạt động. Bạn cũng có thể chạm một đồ vật hoặc dấu **!** tại địa điểm muốn đến. Mỗi lệnh chỉ điều khiển hồ sơ đang chọn. Nếu hai người cùng chọn một chỗ, game tự ghép cảnh.
-3. Thanh trên chỉ hiện ảnh, hoạt động và thời lượng của người kia. Chạm ảnh hoặc nhân vật đó để mở trò chuyện, gửi tin ngắn, thả tim, thơm má hoặc đấm yêu. Bong bóng trên mỗi người hiện tin gần nhất họ gửi.
+3. Thanh trên chỉ hiện ảnh, hoạt động và thời lượng của người kia. Chạm ảnh hoặc nhân vật đó để mở trò chuyện, nhập tin nhắn rồi bấm **Gửi**. Bong bóng trên mỗi người hiện tin gần nhất họ tự nhập.
 
 ### Di chuyển và quan sát
 

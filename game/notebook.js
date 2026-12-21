@@ -1,7 +1,7 @@
-import { createNotesDrawer } from '../js/notes.js?v=pocket-3d-5';
-import { PocketDB } from '../js/db.js?v=pocket-3d-5';
-import { FocusState } from '../js/state.js?v=pocket-3d-5';
-import { DAILY_QUESTS } from '../js/catalog.js?v=pocket-3d-5';
+import { createNotesDrawer } from '../js/notes.js?v=pocket-3d-6';
+import { PocketDB } from '../js/db.js?v=pocket-3d-6';
+import { FocusState } from '../js/state.js?v=pocket-3d-6';
+import { DAILY_QUESTS } from '../js/catalog.js?v=pocket-3d-6';
 
 // Both devices edit the same owner/day document.
 export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {

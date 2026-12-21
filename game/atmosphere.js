@@ -1,4 +1,4 @@
-import { scorching, snowing } from './weather.js?v=pocket-3d-5';
+import { scorching, snowing } from './weather.js?v=pocket-3d-6';
 
 // Screen-space weather shares the world's clock. Projected wall edges follow the camera.
 function clipOutBuildings(ctx, width, height, zone, project) {

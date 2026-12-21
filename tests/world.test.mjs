@@ -132,8 +132,8 @@ test('an offline command affects only the selected profile and the room sees a s
   globalThis.addEventListener = () => {};
   t.mock.timers.enable({ apis: ['setTimeout','setInterval'] });
   const {session,optionsFor} = await import('../game/session.js');
-  const {PocketDB} = await import('../js/db.js?v=pocket-3d-5');
-  const {FocusState} = await import('../js/state.js?v=pocket-3d-5');
+  const {PocketDB} = await import('../js/db.js?v=pocket-3d-6');
+  const {FocusState} = await import('../js/state.js?v=pocket-3d-6');
   let broadcast;
   t.mock.method(PocketDB, 'subscribe', cb => { broadcast = cb; cb({status:'connecting'}); });
   t.mock.method(PocketDB, 'start', async () => {});

@@ -1,4 +1,4 @@
-import { canSelectActivity } from '../js/catalog.js?v=pocket-3d-5';
+import { canSelectActivity } from '../js/catalog.js?v=pocket-3d-6';
 
 // One key per event so that simultaneous tabs cannot replace each other's pending writes.
 // Names and note contents never enter the diagnostic stream.

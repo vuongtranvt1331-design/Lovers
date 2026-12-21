@@ -1,7 +1,7 @@
-import { journal } from './journal.js?v=pocket-3d-5';
-import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js?v=pocket-3d-5';
-import { FocusState } from '../js/state.js?v=pocket-3d-5';
-import { PocketDB } from '../js/db.js?v=pocket-3d-5';
+import { journal } from './journal.js?v=pocket-3d-6';
+import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js?v=pocket-3d-6';
+import { FocusState } from '../js/state.js?v=pocket-3d-6';
+import { PocketDB } from '../js/db.js?v=pocket-3d-6';
 
 export const zones = { home: 'Nhà', park: 'Công viên', school: 'Chỗ làm', town: 'Ra ngoài', garden: 'Vườn' };
 export const profiles = ['ppa', 'tbv'];

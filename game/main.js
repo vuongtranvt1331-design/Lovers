@@ -1,16 +1,16 @@
-import { placeCaptions } from './captions.js?v=pocket-3d-5';
-import { bindChat } from './chat.js?v=pocket-3d-5';
-import { FocusState } from '../js/state.js?v=pocket-3d-5';
-import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js?v=pocket-3d-5';
-import { createWorld } from './world.js?v=pocket-3d-5';
-import { icon } from './icons.js?v=pocket-3d-5';
-import { bindNotebook } from './notebook.js?v=pocket-3d-5';
-import { renderForecast } from './forecast.js?v=pocket-3d-5';
-import { watchWeather, weatherAt, scorching } from './weather.js?v=pocket-3d-5';
-import { createAtmosphere } from './atmosphere.js?v=pocket-3d-5';
-import { bindTree } from './treePanel.js?v=pocket-3d-5';
-import { getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js?v=pocket-3d-5';
-import { AudioEngine } from '../js/audio.js?v=pocket-3d-5';
+import { placeCaptions } from './captions.js?v=pocket-3d-6';
+import { bindChat } from './chat.js?v=pocket-3d-6';
+import { FocusState } from '../js/state.js?v=pocket-3d-6';
+import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js?v=pocket-3d-6';
+import { createWorld } from './world.js?v=pocket-3d-6';
+import { icon } from './icons.js?v=pocket-3d-6';
+import { bindNotebook } from './notebook.js?v=pocket-3d-6';
+import { renderForecast } from './forecast.js?v=pocket-3d-6';
+import { watchWeather, weatherAt, scorching } from './weather.js?v=pocket-3d-6';
+import { createAtmosphere } from './atmosphere.js?v=pocket-3d-6';
+import { bindTree } from './treePanel.js?v=pocket-3d-6';
+import { getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js?v=pocket-3d-6';
+import { AudioEngine } from '../js/audio.js?v=pocket-3d-6';
 
 const el = (id) => document.getElementById(id);
 const canvas = el('scene'),
@@ -735,7 +735,7 @@ function setup() {
 try {
   setup();
   view = createWorld(canvas);
-  chat = bindChat({ profile: () => profile, showMenu, dismiss, notify, play, online: () => room.status === 'online', changed, recordError: room.recordError });
+  chat = bindChat({ profile: () => profile, showMenu, notify, play, online: () => room.status === 'online', changed, recordError: room.recordError });
   setInterval(() => { if (!document.hidden) updateHud(); }, 5000);
   atmosphere = createAtmosphere(el('atmosphere'), () => {
     if (effects && !modal.open) play('thunder');

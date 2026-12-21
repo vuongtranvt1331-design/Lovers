@@ -1,6 +1,6 @@
 import { BALANCE_VERSION, canSelectActivity, DAILY_QUESTS, DAILY_WATER_MAX, stageTarget, STAGE_GROWTH_DAY_CAP,
-  STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js?v=pocket-3d-5';
-import { PocketDB } from './db.js?v=pocket-3d-5';
+  STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js?v=pocket-3d-6';
+import { PocketDB } from './db.js?v=pocket-3d-6';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, offsetDay, timestamp, today } from './gameTime.js';
 
 export const FocusState = (() => {
@@ -1007,15 +1007,14 @@ export const FocusState = (() => {
     send(from, to, kind, text, now = Date.now()) {
       const sender = userKey(from);
       const recipient = userKey(to);
-      const messageKind = typeof kind === 'string' ? kind.trim().slice(0, 32) : '';
       const body = typeof text === 'string' ? text.trim().slice(0, 500) : '';
-      if (!sender || !recipient || sender === recipient || !messageKind || messageKind === 'quest_request' || !body) {
+      if (!sender || !recipient || sender === recipient || kind !== 'text' || !body) {
         return Promise.resolve(null);
       }
       const instant = time(now);
       return write(instant, draft => {
         const order = (draft.messages.at(-1)?.order ?? 0) + 1;
-        const message = { id: id('message'), from: sender, to: recipient, kind: messageKind, text: body, at: instant, order };
+        const message = { id: id('message'), from: sender, to: recipient, kind, text: body, at: instant, order };
         draft.messages = readMessages([...draft.messages, message]);
         return { ...message };
       }, { actor: sender, action: 'send', guard: () => true });

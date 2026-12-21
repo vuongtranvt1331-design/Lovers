@@ -12,9 +12,9 @@
 }
 #panel[data-menu="chat"] #choices {
   min-height: 0;
-  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 7px;
-  padding: 9px 11px 4px;
+  padding: 9px 11px 11px;
 }
 #chatHistory {
   min-height: 0;
@@ -65,23 +65,19 @@
   font-size: .73em;
   margin: 3px 4px;
 }
-#chatQuick, #chatForm {
+#chatForm {
   display: flex;
   gap: 6px;
 }
-#chatQuick button, #chatSend {
+#chatSend {
   min-height: 44px;
-  border: 2px solid #e4d9be;
-  background: var(--milk);
+  min-width: 62px;
+  border: 2px solid #dfa522;
+  background: var(--gold);
   border-radius: 15px;
   box-shadow: 0 2px 0 #dfd1b0;
 }
-#chatQuick button {
-  flex: 1;
-  font-size: clamp(12px, 3.3vw, 15px);
-  white-space: nowrap;
-}
-#chatQuick button:active, #chatSend:active {
+#chatSend:active {
   transform: translateY(2px);
   box-shadow: none;
 }
@@ -102,11 +98,6 @@
   outline: none;
   border-color: #3c8ccc;
 }
-#chatSend {
-  background: var(--gold);
-  border-color: #dfa522;
-  min-width: 62px;
-}
 #chatStatus {
   text-align: center;
   font-size: .84em;
@@ -119,12 +110,10 @@
 #panel.chat-compact[data-menu="chat"] header {
   padding-block: 1px;
 }
-#panel.chat-compact #chatQuick,
 #panel.chat-tiny #chatHistory {
   display: none;
 }
 #panel.chat-compact[data-menu="chat"] #choices {
-  grid-template-rows: minmax(0, 1fr) auto auto;
   padding-block: 3px;
   gap: 3px;
 }
