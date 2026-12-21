@@ -1,7 +1,7 @@
-import { journal } from './journal.js?v=pocket-3d-6';
-import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js?v=pocket-3d-6';
-import { FocusState } from '../js/state.js?v=pocket-3d-6';
-import { PocketDB } from '../js/db.js?v=pocket-3d-6';
+import { journal } from './journal.js?v=pocket-3d-7';
+import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js?v=pocket-3d-7';
+import { FocusState } from '../js/state.js?v=pocket-3d-7';
+import { PocketDB } from '../js/db.js?v=pocket-3d-7';
 
 export const zones = { home: 'Nhà', park: 'Công viên', school: 'Chỗ làm', town: 'Ra ngoài', garden: 'Vườn' };
 export const profiles = ['ppa', 'tbv'];
@@ -16,11 +16,9 @@ const library = {
     },
     bed: { home_sleeping: 'sleep', home_nap: 'sleep' },
     bath: { home_morning: 'wash', home_laundry: 'laundry' },
-    kitchen: { home_cooking: 'cook', home_chores: 'clean' },
-    desk: { home_desk_work: 'type' },
-    workshop: { home_welding: 'weld' },
-    books: { home_studying: 'read', home_french_studying: 'read' },
-    dining: { home_eating: 'eat' }
+    kitchen: { home_cooking: 'cook', home_eating: 'eat', home_chores: 'clean' },
+    desk: { home_desk_work: 'type', home_welding: 'weld' },
+    books: { home_studying: 'read', home_french_studying: 'read' }
   },
   park: {
     pond: { out_lake: 'chat' },
@@ -48,18 +46,38 @@ const library = {
     car: { travel_driving_long: 'scooter', out_heading_home: 'scooter' }
   }
 };
+// A menu belongs to an area. An animation can still need a separate seat
+// and props within that area, even when its neighbour is already in use.
+const destinations = { home_eating: 'dining', home_welding: 'workshop' };
 const activities = {};
 for (const [zone, locations] of Object.entries(library)) {
-  for (const [spot, options] of Object.entries(locations)) {
+  for (const [area, options] of Object.entries(locations)) {
     for (const [id, action] of Object.entries(options)) {
-      activities[id] = { id, zone, spot, action, title: ACTIVITY_TITLES.get(id) };
+      const spot = destinations[id] ?? area;
+      activities[id] = { id, zone, area, spot, action, title: ACTIVITY_TITLES.get(id) };
     }
   }
 }
-export function optionsFor(zone, spot, profile) {
-  return (spot ? Object.keys(library[zone][spot]) : Object.values(library[zone]).flatMap(Object.keys))
+export function optionsFor(zone, area, profile) {
+  return (area ? Object.keys(library[zone]?.[area] ?? {}) : Object.values(library[zone] ?? {}).flatMap(Object.keys))
     .filter((id) => canSelectActivity(profile, id))
     .map((id) => activities[id]);
+}
+
+// Rebuild on room or orientation changes. One marker sits between the
+// furnishings, independent of which profile is using the menu.
+export function activityAreas(zone, spots) {
+  const byId = new Map(spots.map(s => [s.id, s]));
+  const areas = [];
+  for (const spot of spots) {
+    const menu = library[zone]?.[spot.id];
+    if (!menu) continue;
+    const ids = new Set(Object.keys(menu).map(id => activities[id].spot));
+    const points = [...ids].map(id => byId.get(id).at);
+    const at = spot.at.map((_, axis) => points.reduce((sum, point) => sum + point[axis], 0) / points.length);
+    areas.push({id: spot.id, name: spot.name, at, grouped: ids.size > 1});
+  }
+  return areas;
 }
 const profileKey = 'pocket-focus-profile';
 export function getProfile() {

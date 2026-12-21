@@ -4,6 +4,35 @@ function overlaps(a, b, gap = 4) {
     Math.abs(a.y - b.y) < (a.h + b.h) / 2 + gap;
 }
 
+// A grouped marker stays usable even when both workstations are occupied.
+// Its button centre is about 14px above the projected pin tip.
+export function placeAreaMarker(anchor, actors, width, height) {
+  const [x, tip] = anchor;
+  const y = tip - 14;
+  const pin = {x, y, w: 44, h: 44};
+  if (!actors.some(actor => overlaps(pin, actor, 1))) return anchor;
+  let best = anchor, distance = Infinity;
+  function tryPlace(cx, cy) {
+    if (cx < 23 || cx > width - 23 || cy < 56 || cy > height - 62) return;
+    const d = (cx - x) ** 2 + (cy - y) ** 2;
+    pin.x = cx;
+    pin.y = cy;
+    if (d < distance && actors.every(actor => !overlaps(pin, actor, 1))) {
+      distance = d;
+      best = [cx, cy + 14];
+    }
+  }
+  for (const actor of actors) {
+    if (!overlaps({x, y, w:44, h:44}, actor, 1)) continue;
+    const dx = actor.w / 2 + 25, dy = actor.h / 2 + 25;
+    tryPlace(actor.x - dx, y);
+    tryPlace(actor.x + dx, y);
+    tryPlace(x, actor.y - dy);
+    tryPlace(x, actor.y + dy);
+  }
+  return best;
+}
+
 // There are at most two senders. Choose their positions together so neither
 // message is pushed far away from its speaker to accommodate the other one.
 export function placeCaptions(actors, obstacles, width, height) {

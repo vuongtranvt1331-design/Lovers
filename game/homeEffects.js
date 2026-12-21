@@ -250,21 +250,34 @@ export function homeEffects(root, layout) {
     });
   }
 
-  function washer(machine) {
-    const indicator = glow(machine, -.115, 1.045, .512, 0x52ffad, .36);
-    const drum = glow(machine, 0, .553, .55, 0x68daff, .54);
+  function washer(machine, basket) {
+    const indicator = glow(machine, -.115, 1.045, .457, 0x52ffad, .36);
+    const drum = glow(machine, 0, .553, .496, 0x68daff, .54);
+    // One coloured disc turns behind the existing glass highlight and rim.
+    const cloth = new T.CircleGeometry(.255, 24);
+    const colors = [];
+    const shades = [0x23587d, 0x598dcd, 0xbceef8, 0x387291, 0xef9a98].map(c => new T.Color(c));
+    for (let i = 0; i < cloth.attributes.position.count; i++) {
+      const {r,g,b} = shades[i ? 1 + (Math.floor((i - 1) / 6) % 4) : 0];
+      colors.push(r,g,b);
+    }
+    cloth.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    const laundry = dynamic(machine, new T.Mesh(cloth, new T.MeshBasicMaterial({vertexColors:true})), 0, .553, .486);
+    basket.traverse(node => { node.userData.dynamic = true; });
+    basket.visible = laundry.visible = false;
     effects.push((t, players) => {
       const on = ids.some((id) => players[id]?.action === 'laundry');
-      indicator.visible = drum.visible = on;
+      basket.visible = laundry.visible = indicator.visible = drum.visible = on;
       if (!on) return;
+      laundry.rotation.z = 4 * t;
       indicator.material.opacity = .75 + .24 * Math.sin(3 * t);
       drum.position.x = .085 * Math.cos(4 * t);
       drum.position.y = .553 + .085 * Math.sin(4 * t);
     });
   }
 
-  function basin() {
-    const mirror = glow(root, -1.37, 1.663, -4.467, 0xb3f4ff, 2.4, 0.68);
+  function basin(vanity) {
+    const mirror = glow(vanity, 0, 1.738, -.21, 0xb3f4ff, 2.4, 0.68);
     const soap = new T.MeshStandardMaterial({
       color: 0xa6efff,
       emissive: 0x4488a7,
@@ -273,7 +286,7 @@ export function homeEffects(root, layout) {
       depthWrite: false,
       roughness: 0.13
     });
-    const bubbles = Array.from({ length: 6 }, () => dynamic(root, new T.Mesh(bulb, soap), 0, 0, 0));
+    const bubbles = Array.from({ length: 6 }, () => dynamic(vanity, new T.Mesh(bulb, soap), 0, 0, 0));
     effects.push((t, players) => {
       const on = ids.some((id) => players[id]?.action === 'wash');
       mirror.visible = on;
@@ -282,19 +295,17 @@ export function homeEffects(root, layout) {
         if (!on) return;
         const age = (0.52 * t + i / 6) % 1;
         bubble.position.set(
-          -1.37 + 0.48 * Math.sin(i * 11 + age * 2),
+          0.48 * Math.sin(i * 11 + age * 2),
           1.063 + age,
-          -4.213 + 0.19 * Math.cos(age * 3 + i)
+          0.18 + 0.19 * Math.cos(age * 3 + i)
         );
         bubble.scale.setScalar(0.076 * Math.sin(Math.PI * age));
       });
     });
   }
-  basin();
-
   function update(t, players = {}) {
     for (const id of ids) lamps[id].intensity = 0;
     for (const effect of effects) effect(t, players);
   }
-  return { pot, reading, workstation, television, fan, coffee, washer, update };
+  return { pot, reading, workstation, television, fan, coffee, washer, basin, update };
 }

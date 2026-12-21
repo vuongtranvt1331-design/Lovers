@@ -1,16 +1,16 @@
-import { placeCaptions } from './captions.js?v=pocket-3d-6';
-import { bindChat } from './chat.js?v=pocket-3d-6';
-import { FocusState } from '../js/state.js?v=pocket-3d-6';
-import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js?v=pocket-3d-6';
-import { createWorld } from './world.js?v=pocket-3d-6';
-import { icon } from './icons.js?v=pocket-3d-6';
-import { bindNotebook } from './notebook.js?v=pocket-3d-6';
-import { renderForecast } from './forecast.js?v=pocket-3d-6';
-import { watchWeather, weatherAt, scorching } from './weather.js?v=pocket-3d-6';
-import { createAtmosphere } from './atmosphere.js?v=pocket-3d-6';
-import { bindTree } from './treePanel.js?v=pocket-3d-6';
-import { getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js?v=pocket-3d-6';
-import { AudioEngine } from '../js/audio.js?v=pocket-3d-6';
+import { placeAreaMarker, placeCaptions } from './captions.js?v=pocket-3d-7';
+import { bindChat } from './chat.js?v=pocket-3d-7';
+import { FocusState } from '../js/state.js?v=pocket-3d-7';
+import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js?v=pocket-3d-7';
+import { createWorld } from './world.js?v=pocket-3d-7';
+import { icon } from './icons.js?v=pocket-3d-7';
+import { bindNotebook } from './notebook.js?v=pocket-3d-7';
+import { renderForecast } from './forecast.js?v=pocket-3d-7';
+import { watchWeather, weatherAt, scorching } from './weather.js?v=pocket-3d-7';
+import { createAtmosphere } from './atmosphere.js?v=pocket-3d-7';
+import { bindTree } from './treePanel.js?v=pocket-3d-7';
+import { activityAreas, getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js?v=pocket-3d-7';
+import { AudioEngine } from '../js/audio.js?v=pocket-3d-7';
 
 const el = (id) => document.getElementById(id);
 const canvas = el('scene'),
@@ -27,6 +27,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let profile = getProfile(),
   zone,
   spots,
+  areas,
   view,
   sound = true,
   busy = false,
@@ -35,7 +36,7 @@ let profile = getProfile(),
 let lastTick = 0,
   time = 0,
   request = 0,
-  currentSpot;
+  currentArea;
 let chat, atmosphere,
   tree,
   weather = weatherAt(),
@@ -336,16 +337,15 @@ function interact(id) {
   if (id === profile) quickPanel();
   else chat.open();
 }
-function activityPanel(spot) {
-  if (!spot) return;
-  const available = optionsFor(zone, spot.id, profile);
-  if (spot.id === 'desk') available.push(...optionsFor('home', 'workshop', profile));
-  if (!available.length) return notify('Bàn chế tạo dành cho TBV.');
-  currentSpot = spot;
-  showMenu(profile.toUpperCase() + ' · ' + spot.name, 'actions');
+function activityPanel(area) {
+  if (!area) return;
+  const available = optionsFor(zone, area.id, profile);
+  if (!available.length) return;
+  currentArea = area;
+  showMenu(profile.toUpperCase() + ' · ' + area.name, 'actions');
   const other = profile === 'ppa' ? 'tbv' : 'ppa';
   const companion = players[other];
-  const shared = companion.spot === spot.id;
+  const shared = companion.zone === zone && companion.area === area.id;
   if (shared) hint(other.toUpperCase() + ' · ' + companion.title + ' · ' + elapsed(companion));
   for (const item of available) {
     const join = companion.id === item.id;
@@ -354,7 +354,7 @@ function activityPanel(spot) {
     if (item.spot === 'car' && shared) detail = 'TBV cầm lái · PPA ngồi sau';
     actionChoice(item, detail);
   }
-  if (players[profile].spot === spot.id && spot.id !== 'sofa') {
+  if (players[profile].zone === zone && players[profile].area === area.id && area.id !== 'sofa') {
     actionChoice(optionsFor('home', 'sofa', profile)[0], 'Về sofa');
   }
 }
@@ -436,18 +436,19 @@ function changed() {
   }
   if (!busy && modal.open) {
     if (menu === 'switch') profilePanel();
-    if (menu === 'actions') activityPanel(currentSpot);
+    if (menu === 'actions') activityPanel(currentArea);
   }
 }
 function switchZone(key) {
   if (zone !== key) {
     zone = key;
     spots = view.open(zone);
+    areas = activityAreas(zone, spots);
     tree.setActive(zone === 'garden');
     for (const b of el('zones').querySelectorAll('[data-zone]'))
       b.setAttribute('aria-pressed', b.dataset.zone === zone);
     markers.clear();
-    for (const [i, s] of spots.entries()) {
+    for (const [i, s] of areas.entries()) {
       const marker = button(
         s.name,
         () => {
@@ -518,18 +519,15 @@ function drawLabels() {
       place(heart, x + side * size * .4, y - h / 2 + 5);
     }
   }
-  for (const s of spots) {
+  for (const s of areas) {
     const m = markers.get(s.id);
-    if (s.id === 'workshop' && profile !== 'tbv') {
-      m.hidden = true;
-      continue;
-    }
-    const present = s.id !== 'track' && profiles.some((id) => players[id].spot === s.id);
+    const present = !s.grouped && s.id !== 'track' && profiles.some((id) => players[id].spot === s.id);
     m.hidden = present;
     if (!present) {
       const [x, h, z] = s.at;
       const ceiling = s.id === 'books' || s.id === 'desk' ? 1.05 : 1.36;
-      const [mx, my] = view.project(x, Math.min(h, ceiling), z);
+      const anchor = view.project(x, Math.min(h, ceiling), z);
+      const [mx, my] = s.grouped ? placeAreaMarker(anchor, actors, width, height) : anchor;
       place(m, mx, my);
       obstacles.push({ x: mx, y: my - 14, w: 37, h: 40, cost: 16 });
     }
@@ -597,7 +595,7 @@ function bindInput() {
     pointers.delete(e.pointerId);
     if (!p || p.drag) return;
     const { x, y } = scenePoint(e);
-    const s = view.select(x, y, profile);
+    const s = view.select(x, y);
     play();
     if (zone === 'garden' && s) {
       tree.open();
@@ -703,6 +701,7 @@ function setup() {
     pointers.clear();
     if (!view || !canvas.clientWidth || !canvas.clientHeight) return;
     spots = view.resize();
+    areas = activityAreas(zone, spots);
     lastTick = 0;
     if (!document.hidden) {
       // ResizeObserver runs before paint. Reproject the scene and its labels

@@ -7,7 +7,7 @@ import { buildPark, onPath, routeAt, parkSpotAt } from '../game/park.js';
 import { buildTown, buildWork } from '../game/places.js';
 import { Vector3 } from '../game/three.module.js';
 import { createSnow } from '../game/snow.js';
-import { placeCaptions } from '../game/captions.js';
+import { placeAreaMarker, placeCaptions } from '../game/captions.js';
 
 test('snow switches between fixed outdoor surfaces without accumulating any geometry', () => {
   const {mesh, update} = createSnow();
@@ -80,12 +80,46 @@ test('home workshop sparks align with the TBV torch, then go dark during inspect
   }
 });
 
-test('the playable spots offer exactly the activities allowed for each profile', async (t) => {
+test('washer door faces the room, with the toilet immediately to its right in both layouts', () => {
+  for (const portrait of [false, true]) {
+    const home = buildHome(portrait);
+    const washer = home.root.getObjectByName('washer');
+    const toilet = home.root.getObjectByName('toilet');
+    const face = washer.getWorldDirection(new Vector3());
+    const front = portrait ? new Vector3(1,0,0) : new Vector3(0,0,1);
+    const right = portrait ? new Vector3(0,0,-1) : new Vector3(1,0,0);
+    const delta = toilet.getWorldPosition(new Vector3()).sub(washer.getWorldPosition(new Vector3()));
+    assert.ok(face.dot(front) > .99);
+    assert.ok(delta.dot(right) > .75 && delta.dot(right) < 1.25);
+    assert.ok(Math.abs(delta.dot(front)) < .25);
+    const drum = washer.children.find(child => child.geometry?.type === 'CircleGeometry' && child.userData.dynamic);
+    const players = { ppa: {action: 'wash'}, tbv: {action: 'laundry'} };
+    home.update(.1, players);
+    assert.ok(drum.visible);
+    const start = drum.rotation.z;
+    home.update(.3, players);
+    assert.notEqual(drum.rotation.z, start);
+    players.tbv.action = 'wash';
+    home.update(.4, players);
+    assert.equal(drum.visible, false);
+  }
+});
+
+test('a shared pin leaves the players tappable while staying near their furniture', () => {
+  const anchor = [110, 389];
+  const actors = [{x:110, y:376, w:44,h:60}, {x:158, y:376, w:44,h:60}];
+  assert.deepEqual(placeAreaMarker(anchor, [], 390, 844), anchor);
+  const [mx,my] = placeAreaMarker(anchor, actors, 390, 844);
+  assert.ok(Math.hypot(mx - anchor[0], my - anchor[1]) < 64);
+  assert.ok(actors.every(a => Math.abs(mx-a.x) >= 44 || Math.abs(my-14-a.y) >= 52));
+});
+
+test('each area lists its activities once and keeps the correct physical destination', async (t) => {
   globalThis.location = new URL('http://localhost/');
   t.after(() => {
     delete globalThis.location;
   });
-  const { optionsFor, profiles, zones } = await import('../game/session.js');
+  const { activityAreas, optionsFor, profiles, zones } = await import('../game/session.js');
   const builders = { home: buildHome, park: buildPark, school: buildWork, town: buildTown };
   // The garden is shared care, never an activity that replaces a running timer.
   assert.ok(zones.garden);
@@ -93,24 +127,35 @@ test('the playable spots offer exactly the activities allowed for each profile',
   assert.equal(zones.town, 'Ra ngoài');
   const destinations = Object.keys(zones)
     .filter((zone) => zone !== 'garden')
-    .flatMap((zone) => builders[zone]().spots.map((spot) => ({ zone, spot })));
+    .flatMap((zone) => {
+      const {spots} = builders[zone]();
+      return activityAreas(zone, spots).map(area => ({zone, area, spots}));
+    });
+
+  for (const vertical of [false, true]) {
+    const {spots} = buildHome(vertical);
+    const areas = activityAreas('home', spots);
+    assert.deepEqual(areas.map(a => a.id), ['bed','bath','kitchen','books','sofa','desk']);
+    assert.deepEqual(areas.filter(a => a.grouped).map(a => a.id), ['kitchen','desk']);
+  }
 
   for (const profile of profiles) {
+    assert.deepEqual(optionsFor('home','kitchen',profile).map(a => [a.id, a.spot]),
+      [['home_cooking','kitchen'], ['home_eating','dining'], ['home_chores','kitchen']]);
+    const desks = [['home_desk_work','desk']];
+    if (profile === 'tbv') desks.push(['home_welding','workshop']);
+    assert.deepEqual(optionsFor('home','desk',profile).map(a => [a.id, a.spot]), desks);
     assert.deepEqual(optionsFor('home', 'bath', profile).map(a => a.id), ['home_morning', 'home_laundry']);
     assert.equal(optionsFor('town', 'study', profile)[0].id, 'out_going_to_school');
     assert.ok(!optionsFor('school', null, profile).some(a => a.id === 'out_going_to_school'));
     const activities = [];
-    for (const { zone, spot } of destinations) {
-      const options = optionsFor(zone, spot.id, profile);
-      if (spot.id === 'workshop') {
-        assert.equal(zone, 'home');
-        assert.deepEqual(options.map(o => [o.id, o.action]), profile === 'tbv' ? [['home_welding', 'weld']] : []);
-        if (profile === 'ppa') continue;
-      }
-      assert.ok(options.length, `${profile} has no activity at ${spot.id}`);
+    for (const { zone, area, spots } of destinations) {
+      const options = optionsFor(zone, area.id, profile);
+      assert.ok(options.length, `${profile} has no activity at ${area.id}`);
       for (const item of options) {
         assert.equal(item.zone, zone);
-        assert.equal(item.spot, spot.id);
+        assert.equal(item.area, area.id);
+        assert.ok(spots.some(s => s.id === item.spot));
         assert.ok(item.action && item.title, item.id);
         activities.push(item.id);
       }
@@ -132,8 +177,8 @@ test('an offline command affects only the selected profile and the room sees a s
   globalThis.addEventListener = () => {};
   t.mock.timers.enable({ apis: ['setTimeout','setInterval'] });
   const {session,optionsFor} = await import('../game/session.js');
-  const {PocketDB} = await import('../js/db.js?v=pocket-3d-6');
-  const {FocusState} = await import('../js/state.js?v=pocket-3d-6');
+  const {PocketDB} = await import('../js/db.js?v=pocket-3d-7');
+  const {FocusState} = await import('../js/state.js?v=pocket-3d-7');
   let broadcast;
   t.mock.method(PocketDB, 'subscribe', cb => { broadcast = cb; cb({status:'connecting'}); });
   t.mock.method(PocketDB, 'start', async () => {});

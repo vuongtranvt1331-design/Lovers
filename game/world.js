@@ -1,12 +1,12 @@
 import * as T from './three.module.js';
-import { buildHome } from './home.js?v=pocket-3d-6';
-import { buildWork, buildTown } from './places.js?v=pocket-3d-6';
-import { buildPark, routeAt, parkSpotAt } from './park.js?v=pocket-3d-6';
-import { createCharacter } from './characters.js?v=pocket-3d-6';
+import { buildHome } from './home.js?v=pocket-3d-7';
+import { buildWork, buildTown } from './places.js?v=pocket-3d-7';
+import { buildPark, routeAt, parkSpotAt } from './park.js?v=pocket-3d-7';
+import { createCharacter } from './characters.js?v=pocket-3d-7';
 import { garden } from './garden.js';
 import { createLighting } from './lighting.js';
-import { createSnow } from './snow.js?v=pocket-3d-6';
-import { snowing } from './weather.js?v=pocket-3d-6';
+import { createSnow } from './snow.js?v=pocket-3d-7';
+import { snowing } from './weather.js?v=pocket-3d-7';
 import { buildCamp } from './campsite.js';
 import { createBonsai } from './bonsai.js';
 
@@ -363,7 +363,7 @@ export function createWorld(canvas) {
     renderer.shadowMap.needsUpdate = true;
     return area.spots;
   }
-  function select(x, y, profile) {
+  function select(x, y) {
     const ground = groundAt(x, y);
     if (place === 'garden')
       return Math.abs(ground.x) < 3.5 && ground.z < 2.5 && ground.z > -7 ? { id: 'tree' } : null;
@@ -375,10 +375,8 @@ export function createWorld(canvas) {
     if (place === 'town' && ground.z > 0.6) return area.spots.find((s) => s.id === 'car');
     if (place === 'home') {
       const id = ground.z < -.47
-        ? (ground.x < -3.35 ? 'bed' : ground.x < .65 ? 'bath' : ground.x < 5.75 ? 'kitchen' : 'dining')
+        ? (ground.x < -3.35 ? 'bed' : ground.x < .65 ? 'bath' : 'kitchen')
         : (ground.x < -3.43 ? 'books' : ground.x < 2.67 ? 'sofa' : 'desk');
-      if (id === 'desk' && profile === 'tbv' && (height > width ? ground.x > 5.97 : ground.z > 2.47))
-        return area.spots.find(s => s.id === 'workshop');
       return area.spots.find((s) => s.id === id);
     }
     const distance = (spot) => Math.hypot(spot.at[0] - ground.x, spot.at[2] - ground.z - 0.66);

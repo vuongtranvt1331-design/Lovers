@@ -1,6 +1,6 @@
-import { weatherIcon as art } from './weatherIcons.js?v=pocket-3d-6';
-import { snowing, scorching } from './weather.js?v=pocket-3d-6';
-import { icon } from './icons.js?v=pocket-3d-6';
+import { weatherIcon as art } from './weatherIcons.js?v=pocket-3d-7';
+import { snowing, scorching } from './weather.js?v=pocket-3d-7';
+import { icon } from './icons.js?v=pocket-3d-7';
 
 // A small lakeside illustration. Its palette follows the Hanoi day/night cycle.
 const lakeside = `<svg class="lake" viewBox="0 0 172 112" aria-hidden="true">

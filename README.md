@@ -20,7 +20,8 @@
 | Khu vực | Có thể thử |
 | --- | --- |
 | Nhà | Chạm máy tính để làm việc. Đèn và màn hình sáng riêng ở từng bàn. Phòng tắm có máy giặt. PPA có thể chạm Cofi để chơi cùng mèo trên sofa. |
-| Nhà → Bàn chế tạo | Chỉ TBV thấy điểm **Hàn xì chế tạo** cạnh hai máy tính. Trong khi TBV hàn, PPA vẫn dùng được bàn của mình. |
+| Nhà → Nhà bếp | Một dấu **!** chung cho Nấu ăn, Dùng bữa và Dọn nhà. Chạm bếp hoặc bàn ăn đều mở cùng danh sách. |
+| Nhà → Bàn làm việc | Dùng chung một dấu **!** cho Làm việc ở nhà và Hàn xì chế tạo. Chỉ TBV có thể chọn hàn. PPA vẫn dùng được máy tính khi TBV đang hàn. |
 | Công viên | Đi bộ hoặc chạy quanh đường vòng, ngắm hồ, ngồi ghế, tập tạ, dã ngoại. |
 | Chỗ làm | Dạy học, tập trung trong phòng giáo viên, họp hoặc nghỉ uống cà phê. |
 | Ra ngoài | Đi học ở ghế gần cổng trường, ghé cửa hàng, hẹn cà phê, về quê hoặc đi xe máy. Khi đi chung, TBV cầm lái và PPA ngồi sau. |
