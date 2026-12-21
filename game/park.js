@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-import { workshop } from './places.js?v=pocket-3d-4';
+import { workshop } from './places.js?v=pocket-3d-5';
 
 const cream = 0xfff0cb, porcelain = 0xfff9ef, ink = 0x34445c;
 const oak = 0xd88950, honey = 0xf5ba69, walnut = 0x884933;
@@ -53,6 +53,13 @@ export function onPath(x, z) {
   return Math.abs(Math.hypot(dx, dz) - radius) <= 1.33;
 }
 
+export function parkSpotAt(x, z, portrait = false) {
+  if (onPath(x, z)) return 'track';
+  if (x < -2.2) return 'pond';
+  if (x > 2.25) return 'gym';
+  return (portrait ? x < -.18 : z < -.47) ? 'bench' : 'picnic';
+}
+
 function joggingTrack(root, box) {
   // Extrude each marking along exactly the same arcs as the moving figures.
   function strip(color, inner, outer, y, start = 0, length = lap) {
@@ -96,8 +103,23 @@ function joggingTrack(root, box) {
   }
 }
 
-export function buildPark() {
+export function buildPark(portrait = false) {
   const {root, box, disk, rod, ball, tuft, legSet} = workshop();
+  // Turn the furnishings in each clearing, keeping the surrounding running lanes fixed.
+  // The quarter turn maps (x, z) to (z, -x) around the center of that clearing.
+  function faceViewer(start, pivotX, centerX, ...spots) {
+    if (!portrait) return;
+    const group = new THREE.Group();
+    group.add(...root.children.slice(start));
+    group.position.set(centerX, 0, pivotX);
+    group.rotation.y = Math.PI / 2;
+    root.add(group);
+    for (const spot of spots) {
+      const [x, y, z] = spot.at;
+      spot.at = [centerX + z, y, pivotX - x];
+      spot.seats = spot.seats.map(([x, z, yaw]) => [centerX + z, pivotX - x, yaw + Math.PI / 2]);
+    }
+  }
   const grass = 0x95cf6a, bark = 0x925231;
   const grassTints = [0x4da55e, 0x73be4c, 0x3b9764];
   let seed = 39621;
@@ -153,12 +175,18 @@ export function buildPark() {
   }
   tree(-8.706, -4.704, .774, true);
   tree(8.706, -4.704, .803);
-  tree(-2.064, -1.411, .766);
-  tree(2.098, -1.387, .762, true);
+  if (portrait) {
+    tree(-1.58, 1.953, .706);
+    tree(-1.58, -1.953, .706, true);
+  } else {
+    tree(-2.064, -1.411, .766);
+    tree(2.098, -1.387, .762, true);
+  }
   for (const s of [-1, 1]) {
     flowerBed(8.291 * s, 4.468, 1.03, 14);
     flowerBed(8.412 * s, -4.487, .62, 10);
-    flowerBed(1.672 * s, -1.671, 1.1, 11);
+    if (portrait) flowerBed(-1.52, 1.928 * s, .92, 11);
+    else flowerBed(1.672 * s, -1.671, 1.1, 11);
     lamp(8.54 * s, s > 0 ? -3.44 : 3.44);
     for (let i = 0; i < 7; i++) {
       const x = s * (7.51 + i * .216);
@@ -169,6 +197,7 @@ export function buildPark() {
   flowerBed(2.546, 1.648, .6, 9);
 
   // Two seats on a wooden lookout, with an open view across the water.
+  const pondStart = root.children.length;
   const lakeX = -4.08, lakeZ = -.683;
   function ellipse(color, x, y, z, rx, rz) {
     const surface = disk(color, x, y, z, 1, .019);
@@ -219,7 +248,11 @@ export function buildPark() {
       disk(honey, x, .455, z, .129, .036);
     }
   }
+  const pond = {id:'pond', name:'Đài ngắm hồ', at:[lakeX,.28,-.737], seats:[[lakeX-.654,.913,.48],[lakeX+.654,.913,-.48]]};
+  faceViewer(pondStart, lakeX, -3.86, pond);
+
   // The bench sits on a small plaza in the shade of two trees.
+  const plazaStart = root.children.length;
   for (let i = 0; i < 6; i++) {
     for (let j = 0; j < 3; j++) {
       box((i + j) % 3 ? 0xf2ce9e : 0xeec38d, -1.31 + i * .56, .001, -.535 - j * .567, .55, .019, .552);
@@ -236,16 +269,18 @@ export function buildPark() {
     box(i % 2 ? honey : oak, .12, .69 + i * .187, -1.537, 3.08, .157, .09);
   }
   // Striped parasol, picnic blanket, wicker basket and low meal table.
-  disk(walnut, -2.184, 1.22, .833, .052, 2.45);
-  disk(walnut, -2.184, .057, .833, .28, .105);
+  const umbrellaX = portrait ? -2.012 : -2.184;
+  const shadeRadius = portrait ? .795 : .993;
+  disk(walnut, umbrellaX, 1.22, .833, .052, 2.45);
+  disk(walnut, umbrellaX, .057, .833, .28, .105);
   for (let i = 0; i < 12; i++) {
-    const fabric = new THREE.CylinderGeometry(.04, .993, .53, 2, 1, false, i * tau / 12, tau / 12);
+    const fabric = new THREE.CylinderGeometry(.04, shadeRadius, .53, 2, 1, false, i * tau / 12, tau / 12);
     const shade = new THREE.Mesh(fabric, new THREE.MeshStandardMaterial({ color: i % 2 ? 0xf76d5b : cream, side: THREE.DoubleSide }));
-    shade.position.set(-2.184, 2.5, .833);
+    shade.position.set(umbrellaX, 2.5, .833);
     shade.castShadow = shade.receiveShadow = true;
     root.add(shade);
   }
-  disk(gold, -2.184, 2.81, .833, .108, .139);
+  disk(gold, umbrellaX, 2.81, .833, .108, .139);
   for (let i = 0; i < 9; i++) {
     for (let j = 0; j < 6; j++) {
       box([0xf07771, 0xffb4a2, 0xffefd3][i % 2 + j % 2], -1.59 + i * .399, .014, .259 + j * .349, .399, .031, .349);
@@ -271,15 +306,21 @@ export function buildPark() {
   for (let i = 0; i < 5; i++) ball(i % 2 ? 0xe65b48 : 0x90bc47, 1.602 + i * .1,
     .48, 1.472 + (i % 2 ? .081 : -.081), .124, .127, .123);
 
+  const bench = {id:'bench', name:'Ghế công viên', at:[.12,.84,-1.187], seats:[[-.518,-1.187,.15],[.758,-1.187,-.15]]};
+  const picnic = {id:'picnic', name:'Dã ngoại', at:[0,.894,1.636], seats:[[-.76,.833,.12],[.76,.833,-.12]]};
+  faceViewer(plazaStart, 0, 0, bench, picnic);
+
   // Training mats, pull-up bar, weights and a textured perimeter.
+  const gymStart = root.children.length;
   box(0x67bcb7, 4.295, .012, -.025, 3.145, .032, 3.245);
+  const barZ = portrait ? -.895 : -1.479;
   for (const x of [2.881, 5.699]) {
-    disk(ink, x, 1.259, -1.479, .081, 2.52);
-    disk(gold, x, 2.558, -1.479, .128, .198);
-    disk(0x52607a, x, .104, -1.479, .198, .24);
-    disk(gold, x, 1.58, -1.479, .116, .119);
+    disk(ink, x, 1.259, barZ, .081, 2.52);
+    disk(gold, x, 2.558, barZ, .128, .198);
+    disk(0x52607a, x, .104, barZ, .198, .24);
+    disk(gold, x, 1.58, barZ, .116, .119);
   }
-  rod(ink, [2.881, 2.424, -1.479], [5.699, 2.424, -1.479], .067);
+  rod(ink, [2.881, 2.424, barZ], [5.699, 2.424, barZ], .067);
   const freeWeights = [];
   for (const x of [3.598, 5.122]) {
     const pair = new THREE.Group();
@@ -295,14 +336,14 @@ export function buildPark() {
     }
     pair.traverse(part => { part.userData.dynamic = true; });
   }
+  const gym = {id:'gym', name:'Sân tập', at:[4.36,.6,-.101], seats:[[3.598,-.101,.1],[5.122,-.101,-.1]]};
+  faceViewer(gymStart, 4.36, 4.295, gym);
   return {
     root,
     spots: [
-      {id:'pond', name:'Đài ngắm hồ', at:[lakeX,.28,-.737], seats:[[lakeX-.654,.913,.48],[lakeX+.654,.913,-.48]]},
-      {id:'bench', name:'Ghế công viên', at:[.12,.84,-1.187], seats:[[-.518,-1.187,.15],[.758,-1.187,-.15]]},
-      {id:'picnic', name:'Dã ngoại', at:[0,.894,1.636], seats:[[-.76,.833,.12],[.76,.833,-.12]]},
+      pond, bench, picnic,
       {id:'track', name:'Đường chạy', at:[.234,.14,3.6], seats:[[0,4.24,Math.PI/2],[0,2.96,Math.PI/2]]},
-      {id:'gym', name:'Sân tập', at:[4.36,.6,-.101], seats:[[3.598,-.101,.1],[5.122,-.101,-.1]]}
+      gym
     ],
     update(t, players) {
       freeWeights[0].visible = players?.ppa?.spot !== 'gym';

@@ -1,6 +1,5 @@
-import { PocketDB } from "./db.js?v=pocket-3d-4";
+import { PocketDB } from "./db.js?v=pocket-3d-5";
 import { DAY_MS, GAME_TIME_ZONE, dateStart, offsetDay, today } from "./gameTime.js";
-import { createFocusNote } from "./focusNote.js?v=pocket-3d-4";
 
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const RESERVED_ROWS = 8;
@@ -34,7 +33,6 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
   let expandedId = null;
   let drag = null;
   let suppressedClickUntil = 0;
-  const focusNote = document.getElementById("focusNote") ? createFocusNote(currentProfile, canAct, open) : null;
 
   const editable = () => selected >= currentDay && !snapshot.archived;
   const writable = () => editable() && canAct() && phase === "ready" && !snapshot.fromCache;
@@ -399,7 +397,6 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
   }
 
   function watchClock(now = Date.now()) {
-    focusNote?.watchClock(now);
     const day = today(now);
     if (day !== currentDay) {
       const followedToday = selected === currentDay;
@@ -484,7 +481,6 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
   }
 
   function mount() {
-    focusNote?.mount();
     ui.datePicker.min = "1970-01-02";
     ui.datePicker.max = "9999-12-30";
     if (ui.datePicker.type === "text") ui.datePicker.placeholder = "YYYY-MM-DD";
@@ -548,7 +544,6 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
 
   function open() {
     if (ui.drawer.open) return;
-    focusNote?.retry();
     currentDay = today();
     owner = currentProfile() === "tbv" ? "tbv" : "ppa";
     selected = currentDay;
@@ -560,7 +555,6 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
   }
 
   function connectionChanged() {
-    focusNote?.connectionChanged();
     const next = canAct();
     if (connected === next) return;
     connected = next;
@@ -573,6 +567,5 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     else renderControls();
   }
 
-  return { mount, open, watchClock, connectionChanged,
-    profileChanged: focusNote?.profileChanged };
+  return { mount, open, watchClock, connectionChanged };
 }

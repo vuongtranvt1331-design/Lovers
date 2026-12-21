@@ -10,10 +10,11 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
-  <link rel="stylesheet" href="./game/game.css?v=pocket-3d-4">
-  <link rel="stylesheet" href="./game/notebook.css?v=pocket-3d-4">
-  <link rel="stylesheet" href="./game/chat.css?v=pocket-3d-4">
-  <link rel="stylesheet" href="./game/activities.css?v=pocket-3d-4">
+  <link rel="stylesheet" href="./game/game.css?v=pocket-3d-5">
+  <link rel="stylesheet" href="./game/notebook.css?v=pocket-3d-5">
+  <link rel="stylesheet" href="./game/chat.css?v=pocket-3d-5">
+  <link rel="stylesheet" href="./game/activities.css?v=pocket-3d-5">
+  <link rel="stylesheet" href="./game/forecast.css?v=pocket-3d-5">
 </head>
 <body>
   <main id="world" aria-label="Pocket Space">
@@ -29,10 +30,7 @@
           <span class="metrics"><i data-icon="drop"></i><span id="rain">— mm</span><i data-icon="rays"></i><span id="uv">UV —</span></span>
         </span>
       </button>
-      <button id="status-ppa" class="player-chip" data-id="ppa" aria-haspopup="dialog">
-        <img alt=""><span><b></b><small></small></span>
-      </button>
-      <button id="status-tbv" class="player-chip" data-id="tbv" aria-haspopup="dialog">
+      <button id="partner" class="player-chip" aria-haspopup="dialog">
         <img alt=""><span><b></b><small></small></span>
       </button>
     </header>
@@ -63,7 +61,6 @@
       <button id="zoom" aria-label="Phóng to" data-icon="zoomIn"></button>
       <button id="locate" aria-label="Về vị trí của tôi" data-icon="locate"></button>
     </div>
-    <div id="effects" aria-hidden="true"></div>
     <div id="toast" role="status" hidden></div>
     <dialog id="panel" aria-labelledby="panelTitle">
       <header><h2 id="panelTitle"></h2><button id="close" aria-label="Đóng" data-icon="x"></button></header>
@@ -104,6 +101,6 @@
       <ul id="notesList" aria-label="Việc trong ngày"></ul>
     </div>
   </dialog>
-  <script type="module" src="./game/main.js?v=pocket-3d-4"></script>
+  <script type="module" src="./game/main.js?v=pocket-3d-5"></script>
 </body>
 </html>

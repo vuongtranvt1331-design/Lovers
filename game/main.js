@@ -1,20 +1,23 @@
-import { bindChat } from './chat.js?v=pocket-3d-4';
-import { FocusState } from '../js/state.js?v=pocket-3d-4';
-import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js?v=pocket-3d-4';
-import { createWorld } from './world.js?v=pocket-3d-4';
-import { icon } from './icons.js?v=pocket-3d-4';
-import { bindNotebook } from './notebook.js?v=pocket-3d-4';
-import { watchWeather, describeWeather, weatherAt } from './weather.js?v=pocket-3d-4';
-import { createAtmosphere } from './atmosphere.js';
-import { bindTree } from './treePanel.js?v=pocket-3d-4';
-import { getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js?v=pocket-3d-4';
-import { AudioEngine } from '../js/audio.js?v=pocket-3d-4';
+import { placeCaptions } from './captions.js?v=pocket-3d-5';
+import { bindChat } from './chat.js?v=pocket-3d-5';
+import { FocusState } from '../js/state.js?v=pocket-3d-5';
+import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js?v=pocket-3d-5';
+import { createWorld } from './world.js?v=pocket-3d-5';
+import { icon } from './icons.js?v=pocket-3d-5';
+import { bindNotebook } from './notebook.js?v=pocket-3d-5';
+import { renderForecast } from './forecast.js?v=pocket-3d-5';
+import { watchWeather, weatherAt, scorching } from './weather.js?v=pocket-3d-5';
+import { createAtmosphere } from './atmosphere.js?v=pocket-3d-5';
+import { bindTree } from './treePanel.js?v=pocket-3d-5';
+import { getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js?v=pocket-3d-5';
+import { AudioEngine } from '../js/audio.js?v=pocket-3d-5';
 
 const el = (id) => document.getElementById(id);
 const canvas = el('scene'),
   modal = el('panel'),
   choices = el('choices'),
   notebook = el('notesDrawer');
+const hudControls = document.querySelectorAll('#hud, #zones, .camera-tools');
 const autoFollow = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-width: 1024px)');
 function scenePoint(e) {
   const rect = canvas.getBoundingClientRect();
@@ -46,15 +49,20 @@ const room = session(notify, () => {
     initialCloudView = false;
     if (!modal.open && !notebook.open) {
       if (zone !== players[profile].zone) switchZone(players[profile].zone);
-      if (autoFollow.matches) view.locate(profile);
+      if (autoFollow.matches) view.locate(profile, true);
     }
   }
   changed();
 }, () => profile);
 const players = room.players;
-const bond = document.createElement('div');
-bond.id = 'bond';
-bond.innerHTML = icon('heart');
+const hearts = new Map(profiles.map(id => {
+  const heart = document.createElement('span');
+  heart.className = 'together-heart';
+  heart.dataset.id = id;
+  heart.setAttribute('aria-hidden', 'true');
+  heart.innerHTML = icon('heart');
+  return [id, heart];
+}));
 const catTarget = button('Chơi với Cofi', () => {
   if (profile !== 'ppa' || zone !== 'home' || !view.cofiPoint()) return;
   const playWithCofi = optionsFor('home', 'sofa', profile).find(item => item.action === 'cofi');
@@ -94,6 +102,9 @@ function portrait(id) {
   img.className = 'portrait ' + id;
   return img;
 }
+function updateAmbience() {
+  AudioEngine.setCicadas(effects && scorching(weather) && !document.hidden && !modal.open && !notebook.open);
+}
 function showMenu(title, kind) {
   pointers.clear();
   atmosphere.pause();
@@ -102,6 +113,7 @@ function showMenu(title, kind) {
   menu = kind;
   modal.dataset.menu = kind;
   if (!modal.open) modal.showModal();
+  updateAmbience();
   modal.scrollTop = 0;
   schedule();
 }
@@ -134,7 +146,7 @@ function chooseProfile(id) {
   rememberProfile(id);
   dismiss();
   switchZone(players[profile].zone);
-  if (autoFollow.matches) view.locate(profile);
+  if (autoFollow.matches) view.locate(profile, true);
   play('chime');
 }
 function profilePanel() {
@@ -215,17 +227,15 @@ function pause() {
   cog.innerHTML = icon('settings');
   choice('Cài đặt game', null, settings, false, cog);
   choice('Cách chơi', null, help);
-  choice('Pocket Space 2D', 'Bonsai, ghi chú, nhiệm vụ và lịch sử trên Firebase', () => {
-    location.href = './classic.html' + location.search;
-  });
 }
 function settings() {
   showMenu('Cài đặt game', 'settings');
   choice(
     'Hiệu ứng thời tiết',
-    effects ? 'Đang bật · Mưa, sấm sét và tia nắng' : 'Đang tắt · Vẫn giữ ngày và đêm',
+    effects ? 'Đang bật · Mưa, sấm sét, tuyết, nắng và tiếng ve' : 'Đang tắt · Vẫn giữ ngày và đêm',
     () => {
       effects = !effects;
+      view.setWeather(weather, effects);
       try {
         localStorage.setItem('pocket-3d-effects', effects ? 'on' : 'off');
       } catch {}
@@ -249,23 +259,16 @@ function settings() {
 }
 function weatherPanel() {
   showMenu('Thời tiết Hà Nội', 'weather');
-  for (const line of describeWeather(weather)) hint(line);
-  const source = document.createElement('a');
-  source.className = 'credit';
-  source.href = 'https://open-meteo.com/';
-  source.target = '_blank';
-  source.rel = 'noopener noreferrer';
-  source.textContent = 'Dữ liệu từ Open-Meteo · Làm tròn để hiển thị ↗';
-  choices.append(source);
+  renderForecast(choices, weather, effects);
 }
 function help() {
   showMenu('Cách chơi', 'help');
   hint('Chạm dấu ! hoặc đồ vật để chọn hoạt động cho nhân vật đang điều khiển.');
-  hint('Chạm nhân vật hoặc ảnh của mình để chọn nhanh hoạt động. Chạm người kia để nhắn tin. PPA có thể chạm vào Cofi trong nhà để chơi cùng mèo.');
+  hint('Chạm nhân vật của mình để chọn nhanh hoạt động. Chạm người kia hoặc ảnh trên thanh trên cùng để nhắn tin. PPA có thể chạm vào Cofi trong nhà để chơi cùng mèo.');
   hint(
     'Đổi nhân vật trong menu tạm dừng. Nếu hai người ở khác khu, ảnh tròn trên thanh địa điểm chỉ nơi người kia đang ở.'
   );
-  hint('Ghi chú mở sổ chung với bản 2D. Chạm ảnh PPA hoặc TBV để đổi sổ, chạm ngày ở giữa để xem lịch.');
+  hint('Trong Ghi chú, chạm ảnh PPA hoặc TBV để đổi sổ, chạm ngày ở giữa để xem lịch.');
   hint('Bạn chỉ chọn hoạt động cho nhân vật của mình. Khi hai người chọn cùng một nơi, nhân vật sẽ tự tương tác.');
   hint('Vào Vườn để tưới cây bằng số giọt đã tích trong phòng chung. Mưa trong game chỉ là hiệu ứng thời tiết.');
   hint(
@@ -335,13 +338,16 @@ function interact(id) {
 }
 function activityPanel(spot) {
   if (!spot) return;
+  const available = optionsFor(zone, spot.id, profile);
+  if (spot.id === 'desk') available.push(...optionsFor('home', 'workshop', profile));
+  if (!available.length) return notify('Bàn chế tạo dành cho TBV.');
   currentSpot = spot;
   showMenu(profile.toUpperCase() + ' · ' + spot.name, 'actions');
   const other = profile === 'ppa' ? 'tbv' : 'ppa';
   const companion = players[other];
   const shared = companion.spot === spot.id;
   if (shared) hint(other.toUpperCase() + ' · ' + companion.title + ' · ' + elapsed(companion));
-  for (const item of optionsFor(zone, spot.id, profile)) {
+  for (const item of available) {
     const join = companion.id === item.id;
     const active = players[profile].id === item.id;
     let detail = active ? elapsed(players[profile]) : join ? 'Tham gia cùng ' + other.toUpperCase() : null;
@@ -373,8 +379,8 @@ async function selectAction(item) {
     dismiss();
     if (!isVisible(item.spot)) view.reset();
     const together = players.ppa.spot === players.tbv.spot;
-    if (autoFollow.matches || view.zoomed || (item.action === 'cofi' && canvas.clientWidth < 1025)) view.locate(owner);
-    if (together || item.action === 'cofi') burst();
+    if (autoFollow.matches || view.zoomed || (item.action === 'cofi' && canvas.clientWidth < 1025))
+      view.locate(owner, autoFollow.matches && !view.zoomed);
     play(together || item.action === 'cofi' ? 'chime' : 'pop');
   } catch (error) {
     const message = error.code ? 'Không lưu được vào phòng chung. Hãy kiểm tra kết nối.' : error.message;
@@ -386,37 +392,21 @@ async function selectAction(item) {
     el('close').disabled = false;
   }
 }
-function burst() {
-  if (reduced.matches) return;
-  const spot = spots.find((s) => s.id === players[profile].spot);
-  const [x, y] = view.project(...spot.at);
-  for (let i = 0; i < 6; i++) {
-    const heart = document.createElement('span');
-    heart.innerHTML = icon('heart');
-    const sprite = heart.firstChild;
-    sprite.style.left = x - 12 + 'px';
-    sprite.style.top = y + 'px';
-    sprite.style.setProperty('--dx', (i - 2.5) * 24 + 'px');
-    sprite.style.animationDelay = i * 0.09 + 's';
-    el('effects').append(sprite);
-    setTimeout(() => sprite.remove(), 2700);
-  }
-}
-
 function updateHud() {
-  for (const id of profiles) {
-    const player = players[id];
-    if (!player) continue;
-    const chip = el('status-' + id);
-    const minutes = Math.max(0, Math.floor((Date.now() - player.start) / 60000));
-    const time = minutes < 60 ? minutes + ' phút' : Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'p';
-    const label = chip.querySelector('b'), clock = chip.querySelector('small');
-    if (label.textContent !== player.title) label.textContent = player.title;
-    if (clock.textContent !== time) clock.textContent = time;
-    chip.dataset.me = id === profile;
-    chip.title = player.title + ' · ' + time;
-    chip.setAttribute('aria-label', (id === profile ? 'Chọn nhanh' : 'Nhắn tin') + ' · ' + id.toUpperCase() + ' · ' + chip.title);
+  const id = profile === 'ppa' ? 'tbv' : 'ppa';
+  const player = players[id];
+  if (!player || !view) return;
+  const chip = el('partner');
+  if (chip.dataset.id !== id) {
+    chip.dataset.id = id;
+    chip.querySelector('img').src = view.faces[id];
   }
+  const minutes = Math.max(0, Math.floor((Date.now() - player.start) / 60000));
+  const time = minutes < 60 ? minutes + ' phút' : Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'p';
+  chip.querySelector('b').textContent = player.title;
+  chip.querySelector('small').textContent = time;
+  chip.title = player.title + ' · ' + time;
+  chip.setAttribute('aria-label', 'Nhắn tin · ' + id.toUpperCase() + ' · ' + chip.title);
 }
 function changed() {
   if (!view || !zone) return;
@@ -471,7 +461,7 @@ function switchZone(key) {
       marker.style.setProperty('--delay', -i * 0.43 + 's');
       markers.set(s.id, marker);
     }
-    el('markers').replaceChildren(...markers.values(), ...hitAreas.values(), ...labels.values(), bond, catTarget);
+    el('markers').replaceChildren(...markers.values(), ...hitAreas.values(), ...labels.values(), ...hearts.values(), catTarget);
     if (!reduced.matches) canvas.animate([{ opacity: 0.93 }, { opacity: 1 }], { duration: 200 });
   } else view.reset();
   changed();
@@ -501,51 +491,39 @@ function drawLabels() {
     const size = Math.max(44, Math.round(cat[2]));
     if (catTarget.style.width !== size + 'px') catTarget.style.width = catTarget.style.height = size + 'px';
   }
-  const a = view.actorPoint('ppa'),
-    b = view.actorPoint('tbv');
-  const same =
-    a &&
-    b &&
-    players.ppa.spot === players.tbv.spot &&
-    (players.ppa.spot !== 'track' || Math.hypot(a[0] - b[0], a[1] - b[1]) < height * 0.36);
-  const pink = labels.get('ppa'), blue = labels.get('tbv');
-  pink.hidden = !a || !pink.textContent;
-  blue.hidden = !b || !blue.textContent;
+  const together = players.ppa.id === players.tbv.id || (players.ppa.spot === 'car' && players.tbv.spot === 'car');
+  const actors = [], obstacles = [];
+  const width = canvas.clientWidth;
   for (const id of profiles) {
     const hit = hitAreas.get(id);
+    const node = labels.get(id);
+    const heart = hearts.get(id);
     const center = view.actorHit(id);
+    heart.hidden = !center || !together;
     hit.hidden = !center;
+    node.hidden = !center || !node.textContent;
     if (!center) continue;
-    place(hit,center[0],center[1]);
-    const size = Math.max(44, Math.round(center[2] * 1.08));
+    const [x, y, unit] = center;
+    place(hit, x, y);
+    const size = Math.max(44, Math.round(unit * 1.08));
     if (hit.style.width !== size + 'px') {
       hit.style.width = size + 'px';
       hit.style.height = Math.round(size * 1.25) + 'px';
     }
-  }
-  const offset = height < 500 ? 3 : 7;
-  let heartX, heartY;
-  if (a && b) {
-    heartX = (a[0] + b[0]) / 2;
-    const stacked = Math.abs(a[0] - b[0]) < 54 && Math.abs(a[1] - b[1]) < 100;
-    heartY = (stacked ? Math.min(a[1], b[1]) : (a[1] + b[1]) / 2) - 9;
-    if (stacked) a[1] = b[1] = Math.min(a[1],b[1]);
-    if ((!pink.hidden && !blue.hidden || same) && Math.abs(a[1] - b[1]) < 50) {
-      // Split adjacent captions around the heart and keep their tips near each head.
-      const space = same ? (height < 500 ? 15 : 19) : 5;
-      const left = a[0] <= b[0] ? a : b, right = left === a ? b : a;
-      const leftHalf = (left === a ? pink : blue).offsetWidth / 2;
-      const rightHalf = (right === a ? pink : blue).offsetWidth / 2;
-      left[0] = Math.min(left[0], heartX - space - leftHalf);
-      right[0] = Math.max(right[0], heartX + space + rightHalf);
+    const label = !node.hidden && { w: node.offsetWidth, h: node.offsetHeight };
+    const h = Math.max(size * 1.25, unit * 1.97);
+    actors.push({ id, x, y, w: size, h, label });
+    if (!heart.hidden) {
+      const side = id === 'ppa' ? -1 : 1;
+      place(heart, x + side * size * .4, y - h / 2 + 5);
     }
   }
-  if (!pink.hidden) place(pink, a[0], a[1] - offset);
-  if (!blue.hidden) place(blue, b[0], b[1] - offset);
-  bond.hidden = !same;
-  if (same) place(bond, heartX, heartY);
   for (const s of spots) {
     const m = markers.get(s.id);
+    if (s.id === 'workshop' && profile !== 'tbv') {
+      m.hidden = true;
+      continue;
+    }
     const present = s.id !== 'track' && profiles.some((id) => players[id].spot === s.id);
     m.hidden = present;
     if (!present) {
@@ -553,7 +531,22 @@ function drawLabels() {
       const ceiling = s.id === 'books' || s.id === 'desk' ? 1.05 : 1.36;
       const [mx, my] = view.project(x, Math.min(h, ceiling), z);
       place(m, mx, my);
+      obstacles.push({ x: mx, y: my - 14, w: 37, h: 40, cost: 16 });
     }
+  }
+  if (!actors.some(actor => actor.label)) return;
+  if (cat) obstacles.push({ x: cat[0], y: cat[1], w: 40, h: 40, cost: 10 });
+  for (const element of hudControls) {
+    const box = element.getBoundingClientRect();
+    obstacles.push({ x: box.x + box.width / 2, y: box.y + box.height / 2, w: box.width, h: box.height, cost: 60 });
+  }
+  const positioned = placeCaptions(actors, obstacles, width, height);
+  for (const actor of actors) {
+    if (!actor.label) continue;
+    const node = labels.get(actor.id);
+    const box = positioned.find(item => item.id === actor.id);
+    node.style.visibility = box ? 'visible' : 'hidden';
+    if (box) place(node, box.x, box.y);
   }
 }
 function frame(now) {
@@ -604,7 +597,7 @@ function bindInput() {
     pointers.delete(e.pointerId);
     if (!p || p.drag) return;
     const { x, y } = scenePoint(e);
-    const s = view.select(x, y);
+    const s = view.select(x, y, profile);
     play();
     if (zone === 'garden' && s) {
       tree.open();
@@ -654,8 +647,8 @@ function setup() {
     const hit = button(id.toUpperCase(), activate, 'character-hit');
     hit.dataset.id = id;
     hitAreas.set(id, hit);
-    el('status-' + id).onclick = activate;
   }
+  el('partner').onclick = () => interact(profile === 'ppa' ? 'tbv' : 'ppa');
   el('weather').onclick = () => {
     play();
     weatherPanel();
@@ -670,6 +663,7 @@ function setup() {
   };
   modal.onclose = () => {
     menu = '';
+    updateAmbience();
     schedule();
   };
   modal.onpointerdown = (e) => {
@@ -697,14 +691,27 @@ function setup() {
     effects = localStorage.getItem('pocket-3d-effects') !== 'off';
   } catch {}
   AudioEngine.setLevel(sound ? volume : 0);
-  document.addEventListener('pointerdown', () => void AudioEngine.unlock(), { once: true });
+  function unlockSound() {
+    document.removeEventListener('pointerdown', unlockSound);
+    document.removeEventListener('keydown', unlockSound);
+    void AudioEngine.unlock();
+  }
+  document.addEventListener('pointerdown', unlockSound);
+  document.addEventListener('keydown', unlockSound);
   bindInput();
   function resizeWorld() {
     pointers.clear();
     if (!view || !canvas.clientWidth || !canvas.clientHeight) return;
-    view.resize();
+    spots = view.resize();
     lastTick = 0;
-    schedule();
+    if (!document.hidden) {
+      // ResizeObserver runs before paint. Reproject the scene and its labels
+      // together, even while the game is frozen behind a dialog.
+      view.frame(time, players);
+      drawLabels();
+      lastTick = performance.now();
+    }
+    if (!modal.open || menu === 'actions') schedule();
   }
   // Observe the actual play area because mobile browser bars can change dvh without a window resize.
   if ('ResizeObserver' in window) new ResizeObserver(resizeWorld).observe(canvas);
@@ -716,6 +723,7 @@ function setup() {
     }
   });
   document.addEventListener('visibilitychange', () => {
+    updateAmbience();
     if (document.hidden) {
       cancelAnimationFrame(request);
       request = 0;
@@ -727,7 +735,6 @@ function setup() {
 try {
   setup();
   view = createWorld(canvas);
-  for (const id of profiles) el('status-' + id).querySelector('img').src = view.faces[id];
   chat = bindChat({ profile: () => profile, showMenu, dismiss, notify, play, online: () => room.status === 'online', changed, recordError: room.recordError });
   setInterval(() => { if (!document.hidden) updateHud(); }, 5000);
   atmosphere = createAtmosphere(el('atmosphere'), () => {
@@ -740,17 +747,19 @@ try {
     () => {
       pointers.clear();
       atmosphere.pause();
+      AudioEngine.setCicadas(false);
       play();
     },
-    schedule
+    () => { updateAmbience(); schedule(); }
   );
   room.start();
   switchZone(players[profile].zone);
-  if (autoFollow.matches) view.locate(profile);
+  if (autoFollow.matches) view.locate(profile, true);
   watchWeather((value) => {
     weather = value;
-    view.setWeather(weather);
-    if (modal.open && menu === 'weather') weatherPanel();
+    view.setWeather(weather, effects);
+    updateAmbience();
+    if (modal.open && menu === 'weather') renderForecast(choices, weather, effects);
     schedule();
   });
   view.frame(0, players);
@@ -760,5 +769,5 @@ try {
 } catch (error) {
   console.error(error);
   el('loading').innerHTML =
-    '<strong>Chưa mở được cảnh 3D</strong><span>Hãy bật WebGL và tải lại trang.</span><a href="./classic.html">Mở Pocket Space 2D</a>';
+    '<strong>Chưa mở được cảnh 3D</strong><span>Hãy bật WebGL và tải lại trang.</span><a href="">Tải lại</a>';
 }

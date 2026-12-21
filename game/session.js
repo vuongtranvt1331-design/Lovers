@@ -1,9 +1,9 @@
-import { journal } from './journal.js?v=pocket-3d-4';
-import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js?v=pocket-3d-4';
-import { FocusState } from '../js/state.js?v=pocket-3d-4';
-import { PocketDB } from '../js/db.js?v=pocket-3d-4';
+import { journal } from './journal.js?v=pocket-3d-5';
+import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js?v=pocket-3d-5';
+import { FocusState } from '../js/state.js?v=pocket-3d-5';
+import { PocketDB } from '../js/db.js?v=pocket-3d-5';
 
-export const zones = { home: 'Nhà', park: 'Công viên', school: 'Trường học', town: 'Phố nhỏ', garden: 'Vườn' };
+export const zones = { home: 'Nhà', park: 'Công viên', school: 'Chỗ làm', town: 'Ra ngoài', garden: 'Vườn' };
 export const profiles = ['ppa', 'tbv'];
 const library = {
   home: {
@@ -15,9 +15,10 @@ const library = {
       home_play_with_cofi: 'cofi'
     },
     bed: { home_sleeping: 'sleep', home_nap: 'sleep' },
-    bath: { home_morning: 'wash' },
+    bath: { home_morning: 'wash', home_laundry: 'laundry' },
     kitchen: { home_cooking: 'cook', home_chores: 'clean' },
     desk: { home_desk_work: 'type' },
+    workshop: { home_welding: 'weld' },
     books: { home_studying: 'read', home_french_studying: 'read' },
     dining: { home_eating: 'eat' }
   },
@@ -30,10 +31,9 @@ const library = {
   },
   school: {
     classroom: { work_teaching: 'teach' },
-    library: { out_going_to_school: 'read' },
+    library: { work_bored_staring: 'bored' },
     desks: {
       work_locked_in: 'type',
-      work_bored_staring: 'bored',
       work_fake_working: 'phone',
       work_counting_down: 'sit'
     },
@@ -41,6 +41,7 @@ const library = {
     cafe: { work_coffee_escape: 'coffee' }
   },
   town: {
+    study: { out_going_to_school: 'read' },
     shop: { out_errand: 'idle' },
     coffee: { social_cafe: 'coffee' },
     porch: { travel_hometown: 'chat' },

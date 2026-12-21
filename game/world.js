@@ -1,10 +1,12 @@
 import * as T from './three.module.js';
-import { buildHome } from './home.js?v=pocket-3d-4';
-import { buildWork, buildTown } from './places.js?v=pocket-3d-4';
-import { buildPark, routeAt, onPath } from './park.js?v=pocket-3d-4';
-import { createCharacter } from './characters.js?v=pocket-3d-4';
+import { buildHome } from './home.js?v=pocket-3d-5';
+import { buildWork, buildTown } from './places.js?v=pocket-3d-5';
+import { buildPark, routeAt, parkSpotAt } from './park.js?v=pocket-3d-5';
+import { createCharacter } from './characters.js?v=pocket-3d-5';
 import { garden } from './garden.js';
 import { createLighting } from './lighting.js';
+import { createSnow } from './snow.js?v=pocket-3d-5';
+import { snowing } from './weather.js?v=pocket-3d-5';
 import { buildCamp } from './campsite.js';
 import { createBonsai } from './bonsai.js';
 
@@ -204,6 +206,10 @@ export function createWorld(canvas) {
   }
 
   const zones = new Map();
+  const snow = createSnow();
+  world.add(snow.mesh);
+  if (cacheView) snow.mesh.layers.set(1);
+  let snowEnabled = false;
   let weather = {},
     treeState = { stage: 1, wilted: false, watered: false };
   function syncTree() {
@@ -213,6 +219,7 @@ export function createWorld(canvas) {
   }
   let viewChanged = true;
   let following = null;
+  let autoLocated = false;
   let area,
     place,
     zoom = 1,
@@ -232,11 +239,11 @@ export function createWorld(canvas) {
   function aim() {
     viewChanged = true;
     const vertical = height > width;
-    // Look down the long axis in portrait. Ease toward a three-quarter angle when
-    // zoomed so faces are readable. All taps and captions use this same camera.
+    // The portrait floor plan faces +X. A small roll keeps the long walls nearly
+    // parallel to the display while the viewer can still see the sides of props.
     if (vertical) {
-      const requiredWidth = place === 'town' ? 14.2 : place === 'garden' ? 12.2 : 12.45;
-      frameWidth = Math.max(requiredWidth, 22 * width / height);
+      const requiredWidth = place === 'town' ? 14.2 : place === 'home' ? 11.95 : 12.3;
+      frameWidth = Math.max(requiredWidth, 21.7 * width / height);
     } else if (place === 'home' && width > 1024) {
       frameWidth = Math.max(20.1, (10.55 * width) / height);
     } else frameWidth = Math.max(21.9, (11.1 * width) / height);
@@ -244,22 +251,33 @@ export function createWorld(canvas) {
     const h = (w * height) / width;
     Object.assign(camera, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
     center.set(focusX, 0.99, focusZ);
+    let roll = 0;
     if (vertical && place !== 'garden') {
       const proximity = T.MathUtils.smoothstep(zoom, 1, 1.35);
-      const azimuth = 1.485 - 0.62 * proximity;
-      camera.position.set(focusX + 18 * Math.sin(azimuth), 28 - 9 * proximity, focusZ + 18 * Math.cos(azimuth));
+      const azimuth = 1.37 - .17 * proximity;
+      roll = .16 * (1 - proximity);
+      camera.position.set(focusX + 18 * Math.sin(azimuth), 23.7 - 7.7 * proximity, focusZ + 18 * Math.cos(azimuth));
     } else camera.position.set(focusX + 2.55, 16.7, focusZ + 19);
     camera.lookAt(center);
+    if (roll) camera.rotateZ(roll);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
   function resize() {
+    const wasPortrait = height > width;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    if (following) zoom = height > width ? 1.35 : 2.15;
+    const portrait = height > width;
+    if (following) zoom = portrait ? 1.35 : 2.15;
     renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2, Math.sqrt(2400000 / (width * height))));
     renderer.setSize(width, height, false);
+    if (place && wasPortrait !== portrait && place !== 'garden') {
+      // Keep deliberate camera choices on rotation, but always open a fresh
+      // portrait overview after the automatic landscape close-up.
+      return open(place, true);
+    }
     aim();
+    return area?.spots;
   }
   function reset() {
     following = null;
@@ -294,10 +312,12 @@ export function createWorld(canvas) {
     const after = groundAt(x, y);
     move(anchor.x - after.x, anchor.z - after.z);
   }
-  function open(zone) {
+  function open(zone, reflow = false) {
     if (area) world.remove(area.root);
-    if (!zones.has(zone)) {
-      const built = builders[zone]();
+    const portrait = height > width && zone !== 'garden';
+    const key = portrait ? zone + '-portrait' : zone;
+    if (!zones.has(key)) {
+      const built = builders[zone](portrait);
       if (built.scooter) {
         const bike = built.scooter;
         bike.removeFromParent();
@@ -329,38 +349,36 @@ export function createWorld(canvas) {
           if (m.isLight) m.layers.enable(1);
           else if (m.userData.dynamic) m.layers.set(1);
         });
-      zones.set(zone, built);
+      zones.set(key, built);
     }
-    area = zones.get(zone);
+    area = zones.get(key);
     place = zone;
-    drivingSince = null;
+    snow.update(place, snowEnabled);
+    if (!reflow) drivingSince = null;
     world.add(area.root);
     lighting.open(zone);
     syncTree();
-    reset();
+    if (reflow && following && !autoLocated) aim();
+    else reset();
     renderer.shadowMap.needsUpdate = true;
     return area.spots;
   }
-  function select(x, y) {
+  function select(x, y, profile) {
     const ground = groundAt(x, y);
     if (place === 'garden')
       return Math.abs(ground.x) < 3.5 && ground.z < 2.5 && ground.z > -7 ? { id: 'tree' } : null;
     if (Math.abs(ground.x) > 9.2 || ground.z > 5.17 || ground.z < -7.5) return null;
     if (place === 'park') {
-      const id = onPath(ground.x, ground.z)
-        ? 'track'
-        : ground.x < -2.2
-          ? 'pond'
-          : ground.x > 2.25
-            ? 'gym'
-            : ground.z < -0.47
-              ? 'bench'
-              : 'picnic';
+      const id = parkSpotAt(ground.x, ground.z, height > width);
       return area.spots.find((s) => s.id === id);
     }
     if (place === 'town' && ground.z > 0.6) return area.spots.find((s) => s.id === 'car');
-    if (place === 'home' && ground.z < -1.18) {
-      const id = ground.x < -3.35 ? 'bed' : ground.x < 0.65 ? 'bath' : ground.x < 5.98 ? 'kitchen' : 'dining';
+    if (place === 'home') {
+      const id = ground.z < -.47
+        ? (ground.x < -3.35 ? 'bed' : ground.x < .65 ? 'bath' : ground.x < 5.75 ? 'kitchen' : 'dining')
+        : (ground.x < -3.43 ? 'books' : ground.x < 2.67 ? 'sofa' : 'desk');
+      if (id === 'desk' && profile === 'tbv' && (height > width ? ground.x > 5.97 : ground.z > 2.47))
+        return area.spots.find(s => s.id === 'workshop');
       return area.spots.find((s) => s.id === id);
     }
     const distance = (spot) => Math.hypot(spot.at[0] - ground.x, spot.at[2] - ground.z - 0.66);
@@ -398,7 +416,7 @@ export function createWorld(canvas) {
       if (!spot) continue;
       const sibling = players[ids[1 - i]];
       const together = state.spot === sibling.spot;
-      let [x, z, yaw] = spot.seats[i];
+      let [x, z, yaw] = (state.action === 'laundry' ? spot.laundrySeats : spot.seats)[i];
       let y = 0,
         action = state.action;
       if (spot.id === 'track') {
@@ -424,9 +442,9 @@ export function createWorld(canvas) {
       if (spot.id === 'pond') y = 0.073;
       if (spot.id === 'gym') y = 0.063;
       if (state.action === 'clean') {
-        x = i === 0 ? 1.26 : 5.08;
-        x += 0.17 * Math.sin(t);
-        z = -1.94;
+        x = height > width ? 4.49 : i === 0 ? 1.26 : 5.08;
+        x += .17 * Math.sin(t);
+        z = height > width ? i === 0 ? -1.46 : -3.12 : -1.94;
         yaw += 0.23 * Math.cos(t);
       }
       const arrival = clamp((performance.now() - state.entered) / 460, 0, 1);
@@ -434,7 +452,7 @@ export function createWorld(canvas) {
       actor.root.position.set(x, y + 0.19 * pop, z);
       actor.root.rotation.y = yaw;
       actor.root.scale.setScalar((1 + 0.07 * pop) * (spot.id === 'car' || action === 'sleep' ? 1 : 1.08));
-      actor.pose(action, t + i * (together ? 0.38 : 1.73), together, yaw);
+      actor.pose(action, t + i * (together ? 0.38 : 1.73), together, yaw, height > width);
       actor.blob.visible = action !== 'sleep' && spot.id !== 'car';
       actor.blob.position.set(x, y + 0.057, z + 0.04);
       if (id === following && (Math.abs(x - focusX) > 0.025 || Math.abs(z - focusZ) > 0.025)) {
@@ -449,12 +467,6 @@ export function createWorld(canvas) {
     }
     renderer.render(world, camera);
   }
-  function actorPoint(id) {
-    const actor = actors[id].root;
-    if (!actor.visible) return null;
-    const { x, y, z } = actor.position;
-    return project(x, y + 2.06, z);
-  }
   function actorHit(id) {
     const actor = actors[id].root;
     if (!actor.visible) return null;
@@ -466,16 +478,22 @@ export function createWorld(canvas) {
     const { x, y, z } = area.cofi.position;
     return [...project(x, y + 0.37, z), width * zoom / frameWidth];
   }
-  function locate(id) {
+  function locate(id, automatic = false) {
     following = id;
+    autoLocated = automatic;
     // The portrait follow view shows about 60% more width than the original close-up.
     zoom = height > width ? 1.35 : 2.15;
     aim();
   }
   resize();
-  function setWeather(value) {
+  function setWeather(value, effects = true) {
     weather = value;
-    if (lighting.setWeather(weather)) viewChanged = true;
+    snowEnabled = effects && snowing(weather);
+    snow.update(place, snowEnabled);
+    const light = snowEnabled
+      ? { ...weather, hot: false, rain: 0, storm: false, cloud: Math.max(75, weather.cloud ?? 0) }
+      : weather;
+    if (lighting.setWeather(light)) viewChanged = true;
     syncTree();
   }
   function setTree(state) {
@@ -490,7 +508,6 @@ export function createWorld(canvas) {
     frame,
     get zoomed() { return zoom > 1.05; },
     project,
-    actorPoint,
     actorHit,
     cofiPoint,
     faces,

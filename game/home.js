@@ -1,8 +1,10 @@
 import * as THREE from './three.module.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { makeProp } from './props.js';
-import { homeEffects } from './homeEffects.js?v=pocket-3d-4';
-import { createCofi } from './cofi.js?v=pocket-3d-4';
+import { homeEffects } from './homeEffects.js?v=pocket-3d-5';
+import { createCofi } from './cofi.js?v=pocket-3d-5';
+import { roomLayout } from './layout.js?v=pocket-3d-5';
+import { makeWeldingBench } from './places.js?v=pocket-3d-5';
 
 const cream = 0xfff3d6, white = 0xfffef7, gold = 0xffbb4c, coral = 0xf07960;
 const oak = 0xcb8454, pine = 0xf1b977, walnut = 0x905339, navy = 0x28445b;
@@ -10,14 +12,15 @@ const sage = 0x68bb9f, fern = 0x327d71, sky = 0x8ed5e5, rose = 0xff9f9d;
 const sides = [-1, 1];
 const halfPi = Math.PI / 2;
 
-export function buildHome() {
+export function buildHome(portrait = false) {
   const root = new THREE.Group();
   root.name = 'Home';
   const materials = new Map();
   const cube = new THREE.BoxGeometry();
   const disc = new THREE.CylinderGeometry(1, 1, 1, 20);
   const sphere = new THREE.SphereGeometry(1, 10, 6);
-  const effects = homeEffects(root);
+  const layout = roomLayout(root, portrait);
+  const effects = homeEffects(root, layout);
 
   function part(parent, geometry, color, x, y, z) {
     if (!materials.has(color)) {
@@ -177,18 +180,18 @@ export function buildHome() {
     }
     floorTiles(-3.35, .65, 5, 0xc4ecea, white);
     floorTiles(.65, 9, 11, 0xf9f4d7, 0xfff9e8);
-    wall(-6.125, -4.92, 5.65, 2.67, 0xffd9be);
-    wall(-1.35, -4.92, 4, 2.67, 0xd5f5ed);
+    wall(-6.125, -4.92, 5.65, portrait ? .83 : 2.67, 0xffd9be);
+    wall(-1.35, -4.92, 4, portrait ? .83 : 2.67, 0xd5f5ed);
     wall(4.785, -4.92, 8.27, 2.67, 0xffe4b5);
     for (const s of sides) {
-      wall(s * 8.922, -2.714, 4.42, 1.72, cream, halfPi);
-      wall(s * 8.922, 2.256, 5.47, .65, cream, halfPi);
+      wall(s * 8.922, -2.714, 4.42, portrait ? (s < 0 ? 2.67 : .54) : 1.72, cream, halfPi);
+      wall(s * 8.922, 2.256, 5.47, portrait && s < 0 ? 1.45 : .65, cream, halfPi);
     }
     for (const x of [-3.35, .65]) {
-      wall(x, -3.66, 2.54, 1.58, cream, halfPi);
+      wall(x, -3.66, 2.54, portrait ? (x < 0 ? 2.25 : .63) : 1.58, cream, halfPi);
       wall(x, -1.41, 1.96, .86, cream, halfPi);
     }
-    wall(-6.82, -.47, 4.25, 1.4, 0xffe5c4);
+    wall(-6.82, -.47, 4.25, portrait ? .78 : 1.4, 0xffe5c4);
     wall(-2.15, -.47, 2.41, .83, cream);
     wall(5.55, -.47, 3.8, 1.01, cream);
     for (const x of [-3.43, 2.67]) {
@@ -201,18 +204,19 @@ export function buildHome() {
 
   function bedroom() {
     windowFrame(-6.15, 1.767, 3.13, 1.185, true);
-    rug(-6.15, -2.899, 4.579, 3.597, 0xdf8988);
+    rug(-6.15, -2.899, portrait ? 4.05 : 4.579, 3.597, 0xdf8988);
     for (const side of sides) {
-      const x = -6.15 + 1.985 * side;
+      const x = -6.15 + (portrait ? 1.72 : 1.985) * side;
       prop('bed', -6.15 + .751 * side, 0, -3.425, [1.058, .733, 1.105]);
       prop('cabinet', x, 0, -4.026, [.65, .584, 1.02]);
       if (side < 0) prop('lamp', x, .649, -3.96, .463);
       else prop('plant', x, .649, -4.013, .54);
     }
-    prop('cabinet', -8.431, 0, -1.802, 1.03, halfPi);
-    prop('radio', -8.458, 1.16, -1.604, .62, halfPi);
-    prop('books', -8.403, 1.16, -2.227, .74, halfPi);
-    prop('plant', -4.037, 0, -2.25, .88);
+    const shelf = portrait ? -7.875 : -8.431;
+    prop('cabinet', shelf, 0, -1.802, 1.03, halfPi);
+    prop('radio', shelf - .027, 1.16, -1.604, .62, halfPi);
+    prop('books', shelf + .028, 1.16, -2.227, .74, halfPi);
+    prop('plant', portrait ? -4.52 : -4.037, 0, -2.25, .88);
   }
 
   function bath() {
@@ -220,17 +224,26 @@ export function buildHome() {
     prop('vanity', -1.37, 0, -4.378, .965);
     prop('toilet', -.132, 0, -4.21, .904);
     prop('towelRack', .278, 0, -1.591, .9, -halfPi);
-    prop('washer', -2.748, 0, -1.464, .867, halfPi);
-    prop('plant', -2.724, 1.07, -1.54, .466);
+    const washer = portrait ? prop('washer', -1.475, 0, -1.74, .867)
+                            : prop('washer', -2.748, 0, -1.464, .867, halfPi);
+    effects.washer(washer);
+    prop('plant', washer.position.x + .024, 1.07, washer.position.z - .076, .466);
     rug(-1.238, -2.281, 1.71, .883, 0x67b1cc);
   }
 
   function kitchen() {
     windowFrame(2.957, 1.808, 1.789, 1.253);
-    prop('fridge', 1.351, 0, -4.238, 1.065);
-    prop('kitchenSink', 2.879, 0, -4.368, [1, .915, 1.018]);
-    prop('counter', 4.716, 0, -4.38, [.973, .869, .942]);
-    prop('stove', 6.161, 0, -4.37, 1.022);
+    if (portrait) {
+      prop('fridge', 1.351, 0, -4.238, 1.065, halfPi);
+      prop('kitchenSink', 1.22, 0, -2.684, [1, .915, 1.018], halfPi);
+      prop('counter', 1.22, 0, -1.205, [.705, .869, .942], halfPi);
+      prop('stove', 5.265, 0, -4.37, 1.022);
+    } else {
+      prop('fridge', 1.351, 0, -4.238, 1.065);
+      prop('kitchenSink', 2.879, 0, -4.368, [1, .915, 1.018]);
+      prop('counter', 4.716, 0, -4.38, [.973, .869, .942]);
+      prop('stove', 6.161, 0, -4.37, 1.022);
+    }
     for (let i = 0; i < 3; i++) {
       const x = 4.293 + i * .874;
       box(root, fern, x, 2.089, -4.616, .87, .815, .449, .031);
@@ -238,6 +251,7 @@ export function buildHome() {
       box(root, cream, x, 1.846, -4.289, .275, .043, .062, .012);
     }
     // Two places on a freestanding cooking island.
+    const island = root.children.length;
     box(root, walnut, 3.121, .372, -1.94, 3.096, .735, .849, .048);
     box(root, pine, 3.121, .741, -1.94, 3.253, .102, .973, .042);
     for (let i = 0; i < 4; i++) {
@@ -262,8 +276,10 @@ export function buildHome() {
     box(root, oak, 3.144, .813, -1.819, .542, .036, .363, .015).rotation.y = -.22;
     for (const s of sides) oval(root, coral, 3.123 + .099 * s, .906, -1.821, .089, .091, .089);
 
+    layout.turn('kitchen', island, 3.121, -2.716, 2.73, -2.67);
     windowFrame(7.82, 1.783, 1.551, 1.29);
     prop('plant', 8.134, 0, -4.038, .937);
+    const dining = root.children.length;
     prop('table', 6.926, 0, -2.129, [1.045, .787, 1.041]);
     for (const side of sides) {
       const x = 6.926 + side * .64;
@@ -275,6 +291,7 @@ export function buildHome() {
       cylinder(root, sky, x + .329, .849, -2.339, .072, .175);
     }
     bouquet(6.92, .762, -1.866, .87);
+    layout.turn('dining', dining, 6.926, -2.129, 7.195, -2.472);
   }
 
   function library() {
@@ -298,7 +315,6 @@ export function buildHome() {
     prop('books', -5.631, 1.352, .034, .682);
     rug(-6.13, 2.706, 4.323, 3.584, 0xb490ba);
     prop('lamp', -8.303, 0, 1.027, 1.084);
-    effects.reading();
     for (const side of sides) {
       const seat = group(root, -6.213 + side * .924, 0, 2.189, -side * .37);
       const color = side < 0 ? 0xe88170 : 0xe69a3c;
@@ -314,8 +330,8 @@ export function buildHome() {
 
   function lounge() {
     prop('plant', -2.99, 0, .249, 1.09);
-    prop('lamp', 1.682, 0, .451, .942);
-    rug(-.54, 2.598, 5.053, 3.854, 0x318f86);
+    prop('lamp', portrait ? 1.025 : 1.682, 0, .451, .942);
+    rug(-.54, 2.598, portrait ? 4.535 : 5.053, 3.854, 0x318f86);
     const sofa = prop('sofa', -.54, 0, 1.04, [1.45, .766, 1.224]);
     // Keep the two cushions beside the sitters rather than under their hands.
     for (const piece of sofa.children) {
@@ -340,17 +356,18 @@ export function buildHome() {
     effects.television(tv);
     prop('plant', -1.809, .412, 4.414, .487);
     prop('books', .726, .412, 4.431, .742);
-    prop('plant', 2.176, 0, 4.161, .848);
+    prop('plant', portrait ? -2.455 : 2.176, 0, 4.161, .848);
   }
 
   function studio() {
-    rug(5.829, 2.678, 5.171, 3.626, 0x6887b3);
+    rug(5.829, 2.261, portrait ? 4.82 : 5.171, 4.514, 0x6887b3);
     prop('cabinet', 5.735, 0, .051, [1.62, .885, 1.137]);
     effects.fan(prop('fan', 6.246, .999, .061, .651));
     prop('books', 5.195, .999, .093, .958);
-    prop('plant', 8.158, 0, .29, 1.219);
+    prop('plant', portrait ? 7.75 : 8.158, 0, .29, 1.219);
     for (const side of sides) {
-      const desk = group(root, 5.807 + side * 1.736, 0, 1.934, -side * .59);
+      const [seatX, seatZ, yaw] = deskSeat(side);
+      const desk = group(root, seatX, 0, seatZ, yaw);
       prop('chair', 0, 0, 0, [1.213, .743, 1.104], 0, desk);
       for (const s of sides) {
         box(desk, walnut, s * .89, .377, .809, .11, .731, .686, .023);
@@ -386,19 +403,30 @@ export function buildHome() {
     }
   }
 
+  function deskSeat(side) {
+    return [5.807 + side * (portrait ? 1.405 : 1.605), .818, -side * (portrait ? .275 : .348)];
+  }
+  function furnish(id, build, x, z, targetX, targetZ) {
+    const first = root.children.length;
+    build();
+    layout.turn(id, first, x, z, targetX, targetZ);
+  }
   shell();
-  bedroom();
-  bath();
+  furnish('bed', bedroom, -6.15, -2.8, -6.79, -2.695);
+  furnish('bath', bath, -1.35, -2.72, -1.14, -2.69);
   kitchen();
-  library();
-  lounge();
-  studio();
+  furnish('books', library, -6.12, 2.26, -6.08, 2.24);
+  furnish('sofa', lounge, -.54, 2.60, -.29, 2.24);
+  furnish('desk', studio, 5.807, 2.678, 6, 2.29);
+  effects.reading();
 
-  const spots = [
+  const spots = layout.seats([
     { id: 'bed', name: 'Phòng ngủ', at: [-6.15, 1.39, -3.25],
       seats: [[-6.901, -3.425, 0], [-5.399, -3.425, 0]] },
     { id: 'bath', name: 'Phòng tắm', at: [-1.422, 1.982, -2.805],
-      seats: [[-1.95, -2.849, .31], [-.719, -2.849, -.31]] },
+      seats: [[-1.95, portrait ? -3.18 : -2.849, .31], [-.719, portrait ? -3.18 : -2.849, -.31]],
+      laundrySeats: portrait ? [[-2.423, -2.16, .94], [-.527, -2.16, -.94]]
+                             : [[-1.78, -2.08, -.99], [-1.74, -1.02, -2.02]] },
     { id: 'kitchen', name: 'Nhà bếp', at: [3.121, 2.031, -2.637],
       seats: [[2.413, -2.716, 0], [3.829, -2.716, 0]] },
     { id: 'dining', name: 'Bàn ăn', at: [6.926, 1.984, -2.767],
@@ -407,14 +435,26 @@ export function buildHome() {
       seats: [[-7.137, 2.189, .37], [-5.289, 2.189, -.37]] },
     { id: 'sofa', name: 'Phòng khách', at: [-.54, 2.08, 1.1],
       seats: [[-1.25, 1.15, .127], [.17, 1.15, -.127]] },
-    { id: 'desk', name: 'Bàn làm việc', at: [5.807, 1.964, 1.934],
-      seats: [[4.071, 1.934, .59], [7.543, 1.934, -.59]] },
-  ];
+    { id: 'desk', name: 'Bàn làm việc', at: [5.807, 1.438, 1.185],
+      seats: sides.map(deskSeat) },
+  ]);
+  if (portrait) {
+    // Keep each marker between the two new positions, above the furniture.
+    for (const spot of spots) {
+      const [a, b] = spot.seats;
+      spot.at = [(a[0] + b[0]) / 2, spot.at[1], (a[1] + b[1]) / 2];
+    }
+  }
 
-  const { cofi, update: roam } = createCofi();
+  // The maker's bench occupies the front of the studio in both orientations.
+  const bench = makeWeldingBench(portrait);
+  root.add(bench.root);
+  spots.push(bench.spot);
+  const { cofi, update: roam } = createCofi(portrait);
   root.add(cofi);
   function update(t, players) {
     effects.update(t, players);
+    bench.update(t, players);
     roam(t, players);
   }
   return { root, spots, cofi, update };

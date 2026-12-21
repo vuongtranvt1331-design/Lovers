@@ -1,6 +1,6 @@
-import { FocusState } from '../js/state.js?v=pocket-3d-4';
+import { FocusState } from '../js/state.js?v=pocket-3d-5';
 
-// Match the existing 2D inbox, including its internal name for a punch.
+// Preserve the stored interaction IDs, including the original name for a punch.
 const actions = {
   heart: ['❤️', 'Thả tim', '❤️ Gửi bạn một trái tim'],
   kiss: ['💋', 'Thơm má', '💋 Mwah!'],

@@ -1,6 +1,6 @@
-import { PocketDB } from '../js/db.js?v=pocket-3d-4';
-import { FocusState } from '../js/state.js?v=pocket-3d-4';
-import { STAGE_PROGRESSION_DAYS, STAGE_TARGETS } from '../js/catalog.js?v=pocket-3d-4';
+import { PocketDB } from '../js/db.js?v=pocket-3d-5';
+import { FocusState } from '../js/state.js?v=pocket-3d-5';
+import { STAGE_PROGRESSION_DAYS, STAGE_TARGETS } from '../js/catalog.js?v=pocket-3d-5';
 
 const levels = [
   'Mầm hạt',

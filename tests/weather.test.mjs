@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { weatherAt } from '../game/weather.js';
+import { forecastURL, scorching, snowing, watchWeather, weatherAt } from '../game/weather.js';
+import { createAtmosphere } from '../game/atmosphere.js';
 
 const instant = Date.parse('2026-12-22T17:15:00+07:00');
 function report(current = {}) {
@@ -13,6 +14,101 @@ function report(current = {}) {
     }
   };
 }
+
+function week() {
+  const saved = report();
+  const dates = Array.from({ length: 7 }, (_, i) => '2026-12-' + (22 + i));
+  saved.data.daily = {
+    time: dates,
+    sunrise: dates.map(date => date + 'T06:29'),
+    sunset: dates.map(date => date + 'T17:20'),
+    temperature_2m_min: dates.map((_, i) => 12 + i),
+    temperature_2m_max: dates.map((_, i) => 22 + i),
+    precipitation_probability_max: [30, 95, 0, 30, 0, 10, 5],
+    weather_code: [2, 95, 45, 61, 3, 71, 0],
+  };
+  const times = dates.flatMap(date => Array.from({ length: 24 }, (_, i) => date + 'T' + String(i).padStart(2, '0') + ':00'));
+  saved.data.hourly = {
+    time: times,
+    temperature_2m: times.map((_, i) => 12 + Math.floor(i / 24)),
+    weather_code: times.map((_, i) => i === 2 ? 2 : 0),
+    precipitation_probability: times.map((_, i) => i % 24),
+  };
+  return saved;
+}
+
+test('one Hanoi forecast contains seven days of 24 ordered local hours and real sky conditions', () => {
+  const params = new URL(forecastURL).searchParams;
+  assert.equal(params.get('timezone'), 'Asia/Ho_Chi_Minh');
+  assert.equal(params.get('forecast_days'), '7');
+  assert.ok(params.get('hourly').includes('temperature_2m'));
+  assert.ok(params.get('daily').includes('precipitation_probability_max'));
+  const w = weatherAt(week(), instant);
+  assert.equal(w.updated, '2026-12-22T17:15');
+  assert.equal(w.local, w.updated);
+  assert.deepEqual(w.days.map(d => d.symbol), ['weather', 'storm', 'fog', 'drizzle', 'clouds', 'snow', 'rays']);
+  for (const [i, day] of w.days.entries()) {
+    assert.equal(day.date, '2026-12-' + (22 + i));
+    assert.equal(day.low, 12 + i);
+    assert.equal(day.high, 22 + i);
+    assert.equal(day.sunrise, '06:29');
+    assert.equal(day.sunset, '17:20');
+    assert.equal(day.hours.length, 24);
+    assert.equal(day.hours[0].time, '00:00');
+    assert.equal(day.hours[0].symbol, 'moon');
+    assert.equal(day.hours[10].symbol, 'rays');
+    assert.equal(day.hours[23].time, '23:00');
+    assert.equal(day.hours[23].temp, 12 + i);
+    assert.equal(day.hours[23].probability, 23);
+  }
+  assert.equal(w.days[0].hours[2].symbol, 'nightClouds');
+  assert.equal(w.days[2].probability, 0);
+});
+
+test('offline forecasts preserve the fetch stamp and drop expired Hanoi dates at local midnight', () => {
+  const saved = week();
+  const midnight = Date.parse('2026-12-23T00:00:00+07:00');
+  const w = weatherAt(saved, midnight);
+  assert.ok(w.stale);
+  assert.equal(w.temp, null);
+  assert.equal(w.local, '2026-12-23T00:00');
+  assert.equal(w.updated, '2026-12-22T17:15');
+  assert.equal(w.stamp, '17:15');
+  assert.equal(w.days.length, 6);
+  assert.equal(w.days[0].date, '2026-12-23');
+  assert.equal(w.days[0].hours[0].temp, 13);
+  assert.deepEqual(weatherAt(saved, midnight + 6 * 86400000).days, []);
+  assert.deepEqual(weatherAt(report(), instant).days, []);
+  assert.deepEqual(weatherAt(undefined, instant).days, []);
+});
+
+test('a recent legacy cache triggers one immediate refresh and minute ticks leave the modal intact', async t => {
+  const changes = [], nodes = new Map();
+  let now = instant, timer, saved = { ...report(), at: instant - 60_000 };
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'setInterval', fn => { timer = fn; });
+  const api = t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => week().data }));
+  globalThis.document = { addEventListener() {}, getElementById(id) {
+    if (!nodes.has(id)) nodes.set(id, { dataset: {} });
+    return nodes.get(id);
+  } };
+  globalThis.localStorage = {
+    getItem: () => JSON.stringify(saved), setItem: (_, text) => { saved = JSON.parse(text); },
+  };
+  globalThis.addEventListener = () => {};
+  t.after(() => { delete globalThis.document; delete globalThis.localStorage; delete globalThis.addEventListener; });
+  watchWeather(w => changes.push(w));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(changes.map(w => w.days.length), [0, 7]);
+  now += 60_000;
+  await timer();
+  assert.equal(changes.length, 2);
+  assert.equal(api.mock.callCount(), 1);
+  now += 4 * 60_000;
+  await timer();
+  assert.equal(changes.length, 3);
+  assert.ok(changes.at(-1).night);
+});
 
 test('Hanoi sunset flips the cached scene even between API calls', () => {
   assert.equal(weatherAt(report(), instant).night, false);
@@ -35,4 +131,93 @@ test('a stale forecast stops displaying weather metrics and triggering storms', 
   assert.equal(stale.temp, null);
   assert.equal(weatherAt(undefined, instant).mm, null);
   assert.equal(weatherAt(undefined, instant + 3600000).night, true);
+});
+
+test('snow uses the unrounded sub-15°C temperature or a snow code without changing the Hanoi report', () => {
+  const cold = report({ temperature_2m: 14.99, weather_code: 95, precipitation: 1.2 });
+  const current = weatherAt(cold, instant);
+  assert.ok(snowing(current));
+  assert.equal(current.temp, 14.99);
+  assert.equal(current.mm, 1.2);
+  assert.equal(current.name, 'Mưa dông');
+  assert.ok(!snowing(weatherAt(report({ temperature_2m: 15 }), instant)));
+  assert.ok(!snowing(weatherAt(cold, instant + 91 * 60_000)));
+  for (const missing of [undefined, {}, { temp: null }, { temp: NaN }]) assert.ok(!snowing(missing));
+  for (const code of [71, 73, 75, 77, 85, 86]) assert.ok(snowing({ temp: 15, code }));
+});
+
+test('heat starts above 32°C without changing the sunlight threshold or overriding snow', () => {
+  const hotAir = weatherAt(report({ temperature_2m: 32.01 }), instant);
+  assert.equal(hotAir.hot, false);
+  assert.ok(scorching(hotAir));
+  assert.ok(scorching({ temp: 33, night: true }));
+  for (const w of [{ temp: 32 }, { temp: 34, code: 85 }, { temp: Infinity }, {}]) assert.ok(!scorching(w));
+});
+
+test('heat trails stay on outdoor ground, animate in portrait, freeze on reduced motion and disappear when disabled', t => {
+  const motion = { matches: false };
+  globalThis.matchMedia = () => motion;
+  globalThis.devicePixelRatio = 2;
+  t.after(() => { delete globalThis.matchMedia; delete globalThis.devicePixelRatio; });
+  let paths = [], clips = 0, clears = 0;
+  const ctx = {
+    setTransform() {}, save() {}, restore() {}, beginPath() {}, closePath() {}, rect() {},
+    moveTo() {}, lineTo() {}, stroke() {}, clearRect() { clears++; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    bezierCurveTo(...args) { paths.push(args); },
+    clip(rule) { assert.equal(rule, 'evenodd'); clips++; },
+  };
+  const canvas = { clientWidth: 390, clientHeight: 844, getContext: () => ctx };
+  const view = createAtmosphere(canvas);
+  function frame(time, zone, temp = 33) {
+    paths = [];
+    view.draw(time, { temp }, zone, (x, y, z) => [195 - z * 30, 422 + x * 30 - y * 16]);
+    return paths;
+  }
+  const trails = frame(400, 'park');
+  assert.ok(trails.length > 4 && trails.flat().every(Number.isFinite));
+  assert.notDeepEqual(frame(800, 'park'), trails);
+  motion.matches = true;
+  assert.deepEqual(frame(1100, 'town'), frame(1700, 'town'));
+  assert.equal(clips, 0);
+  for (const zone of ['home', 'school']) assert.ok(frame(1800, zone).length);
+  assert.equal(clips, 2);
+  const before = clears;
+  assert.equal(frame(1900, 'garden', 32).length, 0);
+  assert.equal(clears, before + 1);
+});
+
+test('snow clips to outdoor space, replaces rain and sun, freezes with reduced motion and clears when disabled', t => {
+  const motion = { matches: false };
+  globalThis.matchMedia = () => motion;
+  globalThis.devicePixelRatio = 1;
+  t.after(() => { delete globalThis.matchMedia; delete globalThis.devicePixelRatio; });
+  let flakes = [], clips = [], strokes = [], clears = 0;
+  const ctx = {
+    setTransform() {}, save() {}, restore() {}, beginPath() {}, closePath() {}, fill() {}, rect() {},
+    moveTo() {}, lineTo() {}, clearRect() { clears++; },
+    arc(x, y, r) { flakes.push([x, y, r]); },
+    clip(rule) { clips.push(rule); },
+    stroke() { strokes.push(this.strokeStyle); },
+  };
+  const canvas = { clientWidth: 390, clientHeight: 844, getContext: () => ctx };
+  const view = createAtmosphere(canvas, () => assert.fail('Snow must suppress thunder'));
+  const project = (x, y, z) => [195 - z * 30, 422 + x * 30 - y * 16];
+  function frame(time, zone, weather = { temp: 10, storm: true, rain: 2 }) {
+    flakes = [];
+    view.draw(time, weather, zone, project);
+    return flakes;
+  }
+  const home = frame(0, 'home');
+  assert.ok(home.length > 0 && home.every(f => f.every(Number.isFinite)));
+  assert.notDeepEqual(frame(25000, 'school'), home);
+  assert.deepEqual(clips, ['evenodd', 'evenodd']);
+  assert.ok(!strokes.includes('#a6e2ff'), 'no rain strokes');
+  motion.matches = true;
+  const still = frame(31000, 'park', { temp: 14, hot: true });
+  assert.deepEqual(frame(32000, 'park'), still);
+  assert.equal(clips.length, 2);
+  const beforeOff = clears;
+  assert.equal(frame(34000, 'park', {}).length, 0);
+  assert.equal(clears, beforeOff + 1);
 });

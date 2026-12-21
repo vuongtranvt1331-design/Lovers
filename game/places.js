@@ -1,5 +1,6 @@
 import * as THREE from './three.module.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
+import { roomLayout } from './layout.js?v=pocket-3d-5';
 
 const cream = 0xfff0cb, porcelain = 0xfff9ef, ink = 0x34445c;
 const oak = 0xd88950, honey = 0xf5ba69, walnut = 0x884933;
@@ -131,8 +132,109 @@ export function workshop() {
   return {root, box, rounded, disk, rod, ball, tuft, plant, bookPile, legSet, seat, sofa};
 }
 
-export function buildWork() {
+// All dimensions here are relative to the standing actor, before the room turns.
+export function makeWeldingBench(portrait) {
+  const {root, box, rounded, disk, rod, ball, legSet} = workshop();
+  const teal = 0x246268, steel = 0x89a6b9, silver = 0xd9e7e5, orange = 0xed6b36;
+  root.name = 'workshop';
+  root.position.set(portrait ? 6.64 : 6.39, 0, portrait ? 1.96 : 3.20);
+  root.rotation.y = portrait ? Math.PI / 2 : 0;
+  const {x,z} = root.position;
+  const spot = {
+    id: 'workshop', name: 'Bàn chế tạo', at: portrait ? [x+.68, 1.17, z] : [x, 1.17, z+.68],
+    seats: [[x, z, root.rotation.y], [x, z, root.rotation.y]]
+  };
+
+  // Enamel frame, oak shelf, a two-drawer parts cabinet and a striped front rail.
+  legSet(0, 0, .74, 2.34, .82, .68, teal, .118);
+  box(oak, 0, .136, .74, 2.385, .095, .863);
+  rounded(ink, 0, .672, .74, 2.714, .157, 1.028, .041);
+  box(steel, 0, .751, .74, 2.709, .038, 1.033);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      box(gold, side * (.928 + i * .092), .67, 1.257, .046, .133, .012).rotation.z = -.46;
+    }
+  }
+  box(teal, .643, .39, .729, .901, .432, .817);
+  for (const h of [.286,.499]) {
+    rounded(orange, .643, h, 1.146, .813, .182, .103, .022);
+    box(cream, .643, h+.02, 1.216, .236, .041, .054);
+  }
+  // Spare coils on the lower shelf. A small screwdriver caddy and a hammer on top.
+  for (const [cx, shade] of [[-.801, orange], [-.34, gold]]) {
+    disk(shade, cx, .358, .955, .143, .281);
+    for (const h of [.209,.491]) disk(ink, cx, h, .955, .182, .052);
+  }
+  rounded(teal, -1.058, .903, .963, .389, .266, .319, .045);
+  box(gold, -1.058, .933, 1.126, .173, .068, .02);
+  for (const s of [-1, 0, 1]) {
+    rod(s === 0 ? gold : orange, [-1.06+s*.088,.996,.966], [-1.06+s*.145,1.215,.966+s*.051], .049);
+  }
+  rod(oak, [-1.19,.82,.418], [-.659,.82,.568], .049);
+  rounded(ink, -.659,.831,.568, .133,.117,.34,.028).rotation.y = -.265;
+  // The vise grips two plates. Their seam touches the tip at (.10, .90, .64).
+  rounded(teal, .683, .81, .64, .59,.08,.422,.028);
+  for (const jaw of [.445,.879]) {
+    box(ink, jaw,.902,.64,.129,.164,.394);
+    box(silver, jaw,.997,.64,.158,.048,.403);
+  }
+  rod(steel, [.92,.916,.64], [1.17,.916,.64], .059);
+  rod(ink, [1.128,.818,.477], [1.128,1.014,.803], .024);
+  ball(orange,1.128,1.014,.803,.052,.052,.052);
+  box(ink, .035,.798,.64, .776,.056,.443);
+  for (const s of [-1, 1]) box(steel, .1+s*.146,.861,.64,.278,.074,.363);
+  box(silver,.1,.89,.64,.018,.02,.357);
+  // A toothed brass wheel and its smaller mate, laid flat beside the assembly.
+  for (const [cx,cz,r] of [[-.551,1.016,.161],[-.228,1.064,.098]]) {
+    for (let i=0;i<5;i++) box(honey,cx,.818,cz,r*2.4,.06,r*.385).rotation.y=i*Math.PI/5;
+    disk(gold,cx,.83,cz,r,.073);
+    disk(ink,cx,.869,cz,r*.52,.016);
+    disk(steel,cx,.88,cz,r*.26,.017);
+  }
+
+  const arc = glow(root,0x78d7ff,.1,.924,.64,1.46,1.46,.83);
+  const core = glow(root,0xd5fbff,.1,.916,.64,.568,.568,1.5);
+  const pool = glow(root,0x65caff,.1,.902,.64,1.62,1.21,.82,true);
+  // One draw call for all the short, ballistic sparks. No full-screen light changes.
+  const sparks = new THREE.BufferGeometry();
+  const positions = new THREE.BufferAttribute(new Float32Array(9*6), 3).setUsage(THREE.DynamicDrawUsage);
+  sparks.setAttribute('position', positions);
+  const colors = [];
+  for (let i=0;i<9;i++) colors.push(1,.31,.025, 1,.94,.218);
+  sparks.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+  const streaks = live(new THREE.LineSegments(sparks,new THREE.LineBasicMaterial({vertexColors:true,transparent:true})));
+  streaks.position.set(.1,.9,.64);
+  streaks.frustumCulled = false;
+  root.add(streaks);
+  arc.visible = core.visible = pool.visible = streaks.visible = false;
+  function update(t, players) {
+    // Match the solo TBV phase in world.frame and the 2.2 s weld / 1 s inspection pose.
+    const phase = (t+1.73)%3.2;
+    const on = players?.tbv?.action === 'weld' && phase < 2.2;
+    arc.visible = core.visible = pool.visible = streaks.visible = on;
+    if (!on) return;
+    const power = Math.min(1,phase*8,(2.2-phase)*8);
+    arc.material.opacity = power*(.61+.07*Math.sin(phase*9));
+    core.material.opacity = 1.23*power;
+    pool.material.opacity = .53*power;
+    streaks.material.opacity = power;
+    for(let i=0;i<9;i++) {
+      const age = (phase*2.7+i/9)%1;
+      const angle = i*2.4;
+      const vx = .74*Math.cos(angle), vz = .35+.31*Math.sin(angle);
+      const vy = 1.53+.29*Math.cos(angle*2);
+      const tail = Math.max(0,age-.123);
+      positions.setXYZ(2*i, vx*tail, tail*(vy-1.85*tail), vz*tail);
+      positions.setXYZ(2*i+1, vx*age, age*(vy-1.85*age), vz*age);
+    }
+    positions.needsUpdate = true;
+  }
+  return {root,spot,update};
+}
+
+export function buildWork(portrait = false) {
   const {root, box, disk, rod, ball, plant, bookPile, legSet, seat, sofa} = workshop();
+  const layout = roomLayout(root, portrait);
   const sea = 0x437d80, mint = 0x8cd0be, paper = 0xfffef6;
   const stations = [], meetingBars = [];
   // The desk lamp and blue monitor reflection belong to one fixed seat.
@@ -266,6 +368,7 @@ export function buildWork() {
   windowFrame(7.303, 2.19);
 
   // A chalkboard with a hand-drawn solar system, geometry and arithmetic examples.
+  const classroom = root.children.length;
   box(walnut, -5.437, 1.718, -4.759, 4.952, 2.203, .145);
   box(0x28554e, -5.437, 1.718, -4.662, 4.772, 2.016, .073);
   box(honey, -5.437, .694, -4.579, 4.996, .127, .339);
@@ -309,7 +412,7 @@ export function buildWork() {
     return hand;
   });
   rug(-5.405, -2.859, 4.841, 1.919, 0x66bda8, cream);
-  plant(-8.277, 0, -4.003, 1.489);
+  plant(portrait ? -8.06 : -8.277, 0, -4.003, 1.489);
   bookcase(-2.519, -4.226, 1.052, 2);
   plant(-2.482, 1.272, -4.2, .606, pink);
   for (const [index, x] of [-7.389, -5.391, -3.39].entries()) {
@@ -318,21 +421,31 @@ export function buildWork() {
     notebook(x - .134, .817, -.915, books[index]);
     if (index === 2) bookPile(x + .394, .795, -.983, 2);
   }
+  layout.turn('classroom', classroom, -5.405, -2.05, -5.994, -2.05, .84);
   // Padded reading corner between two tall shelves.
   bookcase(-1.133, -4.45, .986, 4);
   bookcase(1.722, -4.45, .986, 4);
   plant(.308, .774, -4.577, .771, 0xf2a147);
   rug(.289, -1.798, 3.292, 3.171, 0xec9183, cream);
+  const library = root.children.length;
   sofa(.287, -2.372, 3.193, 0x408f84, 0x67c8ae);
   disk(walnut, .278, .217, -1.017, .275, .376);
   disk(honey, .278, .419, -1.017, .587, .098);
   bookPile(.188, .475, -1.053, 2);
   mug(.537, .474, -.959, porcelain);
+  disk(walnut,-.103,.483,-1.214,.14,.037);
+  disk(gold,-.103,.723,-1.214,.032,.465);
+  disk(jade,-.103,1.019,-1.214,.166,.198);
+  disk(honey,-.103,.926,-1.214,.173,.033);
+  const readingLamp = glow(root,0xffc761,-.103,.968,-1.041,1.72,1.72,1.08);
+  readingLamp.visible = false;
+  layout.turn('library', library, .287, -2.372, -.334, -2.021);
 
   // Teachers' workstations. Monitors face the seated characters.
-  rug(5.683, -2.161, 5.653, 3.859, 0x84b8c1, cream);
+  rug(5.683, portrait ? -2.327 : -2.161, 5.653, portrait ? 4.616 : 3.859, 0x84b8c1, cream);
   plant(3.012, 0, -4.068, 1.306, 0xf6c15e);
   plant(8.303, 0, -4.019, 1.255, 0xe0845e);
+  const desks = root.children.length;
   for (const [x,user] of [[4.419,'ppa'], [6.965,'tbv']]) {
     seat(x, -2.914, sea);
     table(x, -2.081, 2.411, 1.066, 0xffde9f);
@@ -353,6 +466,7 @@ export function buildWork() {
       box(walnut, x + .847, h + .026, -1.623, .16, .035, .033);
     }
   }
+  layout.turn('desks', desks, 5.692, -2.081, 5.849, -2.327, .94);
   bookcase(8.102, -.144, 1.419, 1);
   plant(8.234, .724, -.145, .758);
   // The coffee counter has an espresso machine, stacked cups, baked goods and a café sofa.
@@ -378,6 +492,7 @@ export function buildWork() {
   disk(cream, -8.161, .999, 3.031, .393, .046);
   for (const offset of [-.165, .088]) ball(0xcf7b39, -8.157 + offset, 1.125, 3.059, .147, .125, .226);
   plant(-8.113, .967, 3.971, .82, 0xe77b62);
+  const cafe = root.children.length;
   sofa(-5.143, 2.235, 3.377, 0xd77554, 0xf69571);
   table(-5.146, 3.151, 2.904, .88, cream);
   const steam = [];
@@ -389,9 +504,11 @@ export function buildWork() {
     steam.push(puff);
   }
   plant(-5.136, .795, 3.219, .464, pink);
+  layout.turn('cafe', cafe, -5.143, 2.235, -5.777, 2.934);
   plant(-2.773, .989, .904, .683, cream);
   // Meeting table and a whiteboard with magnets and coloured bars.
-  rug(5.748, 2.727, 5.567, 3.782, 0x5a92a4, 0xbbe4d3);
+  rug(5.748, 2.727, 5.567, portrait ? 4.245 : 3.782, 0x5a92a4, 0xbbe4d3);
+  const meeting = root.children.length;
   table(5.782, 2.822, 4.392, 1.448, honey);
   for (const x of [4.692, 6.847]) {
     seat(x, 1.739, 0x37796e);
@@ -410,6 +527,7 @@ export function buildWork() {
     meetingBars.push({bar,height});
     box(0x86aaa9, 6.721, 2.013 - i * .178, .381, 1.026 - i * .086, .061, .013);
   }
+  layout.turn('meeting', meeting, 5.782, 2.822, 5.82, 2.68, .96);
   plant(8.337, 0, 1.225, 1.462);
   rug(.272, 2.605, 2.314, 4.061, 0xe58b62, 0xffd59a);
   for (let i = 0; i < 3; i++) {
@@ -417,21 +535,15 @@ export function buildWork() {
     box(gold, .273, .049, 1.41 + i * 1.166, .251, .014, .251).rotation.y = Math.PI / 4;
   }
   let clockSecond;
-  disk(walnut,-.103,.483,-1.214,.14,.037);
-  disk(gold,-.103,.723,-1.214,.032,.465);
-  disk(jade,-.103,1.019,-1.214,.166,.198);
-  disk(honey,-.103,.926,-1.214,.173,.033);
-  const readingLamp = glow(root,0xffc761,-.103,.968,-1.041,1.72,1.72,1.08);
-  readingLamp.visible = false;
   return {
     root,
-    spots: [
+    spots: layout.seats([
       {id:'classroom', name:'Lớp học', at:[-5.398, 1.006, -3.103], seats:[[-6.181, -2.904, .194], [-4.598, -2.904, -.194]]},
       {id:'library', name:'Thư viện', at:[.282, .979, -2.369], seats:[[-.364, -2.372, .149], [.936, -2.372, -.149]]},
       {id:'desks', name:'Phòng giáo viên', at:[5.663, 1.044, -2.091], seats:[[4.419, -2.914, 0], [6.965, -2.914, 0]]},
       {id:'cafe', name:'Góc cà phê', at:[-5.138, .888, 3.163], seats:[[-5.879, 2.235, .165], [-4.407, 2.235, -.165]]},
       {id:'meeting', name:'Phòng họp', at:[5.777, .948, 2.791], seats:[[4.692, 1.739, .183], [6.847, 1.739, -.183]]}
-    ],
+    ]),
     update(t, players) {
       for (const station of stations) station(t,players);
       const teaching = activeAt(players,'classroom');
@@ -583,8 +695,9 @@ function buildScooter() {
   return root;
 }
 
-export function buildTown() {
-  const {root, box, rounded, disk, rod, ball, tuft, plant, seat, legSet} = workshop();
+export function buildTown(portrait = false) {
+  const {root, box, rounded, disk, rod, ball, tuft, plant, seat, legSet, bookPile} = workshop();
+  const layout = roomLayout(root, portrait);
   const coral = 0xe45a45, teal = 0x147767, lime = 0x92c947, stone = 0xe8cfac;
   const lanterns = [];
   function lantern(x, y, z, color) {
@@ -683,9 +796,14 @@ export function buildTown() {
   groceryBin(-8.191, -2.993, coral);
   groceryBin(-8.191, -1.914, lime);
   groceryBin(-8.191, -.839, 0xffa326);
-  groceryBin(-3.747, -2.993, 0xffaa2c);
-  groceryBin(-3.747, -1.914, coral);
-  plant(-3.637, .029, -.773, 1.165, teal);
+  groceryBin(-5.016, -3.671, 0xffaa2c);
+  groceryBin(-3.947, -3.671, coral);
+  plant(-3.042, .029, -3.731, .92, teal);
+  const shop = root.children.length;
+  rounded(coral, -5.963, .192, -1.472, .562, .377, .415, .064);
+  rounded(cream, -5.963, .381, -1.472, .589, .064, .452, .032);
+  for (const side of [-1, 1]) ball(side < 0 ? jade : gold, -5.963 + side * .121, .415, -1.472, .118, .116, .131);
+  layout.turn('shop', shop, -6.32, -2.417, -6.968, -1.97);
   plant(-8.229, 0, .336, 1.113);
   // Bicycle parked in front of the shop, a basket on its handlebars.
   for (const x of [-6.739, -5.341]) {
@@ -703,6 +821,35 @@ export function buildTown() {
   rounded(oak, -5.144, 1.033, .47, .44, .346, .427, .048);
   box(honey, -5.144, 1.171, .47, .477, .084, .469);
   for (let i = 0; i < 4; i++) tuft(i % 2 ? pink : cream, -5.29 + i * .099, 1.27 + i % 2 * .06, .48, .129, .14, .136);
+
+  // A little school gate and outdoor reading bench beside the market.
+  const study = root.children.length;
+  // Centre the bench behind the streetlamp so its post passes between the readers.
+  const gateX = -4.317, gateZ = portrait ? -2.214 : -2.636;
+  for (const side of [-1, 1]) {
+    const x = gateX + side * 1.147;
+    box(teal, x, 1.038, gateZ, .165, 2.076, .204);
+    box(cream, x, .266, gateZ, .289, .535, .349);
+    box(gold, x, .539, gateZ, .319, .104, .383);
+  }
+  rounded(teal, gateX, 2.058, gateZ, 2.616, .708, .259, .093);
+  rounded(gold, gateX, 2.412, gateZ, 2.769, .135, .454, .04);
+  for (const side of [-1, 1]) {
+    rounded(cream, gateX + side * .189, 2.067, gateZ + .158, .362, .388, .082, .033).rotation.z = side * .156;
+    for (const dy of [-.059, .053]) {
+      box(oak, gateX + side * .189, 2.067 + dy, gateZ + .205, .221, .026, .033).rotation.z = side * .156;
+    }
+    disk(gold, gateX + side * .874, 2.067, gateZ + .128, .088, .055).rotation.x = Math.PI/2;
+  }
+  legSet(gateX, 0, -1.559, 1.922, .477, .421, teal, .108);
+  rounded(honey, gateX, .427, -1.559, 2.456, .143, .749, .041);
+  for (const h of [.66, .921]) rounded(oak, gateX, h, -1.923, 2.408, .213, .094, .04);
+  for (const side of [-1,1]) box(teal, gateX + side * .961, .728, -1.967, .095, .621, .12);
+  rounded(coral, gateX - .974, .341, -.957, .464, .633, .344, .099);
+  rounded(gold, gateX - .974, .268, -.786, .357, .239, .131, .052);
+  rounded(walnut, gateX - .974, .678, -.957, .197, .087, .076, .027);
+  bookPile(gateX + .969, .033, -.889, 3);
+  layout.turn('study', study, gateX, -1.559, -3.462, -1.532);
 
   // Café terrace, tall glass doors and a wall-mounted cup sign.
   box(0xffdfa4, -.116, 1.633, -4.879, 5.767, 3.268, .196);
@@ -727,6 +874,7 @@ export function buildTown() {
   }
   rounded(0xc86f45, -.115, .004, -1.808, 4.763, .035, 3.209, .017);
   for (let i = 0; i < 12; i++) box(i % 2 ? honey : 0xefab67, -.115, .024, -3.243 + i * .263, 4.67, .019, .248);
+  const coffee = root.children.length;
   for (const side of [-1, 1]) {
     const x = -.115 + side * .777;
     seat(x, -2.427, teal);
@@ -740,7 +888,9 @@ export function buildTown() {
     disk(porcelain, x + side * .379, .8, -1.492, .214, .035);
     ball(0xc97435, x + side * .379, .87, -1.492, .168, .099, .114);
   }
-  tree(-2.857, .134, 1.025);
+  layout.turn('coffee', coffee, -.115, -1.524, -.115, -1.559);
+  if (portrait) tree(-1.94, .551, .53);
+  else tree(-2.003, .364, .705);
   tree(2.733, .105, .91);
 
   // A courtyard with terracotta tiles, a low garden wall and a tiled country house.
@@ -773,7 +923,8 @@ export function buildTown() {
   box(walnut, 5.86, 3.239, -4.994, 6.211, .188, .153);
   lantern(4.141, 2.275, -3.364, coral);
   lantern(7.578, 2.275, -3.364, coral);
-  tree(8.351, -1.323, 1.071);
+  if (portrait) tree(8.351, -2.761, .753);
+  else tree(8.351, -1.323, 1.071);
   for (const x of [3.947, 7.488]) {
     rounded(cream, x, .178, .567, 1.469, .337, .621, .054);
     for (let i = 0; i < 9; i++) {
@@ -783,9 +934,11 @@ export function buildTown() {
       tuft([gold, pink, coral][i % 3], px, .592, pz, .126, .119, .131);
     }
   }
+  const porch = root.children.length;
   legSet(3.87, .032, -1.978, .823, .541, .523, walnut);
   box(honey, 3.87, .581, -1.978, 1.048, .127, .784);
   plant(3.862, .65, -1.978, .826, 0x5ca194);
+  layout.turn('porch', porch, 5.848, -2.223, 5.872, -2.002, .93);
 
   const scooter = buildScooter();
   // The lens and road reflection use the vehicle's local coordinates so both
@@ -804,14 +957,15 @@ export function buildTown() {
   root.add(scooter);
   return {
     root, scooter,
-    spots: [
-      {id:'shop', name:'Ghé cửa hàng', at:[-5.973, .761, -2.339], seats:[[-6.665, -2.316, .261], [-5.225, -2.316, -.261]]},
+    spots: layout.seats([
+      {id:'shop', name:'Ghé cửa hàng', at:[-6.32, .761, -2.339], seats:[[-7.04, -2.417, .261], [-5.6, -2.417, -.261]]},
+      {id:'study', name:'Đi học', at:[portrait ? -3.46 : gateX, 1.056, -1.53], seats:[[gateX - .73, -1.559, .132], [gateX + .73, -1.559, -.132]]},
       {id:'coffee', name:'Hẹn ở quán cà phê', at:[-.115, .833, -1.585], seats:[[-.892, -2.427, .215], [.662, -2.427, -.215]]},
       {id:'porch', name:'Về quê', at:[5.838, .649, -2.215], seats:[[5.139, -2.223, .191], [6.557, -2.223, -.191]]},
       {id:'car', name:'Đi xe máy', at:[0, .917, roadZ], seats:[
         [-passengerGap * Math.sin(yaw), roadZ - passengerGap * Math.cos(yaw), yaw], [0, roadZ, yaw]
       ]}
-    ],
+    ]),
     update(t, players) {
       headlight.visible = tail.visible = beam.visible = activeAt(players,'car');
       lamp.visible = shopGlow.visible = activeAt(players,'shop');

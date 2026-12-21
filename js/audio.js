@@ -1,5 +1,6 @@
 export const AudioEngine = (() => {
   let context, master, thunderBuffer, storm;
+  let cicadaBuffer, chorus, cicadasWanted = false, unlocked = false;
   let level = 1;
 
   function setLevel(value) {
@@ -11,6 +12,7 @@ export const AudioEngine = (() => {
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(gain.value, now);
     gain.linearRampToValueAtTime(level, now + 0.02);
+    syncCicadas();
   }
 
   async function prepare() {
@@ -22,9 +24,11 @@ export const AudioEngine = (() => {
         master = context.createGain();
         master.gain.value = level;
         master.connect(context.destination);
-        thunderBuffer = storm = null;
+        thunderBuffer = storm = cicadaBuffer = chorus = null;
+        context.onstatechange = syncCicadas;
       }
       if (context.state === "suspended" || context.state === "interrupted") await context.resume();
+      syncCicadas();
       return context.state === "running" ? context : null;
     } catch {
       return null;
@@ -110,9 +114,95 @@ export const AudioEngine = (() => {
     }
   }
 
+  // Render the calls once. Each tiny, irregular click excites a damped resonance;
+  // overlapping voices and quiet gaps need only one looping source at runtime.
+  function buildCicadas(audio) {
+    const rate = 12000;
+    const buffer = audio.createBuffer(1, rate * 17, rate);
+    const samples = buffer.getChannelData(0);
+    const tau = 2 * Math.PI;
+    function call(start, duration, pitch, clicks, strength) {
+      let last = 0, older = 0, i = 0;
+      const count = Math.round(duration * rate);
+      const offset = Math.round(start * rate);
+      while (i < count) {
+        const t = i / rate;
+        const swell = Math.sin(tau * clicks / 75 * t + .69 * Math.sin(tau * .49 * t));
+        const fade = Math.min(1, t / .58, (duration - t) / .77);
+        const gain = strength * fade * fade * (.76 + .24 * swell);
+        const hz = pitch + 52 * swell + 67 * (Math.random() - .5);
+        const damping = .972;
+        const resonance = 2 * damping * Math.cos(tau * hz / rate);
+        const spacing = rate / clicks * (.89 + .22 * Math.random() - .06 * swell);
+        const end = Math.min(count, i + Math.round(spacing));
+        let click = (.52 + .35 * Math.random()) * (Math.random() < .25 ? -1 : 1);
+        for (; i < end; i++) {
+          const wave = click + .14 * (Math.random() - .5) + resonance * last - damping * damping * older;
+          click = 0;
+          older = last;
+          last = wave;
+          samples[offset + i] += gain * wave;
+        }
+      }
+    }
+    call(0, 4.44, 2810, 122, .021);
+    call(.83, 3.22, 3310, 159, .011);
+    call(5.81, 3.16, 2620, 113, .018);
+    call(7.68, 2.93, 3190, 141, .014);
+    call(12.46, 3.87, 2860, 128, .021);
+    call(13.21, 2.76, 3340, 156, .01);
+    return buffer;
+  }
+
+  function syncCicadas() {
+    const running = context?.state === "running";
+    const audible = unlocked && cicadasWanted && level && running && !globalThis.document?.hidden;
+    if (Boolean(audible) === Boolean(chorus)) return;
+    try {
+      if (chorus) {
+        const { source, fade } = chorus;
+        chorus = null;
+        const now = context.currentTime;
+        if (running) fade.gain.setTargetAtTime(0, now, .034);
+        else source.onended();
+        source.stop(now + (running ? .18 : 0));
+        return;
+      }
+      cicadaBuffer ||= buildCicadas(context);
+      const source = context.createBufferSource();
+      const fade = context.createGain();
+      source.buffer = cicadaBuffer;
+      source.loop = true;
+      source.playbackRate.value = .96 + .08 * Math.random();
+      source.connect(fade);
+      fade.connect(master);
+      source.onended = () => {
+        source.disconnect();
+        fade.disconnect();
+        source.onended = null;
+      };
+      source.start();
+      chorus = { source, fade };
+    } catch {
+      // An interrupted audio device must never interfere with the game.
+    }
+  }
+
+  function setCicadas(enabled) {
+    if (cicadasWanted === Boolean(enabled)) return;
+    cicadasWanted = Boolean(enabled);
+    if (cicadasWanted) globalThis.document?.addEventListener("visibilitychange", syncCicadas);
+    else globalThis.document?.removeEventListener("visibilitychange", syncCicadas);
+    syncCicadas();
+  }
+
   return {
     prepare,
-    unlock: prepare,
+    unlock() {
+      unlocked = true;
+      return prepare();
+    },
+    setCicadas,
     setLevel,
     thunder,
     chime: () => play(523.25),

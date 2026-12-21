@@ -1,32 +1,25 @@
 /* Pocket Space offline shell.
  * RELEASE INVARIANT: every published HTML/JS/CSS change must bump VERSION here
- * AND the app's ?v= token together. Update SHELL_JS/CSS when adding a module.
+ * AND the app's ?v= token together. Keep the module and file lists current.
  * Never reuse a cache version for different bytes. A waiting worker must only
  * replace an active one after the UI sends the explicit SKIP_WAITING message.
  */
 'use strict';
 
-const VERSION = 'pocket-3d-4';
+const VERSION = 'pocket-3d-5';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
-const IMAGE_CACHE = PREFIX + VERSION + ':images';
 const NAVIGATION_TIMEOUT = 3500;
 const INSTALL_TIMEOUT = 20000;
-const IMAGE_LIMIT = 96;
-const SHELL_JS = ['app', 'audio', 'canvasRenderer', 'catalog', 'db', 'focusNote',
-  'gameTime', 'notes', 'pwa', 'quests', 'state', 'timeline'].map(name => 'js/' + name + '.js');
-const SHELL_CSS = ['style', 'components', 'modals', 'notes', 'pwa'].map(name => 'css/' + name + '.css');
+const SHELL_JS = ['audio', 'catalog', 'db', 'gameTime', 'notes', 'state'].map(name => 'js/' + name + '.js');
 const GAME_JS = ['main', 'session', 'journal', 'chat', 'world', 'characters', 'places', 'park', 'home', 'homeEffects', 'cofi', 'garden', 'props',
-  'icons', 'notebook', 'atmosphere', 'lighting', 'weather', 'campsite', 'bonsai', 'treePanel',
+  'icons', 'notebook', 'atmosphere', 'lighting', 'weather', 'weatherIcons', 'forecast', 'snow', 'campsite', 'bonsai', 'treePanel', 'layout', 'captions',
   'three.module', 'RoundedBoxGeometry'].map(name => 'game/' + name + '.js');
-const SHELL_FILES = ['index.html', 'classic.html', 'manifest.webmanifest', ...SHELL_JS, ...SHELL_CSS,
-  ...GAME_JS, 'game/game.css', 'game/notebook.css', 'game/activities.css', 'game/chat.css', 'game/nunito.ttf',
+const SHELL_FILES = ['index.html', 'manifest.webmanifest', ...SHELL_JS,
+  ...GAME_JS, 'game/game.css', 'game/notebook.css', 'game/activities.css', 'game/chat.css', 'game/forecast.css', 'game/nunito.ttf',
   'assets/icons/icon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
-  'assets/icons/apple-touch-icon.png', 'assets/sprites/fallback.png'];
-const OPTIONAL_IMAGES = ['assets/notes/ppa.png', 'assets/notes/tbv.png',
-  'assets/sprites/ppa/ppa_home_idle_sheet.png', 'assets/sprites/tbv/tbv_home_idle_sheet.png',
-  'assets/sprites/bonsai/bonsai_stage_01_healthy_strip.png', 'assets/sprites/bonsai/bonsai_stage_01_dry.png'];
+  'assets/icons/apple-touch-icon.png'];
 const FIREBASE_MODULES = new Set(['firebase-app.js', 'firebase-firestore.js']
   .map(name => 'https://www.gstatic.com/firebasejs/10.14.1/' + name));
 const shellPaths = new Set(SHELL_FILES.map(path => localURL(path).pathname));
@@ -34,19 +27,9 @@ const shellPaths = new Set(SHELL_FILES.map(path => localURL(path).pathname));
 function localURL(path) { return new URL(path, SCOPE); }
 function inScope(url) { return url.origin === SCOPE.origin && url.pathname.startsWith(SCOPE.pathname); }
 function appNavigation(url) {
-  return inScope(url) && [SCOPE.pathname, localURL('index.html').pathname, localURL('classic.html').pathname].includes(url.pathname);
+  return inScope(url) && [SCOPE.pathname, localURL('index.html').pathname].includes(url.pathname);
 }
 function isFirebase(url) { return FIREBASE_MODULES.has(url.href); }
-function isImage(url) {
-  if (!inScope(url) || url.search) return false;
-  const path = url.pathname.slice(SCOPE.pathname.length);
-  return /^assets\/sprites\/(ppa|tbv|bonsai)\/[a-z0-9_-]+\.png$/.test(path)
-    || /^assets\/quests\/(ppa|tbv)_quest_[a-z0-9_]+\.png$/.test(path)
-    || ['assets/quests/quest_hug_5s.png', 'assets/quests/quest_tbv_kiss_ppa.png',
-      'assets/quests/quest_ppa_kiss_tbv.png'].includes(path)
-    || /^assets\/notes\/(ppa|tbv)\.png$/.test(path)
-    || /^assets\/icons\/(icon\.svg|icon-192\.png|icon-512\.png|apple-touch-icon\.png)$/.test(path);
-}
 function shellRequest(url) {
   return inScope(url) && shellPaths.has(url.pathname) && !appNavigation(url);
 }
@@ -147,20 +130,12 @@ async function cacheFirebase(request) {
   }
   return response;
 }
-async function warmImages() {
-  const cache = await caches.open(IMAGE_CACHE);
-  await Promise.all(OPTIONAL_IMAGES.map(async path => {
-    try {
-      const url = localURL(path), response = await fetchWithTimeout(requestFor(url), 7000);
-      if (usable(response)) await cache.put(url.href, response);
-    } catch { /* CanvasRenderer supplies a pixel fallback when art is absent. */ }
-  }));
-}
 self.addEventListener('install', event => {
   // Local play can boot even if the optional online SDK is unreachable.
-  event.waitUntil(installShell().then(() => Promise.allSettled([
-    warmImages(), ...Array.from(FIREBASE_MODULES, href => cacheFirebase(requestFor(new URL(href)))),
-  ])));
+  event.waitUntil(installShell().then(() => {
+    const downloads = Array.from(FIREBASE_MODULES, href => cacheFirebase(requestFor(new URL(href))));
+    return Promise.allSettled(downloads);
+  }));
   // Deliberately no skipWaiting(): existing tabs keep their installed release.
 });
 self.addEventListener('activate', event => {
@@ -168,9 +143,10 @@ self.addEventListener('activate', event => {
     // Explicit updates may leave another tab open on the previous release.
     // Keep its exact cached URLs until no app window is open.
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (windows.some(client => inScope(new URL(client.url)))) return;
-    await Promise.all((await caches.keys()).filter(name => name.startsWith(PREFIX)
-      && ![SHELL_CACHE, IMAGE_CACHE].includes(name)).map(name => caches.delete(name)));
+    const keepPreviousShell = windows.some(client => inScope(new URL(client.url)));
+    const outdated = (await caches.keys()).filter(name => name.startsWith(PREFIX)
+      && name !== SHELL_CACHE && (!keepPreviousShell || name.endsWith(':images')));
+    await Promise.all(outdated.map(name => caches.delete(name)));
   })().catch(() => {}));
   // No clients.claim(): activation never swaps scripts into an existing tab.
 });
@@ -189,7 +165,7 @@ async function shellCaches() {
 }
 async function cachedShellResource(request) {
   const names = await shellCaches();
-  // Unversioned imports (audio/gameTime) inherit their versioned parent module's
+  // Unversioned imports (Three.js/gameTime) inherit their versioned parent module's
   // cache, allowing an old tab to finish safely after an explicit update.
   if (request.referrer) {
     const parent = new URL(request.referrer);
@@ -212,8 +188,7 @@ async function cachedShellResource(request) {
 }
 async function navigate(request, event) {
   let shell;
-  const page = new URL(request.url).pathname === localURL('classic.html').pathname ? 'classic.html' : 'index.html';
-  try { shell = await (await caches.open(SHELL_CACHE)).match(localURL(page).href); }
+  try { shell = await (await caches.open(SHELL_CACHE)).match(localURL('index.html').href); }
   catch { /* Storage can be purged/disabled independently of network access. */ }
   try {
     const response = await fetchWithTimeout(request, NAVIGATION_TIMEOUT);
@@ -228,23 +203,6 @@ async function navigate(request, event) {
   return shell || new Response('<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pocket Space</title><body style="background:#F4F8F3;color:#2D4A34;font:18px system-ui;padding:24px"><p>Kết nối mạng và mở lại Pocket Space để tải bản ngoại tuyến.</p></body></html>',
     { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
-async function imageResponse(request, event) {
-  let cache, cached;
-  try { cache = await caches.open(IMAGE_CACHE); cached = await cache.match(request); }
-  catch { return fetch(request); }
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (usable(response)) {
-    event.waitUntil((async () => {
-      try {
-        await cache.put(request, response.clone());
-        const keys = await cache.keys();
-        await Promise.all(keys.slice(0, Math.max(0, keys.length - IMAGE_LIMIT)).map(key => cache.delete(key)));
-      } catch { /* Art caching is optional; storage failure must not break display. */ }
-    })());
-  }
-  return response;
-}
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || request.headers.has('range')) return;
@@ -254,8 +212,6 @@ self.addEventListener('fetch', event => {
   } else if (isFirebase(url) || shellRequest(url)) {
     event.respondWith(cachedShellResource(request).catch(() => null)
       .then(response => response || (isFirebase(url) ? cacheFirebase(request) : fetch(request))));
-  } else if (isImage(url)) {
-    event.respondWith(imageResponse(request, event));
   }
   // No catch-all: Firestore, emulator requests, APIs, messages, authentication,
   // analytics and every other non-whitelisted URL go directly to the network.

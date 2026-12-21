@@ -100,7 +100,7 @@ function radialTexture() {
   return texture;
 }
 
-export function homeEffects(root) {
+export function homeEffects(root, layout) {
   const effects = [];
   const map = radialTexture();
   const lamps = {};
@@ -136,7 +136,7 @@ export function homeEffects(root) {
       sticker.visible = !on;
       bulbGlow.visible = pool.visible = bloom.visible = led.visible = on;
       if (!on) return;
-      light.position.copy(center);
+      layout.point('desk', light.position.copy(center));
       light.color.setHex(0x75d8ff);
       light.intensity = 1.01 + 0.09 * Math.sin(t * 4);
       bloom.material.opacity = 0.42 + 0.07 * Math.sin(t * 4);
@@ -164,7 +164,7 @@ export function homeEffects(root) {
       glowTV.material.opacity = 0.33 + 0.07 * Math.sin(t * 5);
       for (const id of ids) {
         if (players[id]?.spot !== 'sofa') continue;
-        lamps[id].position.set(id === 'ppa' ? -1.14 : 0.06, 1.6, 2.29);
+        layout.point('sofa', lamps[id].position.set(id === 'ppa' ? -1.14 : 0.06, 1.6, 2.29));
         lamps[id].color.setHex(color);
         lamps[id].intensity = 1.63 + 0.17 * Math.cos(t * 4);
       }
@@ -174,18 +174,20 @@ export function homeEffects(root) {
   function reading() {
     const pageGlow = glow(root, -8.303, 1.88, 1.281, 0xffd479, 2.93, 0.88);
     const nightGlow = glow(root, -8.135, 1.46, -3.87, 0xffb65f, 1.74, 0.62);
+    layout.point('books', pageGlow.position);
+    layout.point('bed', nightGlow.position);
     effects.push((t, players) => {
       pageGlow.visible = nightGlow.visible = false;
       for (const id of ids) {
         const light = lamps[id];
         if (players[id]?.spot === 'books') {
           pageGlow.visible = true;
-          light.position.set(id === 'ppa' ? -7.18 : -5.21, 1.57, 2.944);
+          layout.point('books', light.position.set(id === 'ppa' ? -7.18 : -5.21, 1.57, 2.944));
           light.color.setHex(0xffd78a);
           light.intensity = 1.27;
         } else if (players[id]?.spot === 'bed') {
           nightGlow.visible = true;
-          light.position.set(id === 'ppa' ? -7.45 : -5.98, 1.8, -3.39);
+          layout.point('bed', light.position.set(id === 'ppa' ? -7.45 : -5.98, 1.8, -3.39));
           light.color.setHex(0xffb773);
           light.intensity = 0.64;
         }
@@ -209,7 +211,7 @@ export function homeEffects(root) {
       if (!on) return;
       soup.rotation.y = t * 4.7;
       const light = lamps[id];
-      light.position.copy(soup.position);
+      layout.point('kitchen', light.position.copy(soup.position));
       light.position.y += 0.29;
       light.color.setHex(0xff9433);
       light.intensity = 0.53 + 0.05 * Math.sin(t * 7);
@@ -248,6 +250,19 @@ export function homeEffects(root) {
     });
   }
 
+  function washer(machine) {
+    const indicator = glow(machine, -.115, 1.045, .512, 0x52ffad, .36);
+    const drum = glow(machine, 0, .553, .55, 0x68daff, .54);
+    effects.push((t, players) => {
+      const on = ids.some((id) => players[id]?.action === 'laundry');
+      indicator.visible = drum.visible = on;
+      if (!on) return;
+      indicator.material.opacity = .75 + .24 * Math.sin(3 * t);
+      drum.position.x = .085 * Math.cos(4 * t);
+      drum.position.y = .553 + .085 * Math.sin(4 * t);
+    });
+  }
+
   function basin() {
     const mirror = glow(root, -1.37, 1.663, -4.467, 0xb3f4ff, 2.4, 0.68);
     const soap = new T.MeshStandardMaterial({
@@ -260,7 +275,7 @@ export function homeEffects(root) {
     });
     const bubbles = Array.from({ length: 6 }, () => dynamic(root, new T.Mesh(bulb, soap), 0, 0, 0));
     effects.push((t, players) => {
-      const on = ids.some((id) => players[id]?.spot === 'bath');
+      const on = ids.some((id) => players[id]?.action === 'wash');
       mirror.visible = on;
       bubbles.forEach((bubble, i) => {
         bubble.visible = on;
@@ -281,5 +296,5 @@ export function homeEffects(root) {
     for (const id of ids) lamps[id].intensity = 0;
     for (const effect of effects) effect(t, players);
   }
-  return { pot, reading, workstation, television, fan, coffee, update };
+  return { pot, reading, workstation, television, fan, coffee, washer, update };
 }

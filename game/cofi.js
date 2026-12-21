@@ -4,17 +4,25 @@ const fur = 0x34313c, cream = 0xfff5dd, pink = 0xff9d91, nose = 0xeb787b;
 
 // Ordered waypoints through open doorways and around the coffee table.
 // Stop only in places with enough space to turn and stretch out.
-const route = [
-  [2.65, -.83], [2.65, .5], [2.87, 1.25], [2, 1.8],
+const landscapeRoute = [
+  [2.65, -.83], [2.59, .5], [2.49, 1.25], [2, 1.8],
   [1.43, 2.35], [1.18, 3.4], [.56, 3.67], [-1.8, 3.67],
   [-2.64, 3.32], [-2.87, 2.05], [-3.76, 1.3], [-4.04, .22],
   [-4.04, -1.32], [-5.57, -1.32], [-6.85, -1.32],
+];
+const portraitRoute = [
+  // The rotated computers leave a clear aisle between the TV and the studio.
+  [2.45, 1.902], [2.45, 1.571], [2.45, 1.194], [2.45, .841],
+  [2.42, .566], [2.31, .289], [2, .116], [1.32, .052],
+  [1.28, -.02], [.12, .045], [-1.15, .047], [-3.94, -.013],
+  [-4.04, -1.32], [-4.12, -2.72], [-4.41, -3.91],
 ];
 const stops = [0, 2, 4, 9, 10, 14];
 const sofa = 4;
 const spawnPoints = [2, sofa, 9, 10];
 
-export function createCofi() {
+export function createCofi(portrait = false) {
+  const route = portrait ? portraitRoute : landscapeRoute;
   const cofi = new T.Group();
   cofi.name = 'Cofi';
   const materials = new Map();
@@ -51,7 +59,7 @@ export function createCofi() {
   part(head, fur, 0, 0, 0, .349, .292, .292);
   part(head, cream, 0, -.084, .161, .278, .171, .144);
   part(head, cream, 0, .019, .238, .083, .182, .063);
-  const eyes = [], ears = [], paws = [];
+  const eyes = [], ears = [], paws = [], whiskers = [];
   for (const s of [-1, 1]) {
     const e = branch(head, s * .223, .247, -.013);
     ears.push(e);
@@ -66,7 +74,9 @@ export function createCofi() {
     part(head, pink, s * .207, -.073, .252, .048, .021, .015);
     curve(head, fur, .01, [[0, -.086, .31], [s * .041, -.126, .306], [s * .086, -.103, .294]]);
     for (const j of [-1, 1]) {
-      part(head, cream, s * .322, -.086 + j * .037, .216, .131, .011, .011).rotation.z = s * j * .138;
+      const whisker = part(head, cream, s * .322, -.086 + j * .037, .216, .131, .011, .011);
+      whisker.rotation.z = s * j * .138;
+      whiskers.push(whisker);
     }
     for (const f of [-1, 1]) {
       const paw = branch(cofi, s * .128, 0, f * .215 - .05);
@@ -111,7 +121,8 @@ export function createCofi() {
       lying = false;
     }
     const p = cofi.position;
-    let stride = 0, targetYaw = -.26;
+    const inAisle = portrait && p.x > 2.16 && p.z > .3;
+    let stride = 0, targetYaw = inAisle ? 0 : -.26;
     if (at !== destination) {
       const next = at + Math.sign(destination - at);
       const [x, z] = route[next];
@@ -144,9 +155,14 @@ export function createCofi() {
     chest.position.y = .34 - down * .127 + Math.sin(t * 3.2) * .009 + Math.abs(Math.sin(phase)) * .028 * stride;
     head.position.y = .219 - .126 * down;
     head.rotation.x = -.46 + .26 * down + Math.cos(phase * 2) * stride * .048;
-    head.rotation.y = Math.sin(t * 1.65) * (stride ? .08 : .31);
+    head.rotation.y = Math.sin(t * 1.65) * (stride ? .08 : inAisle ? .12 : .31);
     head.rotation.z = Math.sin(t * 1.93) * .092 + .18 * down;
-    tail.rotation.z = Math.sin(t * 3) * .44 + 1.48 * down;
+    // Tuck the neck and tail while turning in the narrow passage.
+    const tuck = inAisle ? Math.abs(Math.sin(yaw)) : 0;
+    for (const whisker of whiskers) whisker.rotation.y = inAisle ? Math.sign(whisker.position.x) * .94 : 0;
+    head.position.z = .302 - .14 * tuck;
+    tail.position.z = -.303 + .147 * tuck;
+    tail.rotation.z = Math.sin(t * 3) * (inAisle ? .18 : .44) + (inAisle ? .72 : 1.48) * down;
     tail.rotation.y = Math.cos(t * 2.33) * .24;
     const twitch = Math.max(0, Math.cos(t * 1.32)) ** 32 * Math.sin(t * 26);
     ears[0].rotation.z = .285 + .22 * twitch;

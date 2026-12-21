@@ -296,16 +296,54 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
     fist.position.copy(hand);
   }
 
-  function leg(hip, bend, toe, sport, spread = 0) {
+  function leg(hip, bend, toe, sport, spread = 0, closedShoes = sport) {
     trousers.visible = shin.visible = !sport;
     shorts.visible = calf.visible = sport;
-    casual.visible = !sport;
-    sneakers.visible = sport || ppa;
+    casual.visible = !closedShoes;
+    sneakers.visible = closedShoes || ppa;
     thigh.rotation.set(hip, s * spread, 0, 'YXZ');
     knee.rotation.x = bend;
     ankle.rotation.set(toe - hip - bend, -s * spread, 0);
   }
-  return {arm, leg, hand};
+  return {arm, leg, hand, fist};
+}
+
+function weldingGear(root, body, face, left, right) {
+  const leather = 0x9a5137, trim = 0xedaa55, graphite = 0x263545;
+  const apron = part(body, ({box, line, ball}) => {
+    for (const s of sides) {
+      line(leather, .022, [[s*.137,.311,.187], [s*.125,.438,.076], [s*.128,.421,-.085]]);
+      ball(trim, s*.112, .287, .206, .017, .017, .008);
+    }
+    box(leather, 0, .214, .181, .288, .221, .039);
+    box(leather, 0, .008, .181, .406, .269, .045);
+    box(0x673933, 0, .104, .203, .419, .051, .02);
+    box(trim, 0, .104, .218, .079, .052, .016);
+    box(0xba6942, 0, -.024, .208, .212, .113, .013);
+  });
+  const goggles = part(face, ({line, ball}) => {
+    ball(graphite, 0, -.032, .374, .142, .061, .041);
+    for (const s of sides) {
+      line(graphite, .041, [[s*.266,-.024,.326], [s*.421,-.012,.106], [s*.416,.023,-.173]]);
+      ball(trim, s*.327, -.022, .262, .036, .064, .05, 0, s*.65);
+      ball(graphite, s*.153, -.027, .35, .178, .128, .067, 0, s*.32);
+      ball(0x10434a, s*.153, -.027, .37, .15, .101, .062, 0, s*.32);
+      ball(0x72ddda, s*.145-.036, .007, .428+s*.012, .018, .044, .009, 0, s*.32, -.56);
+    }
+  });
+  const gloves = [left, right].map(({fist}, i) => part(fist, ({ball}) => {
+    ball(leather, 0, .003, -.064, .103, .097, .057);
+    ball(trim, 0, 0, 0, .088, .093, .092);
+    ball(0xffcd79, i ? -.054 : .054, .018, .043, .046, .051, .051);
+  }));
+  // Pivot at the arc so the copper tip stays against the workpiece as the wrist rolls.
+  const torch = part(root, ({line, ball}) => {
+    line(0xe38342, .026, [[0,0,0],[.079,.071,-.088]]);
+    line(graphite, .035, [[.061,.054,-.063],[.105,.109,-.121],[.216,.104,-.225]]);
+    ball(0x4da5b1, .109, .108, -.126, .052, .048, .052);
+  });
+  torch.name = 'weldingTorch';
+  return [torch, goggles, apron, ...gloves];
 }
 
 function makeCofi(body) {
@@ -442,6 +480,7 @@ export function createCharacter(id) {
   const {face, eyes, lids} = makeHead(body, ppa, skin);
   const [left, right] = sides.map(s => limbs(body, hips, ppa, jacket, skin, denim, s));
   const items = accessories(body, ppa);
+  if (!ppa) items.weld = weldingGear(root, body, face, left, right);
   const inverseTorso = new THREE.Quaternion();
   const grip = new THREE.Vector3();
   const elbow = new THREE.Vector3();
@@ -482,7 +521,7 @@ export function createCharacter(id) {
     }
   }
 
-  function pose(action, t, paired = false, yaw = root.rotation.y) {
+  function pose(action, t, paired = false, yaw = root.rotation.y, portrait = false) {
     if (previous !== action) {
       for (const [key, props] of Object.entries(items)) {
         for (const prop of props) prop.visible = key === action || (action === 'relax' && key === 'coffee');
@@ -539,7 +578,7 @@ export function createCharacter(id) {
         limb.arm(s * .278, (running ? .211 : -.041) + s * .097 * swing,
           (running ? .149 : .033) + s * .287 * swing, sport);
       } else {
-        limb.leg(seated ? -PI / 2 : 0, seated ? 1.51 : 0, 0, false);
+        limb.leg(seated ? -PI / 2 : 0, seated ? 1.51 : 0, 0, false, 0, action === 'weld');
         limb.arm(s * .282, .016 + .012 * breath, seated ? .192 : .081, false);
       }
     }
@@ -582,11 +621,37 @@ export function createCharacter(id) {
         items.teach[0].position.copy(right.hand);
         items.teach[0].rotation.y = .418 * breath;
         break;
+      case 'weld': {
+        if (ppa) break;
+        // Same clock as the workbench. Lift the torch only during the one-second pause.
+        const lift = sin(PI * Math.max(0, t % 3.2 - 2.2)) ** 2;
+        body.rotation.set(.12 + .013 * breath - .064 * lift, 0, -.026 + .009 * nod);
+        face.position.x = -.046;
+        face.rotation.set(.036 - .18 * lift - (portrait ? .09 : 0), .134 + .037 * breath, -.056);
+        const torch = items.weld[0];
+        torch.position.set(.1, .9 + .065 * lift, .64 - .053 * lift).divideScalar(1.08);
+        torch.rotation.set(.075 * breath, .081 * nod, .059 * breath);
+        inverseTorso.copy(body.quaternion).invert();
+        grip.set(.173, .106, -.187).applyQuaternion(torch.quaternion).add(torch.position);
+        grip.sub(hips.position).sub(body.position).applyQuaternion(inverseTorso);
+        right.arm(grip.x, grip.y, grip.z);
+        grip.set(-.144, .994, .51).divideScalar(1.08).sub(hips.position).sub(body.position).applyQuaternion(inverseTorso);
+        left.arm(grip.x, grip.y, grip.z);
+        break;
+      }
       case 'wash':
         face.rotation.x = 0;
         right.arm(.151 + .049 * sin(phase * 15), .547, .396);
         items.wash[0].position.copy(right.hand);
         break;
+      case 'laundry': {
+        const reach = .5 + .5 * sin(phase * 2);
+        body.rotation.x = .13 + .21 * reach;
+        face.rotation.x = .16;
+        left.arm(-.19, .21, .325);
+        right.arm(.12, .26 - .095 * reach, .31 + .14 * reach);
+        break;
+      }
       case 'clean':
         left.arm(-.138 + .23 * nod, .168, .401);
         right.arm(-.138 + .23 * nod, .316, .381);
@@ -682,6 +747,12 @@ export function createCharacter(id) {
       case 'idle':
         if (look > 0) right.arm(.28 + .128 * look, .018 + .537 * look, .087 + .109 * look);
         break;
+    }
+    // A slight chin lift compensates for the higher portrait camera. Keep
+    // reading, typing and laundry focused on the prop in front of the actor.
+    if (portrait && (seated || action === 'laundry')) {
+      face.rotation.x -= .12;
+      if (action === 'laundry') face.rotation.y -= .21 * sin(yaw - PI / 2);
     }
   }
   pose('idle', 0);

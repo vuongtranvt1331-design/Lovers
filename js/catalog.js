@@ -1,7 +1,9 @@
 export const ACTIVITY_GROUPS = [
   ["Tại nhà", [
     ["home_idle", "Nghỉ ngơi", "🌿"], ["home_sleeping", "Đi ngủ", "☾"], ["home_morning", "Vệ sinh", "✿"],
+    ["home_laundry", "Giặt quần áo", "🧺"],
     ["home_desk_work", "Làm việc ở nhà", "▤"], ["home_studying", "Học bài", "📖"],
+    ["home_welding", "Hàn xì chế tạo", "⚙", "tbv"],
     ["home_french_studying", "Học tiếng Pháp", "🇫🇷", "tbv"],
     ["home_cooking", "Nấu ăn", "♨"],
     ["home_eating", "Dùng bữa", "◈"], ["home_chores", "Dọn nhà", "✧"],
@@ -28,7 +30,7 @@ export const ACTIVITY_GROUPS = [
 ];
 const activities = ACTIVITY_GROUPS.flatMap(([, group]) => group);
 export const ACTIVITY_IDS = new Set(activities.map(([id]) => id));
-// Past timeline entries keep their original title and artwork.
+// Past timeline entries keep their original title.
 export const ACTIVITY_TITLES = new Map([...activities, ["travel_thailand", "Đi chơi Thái Lan"]]);
 const activityProfiles = new Map(activities.map(([id, , , profile]) => [id, profile]));
 
@@ -76,8 +78,8 @@ export const WATER_ACTIVITY_MINUTES = {
 export const WATER_ACTIVITY_CATEGORIES = {
   home_sleeping: "sleep", home_studying: "study", home_french_studying: "study",
   home_desk_work: "focus", work_locked_in: "focus", work_teaching: "focus", office_focus_typing: "focus",
-  out_running: "sport", out_gym: "sport", home_cooking: "chores", home_chores: "chores",
-  out_going_to_school: "study", work_meeting: "focus",
+  out_running: "sport", out_gym: "sport", home_cooking: "chores", home_chores: "chores", home_laundry: "chores",
+  out_going_to_school: "study", work_meeting: "focus", home_welding: "focus",
   home_morning: "care", home_nap: "care", home_play_with_cofi: "care",
   home_eating: "nutrition", out_walking: "walking",
   out_errand: "mobility", out_heading_home: "mobility", travel_driving_long: "mobility",
@@ -100,22 +102,4 @@ export const STAGE_TARGETS = [62, 72, 82, 92, 102, 112, 122, 132, Math.ceil(DAIL
 export function stageTarget(stage, growthDays) {
   const index = stage - 1;
   return STAGE_TARGETS[index] + STAGE_DAILY_INCREASES[index] * growthDays;
-}
-
-const spriteRoot = new URL("../assets/sprites/", import.meta.url);
-const parkSprites = { out_lake: "out_walking", out_bench: "home_idle" };
-
-export function spriteURL(key) {
-  if (/^bonsai_0[1-9]_(healthy|dry)$/.test(key)) {
-    const level = Number(key.slice(7, 9));
-    const variant = key.endsWith('_healthy') ? 'healthy' : 'dry';
-    const suffix = key.endsWith("_healthy") ? "_strip" : "";
-    const asset = level % 2 ? 'bonsai_stage_' + String((level + 1) / 2).padStart(2, '0')
-      : 'bonsai_level_' + String(level).padStart(2, '0');
-    return new URL('bonsai/' + asset + '_' + variant + suffix + '.png', spriteRoot).href;
-  }
-  const user = key.slice(0, 3);
-  const activity = key.slice(4);
-  if (!["ppa", "tbv"].includes(user) || (key !== "ppa_travel_thailand" && !canSelectActivity(user, activity))) return null;
-  return new URL(user + "/" + user + "_" + (parkSprites[activity] ?? activity) + "_sheet.png", spriteRoot).href;
 }

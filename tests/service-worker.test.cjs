@@ -18,7 +18,7 @@ function fixture(scope) {
     async keys() { return [...stores.keys()]; },
     async delete(name) { return stores.delete(name); },
     async open(name) {
-      if (state.failImageCache && name.endsWith(':images')) throw new Error('Storage blocked');
+      if (state.storageBlocked) throw new Error('Storage blocked');
       if (!stores.has(name)) stores.set(name, new Map());
       const store = stores.get(name);
       return {
@@ -27,8 +27,6 @@ function fixture(scope) {
           if (state.failPut && name.includes(':' + state.version + ':')) throw new Error('Quota');
           store.set(urlKey(request), response.clone());
         },
-        async keys() { return [...store.keys()].map(url => new Request(url)); },
-        async delete(request) { return store.delete(urlKey(request)); },
       };
     },
   };
@@ -66,7 +64,7 @@ function fixture(scope) {
   };
   const env = { self, caches, fetch, Request, Response, URL, Headers, AbortController, setTimeout, clearTimeout, console };
   vm.createContext(env);
-  vm.runInContext(source + '\nglobalThis.swTest={SHELL_CACHE,IMAGE_CACHE,PREFIX,VERSION,dependencies,fetchWithTimeout};', env);
+  vm.runInContext(source + '\nglobalThis.swTest={SHELL_CACHE,PREFIX,VERSION,dependencies,fetchWithTimeout};', env);
   state.version = env.swTest.VERSION;
   async function event(type, extra = {}) {
     const promises = [];
@@ -93,17 +91,20 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     await f.event('install');
     assert.equal(f.state.skip, 0, 'install never skips waiting');
     const shell = f.stores.get(f.SHELL_CACHE);
-    for (const directory of ['js', 'css', 'game']) {
-      for (const name of fs.readdirSync(path.join(app, directory)).filter(name => /\.(js|css|ttf)$/.test(name))) {
-        const url = new URL(directory + '/' + name, scope);
-        assert.ok(shell.has(url.href), name + ' canonical module');
-      }
+    assert.deepEqual(await f.caches.keys(), [f.SHELL_CACHE], 'one game shell per release');
+    const gameFiles = fs.readdirSync(path.join(app, 'game')).filter(name => /\.(js|css|ttf)$/.test(name));
+    const expected = new Set(['index.html', 'manifest.webmanifest',
+      ...gameFiles.map(name => 'game/' + name),
+      ...['audio', 'catalog', 'db', 'gameTime', 'notes', 'state'].map(name => 'js/' + name + '.js'),
+      ...['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(name => 'assets/icons/' + name),
+    ]);
+    for (const name of expected) assert.ok(shell.has(new URL(name, scope).href), name + ' canonical file');
+    for (const href of f.network.filter(url => url.startsWith(scope))) {
+      assert.ok(expected.has(href.slice(scope.length).split('?')[0]), 'unexpected install request: ' + href);
     }
-    for (const name of ['game/game.css', 'game/main.js', 'js/app.js']) {
+    for (const name of ['game/game.css', 'game/notebook.css', 'game/chat.css', 'game/activities.css',
+      'game/main.js', 'game/layout.js', 'game/captions.js', 'js/catalog.js', 'js/state.js', 'js/audio.js', 'js/notes.js', 'js/db.js']) {
       assert.ok(shell.has(new URL(name + '?v=' + f.VERSION, scope).href), name + ' release-versioned module');
-    }
-    for (const name of ['js/catalog.js', 'js/state.js', 'js/audio.js', 'js/notes.js', 'js/db.js', 'css/style.css']) {
-      assert.ok(shell.has(new URL(name + '?v=' + f.VERSION, scope).href), name + ' shared classic dependency');
     }
     for (const name of ['firebase-app.js', 'firebase-firestore.js']) assert.ok(shell.has('https://www.gstatic.com/firebasejs/10.14.1/' + name));
     f.state.offline = true;
@@ -111,16 +112,18 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     assert.ok(html.includes('Pocket Space'));
     assert.ok(html.includes('id="scene"'));
     assert.ok(html.includes('id="notesDrawer"'));
+    assert.ok(html.includes('id="notesInput"'));
     assert.ok(html.includes('id="gardenBar"'));
     assert.ok((await f.request('game/bonsai.js')).ok);
     assert.ok((await f.request('game/weather.js')).ok);
     assert.equal(await (await f.request('index.html', { mode: 'navigate' })).text(), html);
-    const classic = await (await f.request('classic.html?tab=notes', { mode: 'navigate' })).text();
-    assert.ok(classic.includes('id="notesInput"'));
-    assert.ok(classic.includes('href="./"'));
+    assert.ok((await f.request('game/layout.js?v=' + f.VERSION)).ok);
     assert.ok((await f.request('game/three.module.js')).ok);
     assert.ok((await f.request('game/nunito.ttf')).ok);
-    assert.equal((await (await f.request('manifest.webmanifest')).json()).orientation, 'any');
+    const manifest = await (await f.request('manifest.webmanifest')).json();
+    assert.equal(manifest.orientation, 'any');
+    for (const icon of manifest.icons) assert.ok((await f.request(icon.src)).ok, 'offline PWA icon ' + icon.src);
+    for (const icon of ['icon.svg', 'apple-touch-icon.png']) assert.ok((await f.request('assets/icons/' + icon)).ok);
     assert.ok((await (await f.request('js/audio.js')).text()).includes('AudioEngine'));
     assert.ok((await (await f.request('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')).text()).includes('cachedSDK'));
     assert.equal(f.state.skip, 0);
@@ -129,21 +132,20 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     f.state.nextHTML = '<!doctype html><title>Different future release</title>';
     assert.equal(await (await f.request('./', { mode: 'navigate' })).text(), html);
     assert.equal(f.state.updates, 1);
-    for (const name of ['quest_hug_5s.png', 'quest_tbv_kiss_ppa.png', 'quest_ppa_kiss_tbv.png']) {
-      assert.ok((await f.request('assets/quests/' + name)).ok);
-      assert.ok(f.stores.get(f.IMAGE_CACHE).has(new URL('assets/quests/' + name, scope).href));
-      f.state.offline = true;
-      assert.ok((await f.request('assets/quests/' + name)).ok, 'viewed pair quest works offline');
-      f.state.offline = false;
-    }
     const oldName = f.PREFIX + 'older:shell';
     const old = await f.caches.open(oldName);
-    await old.put(new URL('js/app.js?v=older', scope).href, new Response('old app'));
-    await old.put(new URL('js/audio.js', scope).href, new Response('old audio'));
-    assert.equal(await (await f.request('js/audio.js', { referrer: new URL('js/app.js?v=older', scope).href })).text(), 'old audio');
+    await old.put(new URL('game/world.js?v=older', scope).href, new Response('old world'));
+    await old.put(new URL('game/three.module.js', scope).href, new Response('old engine'));
+    assert.equal(await (await f.request('game/three.module.js', { referrer: new URL('game/world.js?v=older', scope).href })).text(), 'old engine');
+    const obsoleteImages = f.PREFIX + 'older:images';
+    const otherScope = 'pocket-space:%2Fother%2F:older:images';
+    await f.caches.open(obsoleteImages);
+    await f.caches.open(otherScope);
     f.state.windows = [{ url: scope }];
     await f.event('activate');
     assert.ok(f.stores.has(oldName), 'open old tab keeps its cache');
+    assert.ok(!f.stores.has(obsoleteImages), 'obsolete runtime image cache is removed');
+    assert.ok(f.stores.has(otherScope), 'cache cleanup stays within the installation scope');
     const messages = [];
     await f.event('message', { data: { type: 'SKIP_WAITING' }, ports: [{ postMessage(value) { messages.push(value); } }] });
     assert.equal(f.state.skip, 1); assert.equal(messages[0].type, 'SKIP_WAITING_ACK');
@@ -154,14 +156,13 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
       ['https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js', {}],
       ['v1/projects/demo-pocket-space/databases/(default)/documents', {}],
       ['some-user-data.json', {}], ['FIREBASE-SETUP.md', { mode: 'navigate' }],
-      ['js/app.js', { method: 'POST' }], ['assets/sprites/ppa/ppa_home_idle_sheet.png', { headers: new Headers({ Range: 'bytes=0-100' }) }],
+      ['assets/unlisted.png', {}], ['another-page.html', { mode: 'navigate' }],
+      ['game/main.js', { method: 'POST' }], ['game/nunito.ttf', { headers: new Headers({ Range: 'bytes=0-100' }) }],
     ]) assert.equal(await f.request(url, extra), undefined, 'must not intercept ' + url);
-    f.state.failImageCache = true;
-    assert.ok((await f.request('assets/sprites/ppa/ppa_home_idle_sheet.png')).ok, 'storage failure still fetches image');
-    f.state.failImageCache = false;
     f.state.windows = [];
     await f.event('activate');
     assert.equal(f.stores.has(oldName), false);
+    assert.ok(f.stores.has(otherScope));
     assert.ok(f.stores.has(f.SHELL_CACHE));
   });
 }
@@ -181,11 +182,13 @@ test('failed mandatory shell download or cache write preserves the installed rel
   assert.ok(bad.stores.has(oldName));
 });
 
-test('optional image cache failure does not prevent shell installation', async () => {
-  const optional = fixture('https://example.test/Lovers/');
-  optional.state.failImageCache = true;
-  await optional.event('install');
-  assert.ok(optional.stores.has(optional.SHELL_CACHE));
+test('blocked runtime storage falls back to the live 3D document, module and icon', async () => {
+  const f = fixture('https://example.test/Lovers/');
+  f.state.storageBlocked = true;
+  assert.ok((await f.request('./', { mode: 'navigate' })).ok);
+  assert.ok((await f.request('game/main.js?v=' + f.VERSION)).ok);
+  assert.ok((await f.request('assets/icons/icon.svg')).ok);
+  assert.equal(f.network.length, 3);
 });
 
 test('a blocked Firebase CDN does not prevent local play and is retried on reconnect', async () => {
@@ -206,13 +209,13 @@ test('a blocked Firebase CDN does not prevent local play and is retried on recon
 test('fetch deadline stays active after headers until the full body is read', { timeout: 2000 }, async () => {
   const f = fixture('https://example.test/Lovers/');
   f.state.hangBody = true;
-  await assert.rejects(f.fetchWithTimeout(new Request('https://example.test/Lovers/js/app.js'), 15), { name: 'AbortError' });
+  await assert.rejects(f.fetchWithTimeout(new Request('https://example.test/Lovers/game/main.js'), 15), { name: 'AbortError' });
   assert.equal(f.state.bodyAborts, 1);
 });
 
 test('buffered responses remove stale transfer headers and preserve bodyless statuses', async () => {
   const f = fixture('https://example.test/Lovers/');
-  const request = new Request('https://example.test/Lovers/js/app.js');
+  const request = new Request('https://example.test/Lovers/game/main.js');
   f.state.decodedBody = 'export const ready = true;';
   const response = await f.fetchWithTimeout(request, 1000);
   assert.equal(await response.text(), f.state.decodedBody);

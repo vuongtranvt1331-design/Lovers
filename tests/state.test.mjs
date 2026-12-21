@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { ACTIVITY_TITLES, BALANCE_VERSION, DAILY_WATER_MAX, DAILY_WATER_MAX_BY_PROFILE, DAILY_WATER_MAX_PER_PROFILE, spriteURL,
+import { ACTIVITY_TITLES, BALANCE_VERSION, DAILY_WATER_MAX, DAILY_WATER_MAX_BY_PROFILE, DAILY_WATER_MAX_PER_PROFILE,
   STAGE_DAILY_INCREASES, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_TARGETS } from '../js/catalog.js';
-import { PocketDB, splitLog } from '../js/db.js?v=pocket-3d-4';
+import { PocketDB, splitLog } from '../js/db.js?v=pocket-3d-5';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, today } from '../js/gameTime.js';
 import { FocusState } from '../js/state.js';
 import { FocusState as PeerState } from '../js/state.js?peer';
@@ -82,8 +82,6 @@ test('profile-specific leisure sessions preserve their own timers and history', 
   for (const [index, [owner, other, activity, title, category]] of activities.entries()) {
     const start = noon + index * 30 * MINUTE;
     assert.equal(ACTIVITY_TITLES.get(activity), title);
-    assert.equal(spriteURL(`${other}_${activity}`), null);
-    assert.ok(spriteURL(`${owner}_${activity}`).endsWith(`/sprites/${owner}/${owner}_${activity}_sheet.png`));
     assert.equal(await FocusState.changeActivity(other, activity, start), false);
     assert.equal(await FocusState.changeActivity(owner, activity, start), true);
     assert.equal(FocusState.elapsedMs(owner, start + 10 * MINUTE), 10 * MINUTE);
@@ -101,8 +99,6 @@ test('profile-specific leisure sessions preserve their own timers and history', 
 test('French study is exclusive to TBV and shares the study group while earning once per activity', async () => {
   const activity = 'home_french_studying';
   assert.equal(ACTIVITY_TITLES.get(activity), 'Học tiếng Pháp');
-  assert.equal(spriteURL('ppa_' + activity), null);
-  assert.ok(spriteURL('tbv_' + activity).endsWith('/tbv/tbv_home_french_studying_sheet.png'));
   await FocusState.open(noon);
   assert.equal(await FocusState.changeActivity('ppa', activity, noon), false);
   await FocusState.changeActivity('ppa', 'home_studying', noon);
@@ -216,8 +212,6 @@ test('park activities keep distinct timers and history without earning water for
   const due = start + 300 * MINUTE;
   await FocusState.open(start);
   for (const user of ['ppa', 'tbv']) {
-    assert.equal(spriteURL(user + '_out_lake'), spriteURL(user + '_out_walking'));
-    assert.equal(spriteURL(user + '_out_bench'), spriteURL(user + '_home_idle'));
     assert.equal(await FocusState.changeActivity(user, 'out_lake', start), true);
     assert.equal(await FocusState.scheduleActivity(user, 'out_bench', midnight, 2, start, start), true);
   }
@@ -252,7 +246,6 @@ test('removed trips cannot be chosen or scheduled and stored trips close exactly
   await FocusState.open(midnight + 75 * MINUTE);
   await FocusState.refresh(midnight + 76 * MINUTE);
   assert.equal(ACTIVITY_TITLES.get('travel_thailand'), 'Đi chơi Thái Lan');
-  assert.ok(spriteURL('ppa_travel_thailand').endsWith('/ppa/ppa_travel_thailand_sheet.png'));
   assert.equal(FocusState.data.users.ppa.currentActivity, 'home_gaming');
   assert.deepEqual(FocusState.data.users.ppa.activitySchedule, []);
   assert.deepEqual(logs.filter(entry => entry.activity === 'travel_thailand')
@@ -917,6 +910,38 @@ test('the daily category cap is shared and awards any remaining portion', async 
     assert.equal(FocusState.data.users.ppa.waterDropsAvailable, available);
     assert.equal(FocusState.activityRewardStatus('ppa', activity, instant).amount, reward);
   }
+});
+
+test('laundry pays each profile 4 drops after 30 minutes once a day within the shared 8-drop chores cap', async () => {
+  const block = 30 * MINUTE;
+  const profiles = ['ppa', 'tbv'];
+  async function startBoth(activity, at) {
+    for (const id of profiles) assert.equal(await FocusState.changeActivity(id, activity, at), true);
+  }
+  async function checkBalances(at, expected) {
+    await FocusState.refresh(at);
+    for (const id of profiles) assert.equal(FocusState.data.users[id].waterDropsAvailable, expected, id);
+  }
+
+  await FocusState.open(noon);
+  await startBoth('home_laundry', noon);
+  for (const id of profiles) assert.equal(FocusState.rewardInfo(id, noon).cap, 8);
+  await checkBalances(noon + block - 1, 0);
+  await checkBalances(noon + block, 4);
+
+  // Repeat before the category cap can hide an accidental second payout.
+  await startBoth('home_idle', noon + block);
+  await startBoth('home_laundry', noon + block + MINUTE);
+  const repeatEnd = noon + 2 * block + MINUTE;
+  await checkBalances(repeatEnd, 4);
+  await startBoth('home_chores', repeatEnd);
+  await checkBalances(repeatEnd + block, 8);
+  await startBoth('home_cooking', repeatEnd + block);
+  await checkBalances(repeatEnd + block + COOKING, 8);
+
+  await startBoth('home_idle', repeatEnd + block + COOKING);
+  await startBoth('home_laundry', midnight);
+  await checkBalances(midnight + block, 4);
 });
 
 test('sleep is wake-only and long sessions cannot create a history span above 24 hours', async () => {

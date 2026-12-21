@@ -21,10 +21,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.actor::before, .actor::after { left: var(--tip, 50%); }
-#markers #bond { z-index: 3; }
-.player-chip[data-me="true"] img { border-color: var(--gold); }
-@media (max-width: 590px) {
+@media (max-width: 940px) {
   .player-chip b {
     display: -webkit-box;
     -webkit-line-clamp: 2;

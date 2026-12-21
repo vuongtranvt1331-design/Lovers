@@ -3,9 +3,82 @@ import { test } from 'node:test';
 import { ACTIVITY_IDS, canSelectActivity } from '../js/catalog.js';
 import { createCharacter } from '../game/characters.js';
 import { buildHome } from '../game/home.js';
-import { buildPark, onPath, routeAt } from '../game/park.js';
+import { buildPark, onPath, routeAt, parkSpotAt } from '../game/park.js';
 import { buildTown, buildWork } from '../game/places.js';
 import { Vector3 } from '../game/three.module.js';
+import { createSnow } from '../game/snow.js';
+import { placeCaptions } from '../game/captions.js';
+
+test('snow switches between fixed outdoor surfaces without accumulating any geometry', () => {
+  const {mesh, update} = createSnow();
+  const geometry = mesh.geometry;
+  const pos = geometry.attributes.position;
+  const before = pos.array.slice();
+  assert.equal(mesh.visible, false);
+  for (const zone of ['home', 'garden', 'park', 'town', 'school']) {
+    update(zone, true);
+    const range = {...geometry.drawRange};
+    assert.ok(range.count > 0 && Number.isFinite(range.count));
+    if (zone === 'home' || zone === 'school') {
+      for (let i = range.start; i < range.start + range.count; i++) {
+        const id = geometry.index.getX(i);
+        assert.ok(Math.abs(pos.getX(id)) >= 9 || Math.abs(pos.getZ(id)) >= 5);
+      }
+    }
+    for (let i = 0; i < 50; i++) update(zone, true);
+    assert.deepEqual(geometry.drawRange, range);
+    assert.equal(mesh.visible, true);
+    update(zone, false);
+    assert.equal(mesh.visible, false);
+  }
+  assert.equal(mesh.geometry, geometry);
+  assert.deepEqual(pos.array, before);
+});
+
+test('nearby senders get separate, visible captions without covering each other', () => {
+  for (const [w, h] of [[320,568], [390,844], [844,390]]) {
+    const speakers = ['ppa', 'tbv'].map((id,i) => ({
+      id, x:w/2+44*(i-.5), y:h/2, w:44, h:58, label:{w:143,h:41}
+    }));
+    const boxes = placeCaptions(speakers, [], w, h);
+    assert.equal(boxes.length, 2);
+    const clear = (a,b) => Math.abs(a.x-b.x) >= (a.w+b.w)/2 || Math.abs(a.y-b.y) >= (a.h+b.h)/2;
+    for (const box of boxes) {
+      assert.ok(box.x >= box.w/2 && box.x <= w - box.w/2 && box.y >= box.h/2 && box.y <= h - box.h/2);
+      assert.ok(speakers.every(person => clear(box,person)));
+    }
+    assert.ok(clear(...boxes));
+  }
+});
+
+test('home workshop sparks align with the TBV torch, then go dark during inspection and on exit', () => {
+  const {root, pose} = createCharacter('TBV');
+  const torch = root.getObjectByName('weldingTorch');
+  assert.ok(!createCharacter('PPA').root.getObjectByName('weldingTorch'));
+  for (const portrait of [false,true]) {
+    const home = buildHome(portrait);
+    const bench = home.root.getObjectByName('workshop');
+    const sparks = bench.children.find(child => child.isLineSegments);
+    const [x,z,yaw] = home.spots.find(s => s.id === 'workshop').seats[1];
+    const players = {ppa:{action:'type',spot:'desk'}, tbv:{action:'weld',spot:'workshop'}};
+    root.position.set(x,0,z);
+    root.rotation.y = yaw;
+    root.scale.setScalar(1.08);
+    for (const t of [0, .96, 2.24]) {
+      home.update(t,players);
+      pose('weld', t + 1.73, false, yaw, portrait);
+      assert.ok(torch.visible);
+      const distance = torch.getWorldPosition(new Vector3()).distanceTo(sparks.getWorldPosition(new Vector3()));
+      assert.equal(sparks.visible, t !== .96);
+      if (sparks.visible) assert.ok(distance < .001);
+      else assert.ok(distance > .04);
+    }
+    players.tbv = {action:'type',spot:'desk'};
+    home.update(2.25,players);
+    pose('type',3.98);
+    assert.ok(!sparks.visible && !torch.visible);
+  }
+});
 
 test('the playable spots offer exactly the activities allowed for each profile', async (t) => {
   globalThis.location = new URL('http://localhost/');
@@ -16,14 +89,24 @@ test('the playable spots offer exactly the activities allowed for each profile',
   const builders = { home: buildHome, park: buildPark, school: buildWork, town: buildTown };
   // The garden is shared care, never an activity that replaces a running timer.
   assert.ok(zones.garden);
+  assert.equal(zones.school, 'Chỗ làm');
+  assert.equal(zones.town, 'Ra ngoài');
   const destinations = Object.keys(zones)
     .filter((zone) => zone !== 'garden')
     .flatMap((zone) => builders[zone]().spots.map((spot) => ({ zone, spot })));
 
   for (const profile of profiles) {
+    assert.deepEqual(optionsFor('home', 'bath', profile).map(a => a.id), ['home_morning', 'home_laundry']);
+    assert.equal(optionsFor('town', 'study', profile)[0].id, 'out_going_to_school');
+    assert.ok(!optionsFor('school', null, profile).some(a => a.id === 'out_going_to_school'));
     const activities = [];
     for (const { zone, spot } of destinations) {
       const options = optionsFor(zone, spot.id, profile);
+      if (spot.id === 'workshop') {
+        assert.equal(zone, 'home');
+        assert.deepEqual(options.map(o => [o.id, o.action]), profile === 'tbv' ? [['home_welding', 'weld']] : []);
+        if (profile === 'ppa') continue;
+      }
       assert.ok(options.length, `${profile} has no activity at ${spot.id}`);
       for (const item of options) {
         assert.equal(item.zone, zone);
@@ -49,8 +132,8 @@ test('an offline command affects only the selected profile and the room sees a s
   globalThis.addEventListener = () => {};
   t.mock.timers.enable({ apis: ['setTimeout','setInterval'] });
   const {session,optionsFor} = await import('../game/session.js');
-  const {PocketDB} = await import('../js/db.js?v=pocket-3d-4');
-  const {FocusState} = await import('../js/state.js?v=pocket-3d-4');
+  const {PocketDB} = await import('../js/db.js?v=pocket-3d-5');
+  const {FocusState} = await import('../js/state.js?v=pocket-3d-5');
   let broadcast;
   t.mock.method(PocketDB, 'subscribe', cb => { broadcast = cb; cb({status:'connecting'}); });
   t.mock.method(PocketDB, 'start', async () => {});
@@ -137,8 +220,28 @@ test('Cofi moves around the house and appears only once during play', () => {
   assert.equal(home.cofi.visible,true);
 });
 
-test('each occupied desk turns on its own light and monitor, and powers down when vacant', () => {
-  const home = buildHome();
+test('portrait seats face the viewer and stay side by side in each room', () => {
+  for (const build of [buildHome, buildWork, buildPark, buildTown]) {
+    const normal = build().spots;
+    const portrait = build(true).spots;
+    assert.deepEqual(portrait.map(s => s.id), normal.map(s => s.id));
+    for (const spot of portrait) {
+      if (spot.id === 'car' || spot.id === 'track') continue;
+      const [a, b] = spot.seats;
+      if (spot.id === 'workshop') assert.deepEqual(a, b);
+      else assert.ok(a[1] - b[1] > 1, spot.id + ' should have two seats from left to right');
+      for (const [x,z,yaw] of spot.seats) {
+        assert.ok(Math.sin(yaw) > .75, spot.id + ' should face the portrait camera');
+        assert.ok(Math.abs(x) < 9 && Math.abs(z) < 5, spot.id + ' is outside the room');
+        if (build === buildPark) assert.equal(parkSpotAt(x, z, true), spot.id);
+      }
+    }
+  }
+});
+
+for (const portrait of [false, true]) test('desk lights follow screens in ' + (portrait ? 'portrait' : 'landscape'), () => {
+  const home = buildHome(portrait);
+  const desks = home.spots.find(s => s.id === 'desk').seats;
   const lights = [], screens = new Set();
   const work = { spot: 'desk', action: 'type', id: 'home_desk_work' };
   const away = { spot: 'track', action: 'run', id: 'out_running' };
@@ -153,6 +256,12 @@ test('each occupied desk turns on its own light and monitor, and powers down whe
     });
     assert.equal(lights.length, count);
     assert.equal(screens.size, count);
+    for (const [i, state] of [ppa, tbv].entries()) {
+      if (state !== work) continue;
+      const [x,z,yaw] = desks[i];
+      const expected = new Vector3(x + .777 * Math.sin(yaw), 1.264, z + .777 * Math.cos(yaw));
+      assert.ok(lights.some(lamp => lamp.position.distanceTo(expected) < .01));
+    }
   }
 });
 

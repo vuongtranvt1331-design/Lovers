@@ -1,9 +1,9 @@
-import { createNotesDrawer } from '../js/notes.js?v=pocket-3d-4';
-import { PocketDB } from '../js/db.js?v=pocket-3d-4';
-import { FocusState } from '../js/state.js?v=pocket-3d-4';
-import { DAILY_QUESTS } from '../js/catalog.js?v=pocket-3d-4';
+import { createNotesDrawer } from '../js/notes.js?v=pocket-3d-5';
+import { PocketDB } from '../js/db.js?v=pocket-3d-5';
+import { FocusState } from '../js/state.js?v=pocket-3d-5';
+import { DAILY_QUESTS } from '../js/catalog.js?v=pocket-3d-5';
 
-// Both games edit the same owner/day document.
+// Both devices edit the same owner/day document.
 export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
   const dialog = document.getElementById('notesDrawer');
   const progress = document.getElementById('bookProgress');
@@ -27,7 +27,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
       claimed.get(owner) === date
     )
       return;
-    // The transaction rechecks completion and prevents duplicate rewards across 2D and 3D.
+    // The transaction rechecks completion and prevents duplicate rewards across devices.
     claimed.set(owner, date);
     FocusState.completeNotesQuest(owner, date).catch(() => claimed.delete(owner));
   }
