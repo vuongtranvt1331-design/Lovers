@@ -1,10 +1,10 @@
 import * as THREE from './three.module.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { makeProp } from './props.js';
-import { homeEffects } from './homeEffects.js?v=pocket-3d-8';
-import { createCofi } from './cofi.js?v=pocket-3d-8';
-import { roomLayout } from './layout.js?v=pocket-3d-8';
-import { makeWeldingBench } from './places.js?v=pocket-3d-8';
+import { homeEffects } from './homeEffects.js?v=pocket-3d-9';
+import { createCofi } from './cofi.js?v=pocket-3d-9';
+import { roomLayout } from './layout.js?v=pocket-3d-9';
+import { makeWeldingBench } from './places.js?v=pocket-3d-9';
 
 const cream = 0xfff3d6, white = 0xfffef7, gold = 0xffbb4c, coral = 0xf07960;
 const oak = 0xcb8454, pine = 0xf1b977, walnut = 0x905339, navy = 0x28445b;

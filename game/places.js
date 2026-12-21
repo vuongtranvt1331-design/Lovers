@@ -1,6 +1,6 @@
 import * as THREE from './three.module.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
-import { roomLayout } from './layout.js?v=pocket-3d-8';
+import { roomLayout } from './layout.js?v=pocket-3d-9';
 
 const cream = 0xfff0cb, porcelain = 0xfff9ef, ink = 0x34445c;
 const oak = 0xd88950, honey = 0xf5ba69, walnut = 0x884933;

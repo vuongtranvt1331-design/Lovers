@@ -80,7 +80,7 @@ export const WATER_ACTIVITY_CATEGORIES = {
   home_desk_work: "focus", work_locked_in: "focus", work_teaching: "focus", office_focus_typing: "focus",
   out_running: "sport", out_gym: "sport", home_cooking: "chores", home_chores: "chores", home_laundry: "chores",
   out_going_to_school: "study", work_meeting: "focus", home_welding: "focus",
-  home_morning: "care", home_nap: "care", home_play_with_cofi: "care",
+  home_morning: "care", home_showering: "care", home_nap: "care", home_play_with_cofi: "care",
   home_eating: "nutrition", out_walking: "walking",
   out_errand: "mobility", out_heading_home: "mobility", travel_driving_long: "mobility",
   social_cafe: "connection", social_dining: "connection", travel_hometown: "connection",

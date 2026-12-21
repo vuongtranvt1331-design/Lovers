@@ -1,6 +1,6 @@
 import { BALANCE_VERSION, canSelectActivity, DAILY_QUESTS, DAILY_WATER_MAX, stageTarget, STAGE_GROWTH_DAY_CAP,
-  STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js?v=pocket-3d-8';
-import { PocketDB } from './db.js?v=pocket-3d-8';
+  STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js?v=pocket-3d-9';
+import { PocketDB } from './db.js?v=pocket-3d-9';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, offsetDay, timestamp, today } from './gameTime.js';
 
 export const FocusState = (() => {
@@ -19,7 +19,7 @@ export const FocusState = (() => {
   const ACTIVITY_SCHEDULE_VERSION = 1;
   const AUTO_QUEST_VERSION = 1;
   const ACTIVITY_REWARD_RULES_VERSION = 2;
-  const PREVIOUS_MAINTENANCE_TARGETS = [150, 153];
+  const PREVIOUS_MAINTENANCE_TARGETS = [150, 153, 198];
   const MAX_SETTLEMENT_EVENTS = 48;
   const SLEEP_TIERS = WATER_REWARDS.sleep.tiers;
   const SLEEP_TARGET_MS = SLEEP_TIERS.at(-1).minutes * MINUTE;
@@ -337,8 +337,14 @@ export const FocusState = (() => {
 
   function normalize(raw, now, legacyLogs = []) {
     const plant = readPlant(raw?.plant, now);
-    const rewardMigrationDay = raw?.plant && !raw.plant.activityRewardRulesVersion ? today(now) : null;
-    const users = Object.fromEntries(USERS.map(key => [key, readUser(key, raw?.users?.[key], plant.date, rewardMigrationDay)]));
+    const legacyRewards = raw?.plant && !raw.plant.activityRewardRulesVersion;
+    const users = Object.fromEntries(USERS.map(key => {
+      const saved = raw?.users?.[key];
+      // Version 8 saved active showers with a null reward target. Start the
+      // new clock from today's portion of that session, never a settled day.
+      const migrate = legacyRewards || saved?.currentActivity === 'home_showering';
+      return [key, readUser(key, saved, plant.date, migrate ? today(now) : null)];
+    }));
     const recoverWater = raw?.plant && !Object.hasOwn(raw.plant, 'waterHistoryByDate');
     const recoverCategories = raw?.plant && !Object.hasOwn(raw.plant, 'rewardHistoryByDate');
     for (const entry of legacyLogs) {

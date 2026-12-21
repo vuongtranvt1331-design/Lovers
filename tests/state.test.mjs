@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { ACTIVITY_TITLES, BALANCE_VERSION, DAILY_WATER_MAX, DAILY_WATER_MAX_BY_PROFILE, DAILY_WATER_MAX_PER_PROFILE,
   STAGE_DAILY_INCREASES, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_TARGETS } from '../js/catalog.js';
-import { PocketDB, splitLog } from '../js/db.js?v=pocket-3d-8';
+import { PocketDB, splitLog } from '../js/db.js?v=pocket-3d-9';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, today } from '../js/gameTime.js';
 import { FocusState } from '../js/state.js';
 import { FocusState as PeerState } from '../js/state.js?peer';
@@ -934,6 +934,57 @@ test('the daily category cap is shared and awards any remaining portion', async 
   }
 });
 
+test('showers accumulate 15 minutes per person, pay once per day and respect the care quota', async () => {
+  const profiles = ['ppa', 'tbv'];
+  const at = minutes => noon + minutes * MINUTE;
+  async function both(activity, minutes) {
+    for (const id of profiles) await FocusState.changeActivity(id, activity, at(minutes));
+  }
+  await FocusState.open(noon);
+  await both('home_showering', 0);
+  await both('home_idle', 6);
+  await both('home_showering', 10);
+  await FocusState.refresh(at(19) - 1);
+  for (const id of profiles) {
+    assert.equal(FocusState.data.users[id].waterDropsAvailable, 0);
+    assert.equal(FocusState.rewardInfo(id, at(19) - 1).minutes, 15);
+    assert.equal(FocusState.rewardInfo(id, at(19) - 1).cap, 6);
+  }
+  await FocusState.refresh(at(19));
+  assert.equal(FocusState.data.plant.dropsToday, 0);
+  for (const id of profiles) {
+    assert.equal(FocusState.data.users[id].waterDropsAvailable, 2);
+    assert.equal(FocusState.activityRewardStatus(id, 'home_showering', at(19)).amount, 2);
+  }
+  await both('home_idle', 20);
+  await both('home_showering', 21);
+  await both('home_morning', 37);
+  for (const id of profiles) assert.equal(FocusState.data.users[id].waterDropsAvailable, 2);
+  await both('home_nap', 48);
+  await both('home_idle', 69);
+  for (const id of profiles) assert.equal(FocusState.data.users[id].waterDropsAvailable, 6);
+  assert.equal(FocusState.activityRewardStatus('ppa', 'home_play_with_cofi', at(69)).expected, 0);
+  await FocusState.changeActivity('tbv', 'home_showering', midnight);
+  await FocusState.refresh(midnight + 15 * MINUTE);
+  assert.equal(FocusState.data.users.tbv.waterDropsAvailable, 2);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
+});
+
+test('an active shower saved before rewards keeps its start and earns only once after upgrading', async () => {
+  await FocusState.open(noon);
+  await FocusState.changeActivity('ppa', 'home_showering', noon);
+  Object.assign(room.users.ppa, { rewardTargetMs: null, nextRewardAt: null });
+  FocusState.clearRemote();
+  await FocusState.open(noon + 12 * MINUTE);
+  assert.equal(FocusState.data.users.ppa.nextRewardAt, noon + 15 * MINUTE);
+  await FocusState.refresh(noon + 15 * MINUTE);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 2);
+  FocusState.clearRemote();
+  await FocusState.open(noon + 33 * MINUTE);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 2);
+  assert.equal(FocusState.data.users.ppa.nextRewardAt, null);
+});
+
 test('laundry pays each profile 4 drops after 30 minutes once a day within the shared 8-drop chores cap', async () => {
   const block = 30 * MINUTE;
   const profiles = ['ppa', 'tbv'];
@@ -1040,11 +1091,11 @@ test('first eight-hour wake grants ten and a migrated paid sleep cannot earn aga
 });
 
 test('rebalance preserves the legacy target until midnight and grows only on successful closed days', async () => {
-  assert.deepEqual(DAILY_WATER_MAX_BY_PROFILE, { ppa: 117, tbv: 115 });
+  assert.deepEqual(DAILY_WATER_MAX_BY_PROFILE, { ppa: 117, tbv: 117 });
   assert.equal(DAILY_WATER_MAX_PER_PROFILE, 117);
-  assert.equal(DAILY_WATER_MAX, 232);
+  assert.equal(DAILY_WATER_MAX, 234);
   assert.equal(STAGE_MAINTENANCE_RATIO, 0.85);
-  assert.deepEqual(STAGE_TARGETS, [62, 72, 82, 92, 102, 112, 122, 132, 198]);
+  assert.deepEqual(STAGE_TARGETS, [62, 72, 82, 92, 102, 112, 122, 132, 199]);
   assert.deepEqual(STAGE_DAILY_INCREASES, [1, 1, 1, 1, 1, 1, 1, 1, 0]);
   room.plant = { date: day, currentStage: 4, streakDays: 7, targetDrops: 85,
     waterHistoryByDate: { [day]: { ppa: 45, tbv: 40 } } };
@@ -1079,16 +1130,27 @@ test('stage growth caps before promotion and the last stage keeps its fixed targ
   assert.equal(FocusState.data.plant.currentStage, 9);
   assert.equal(FocusState.data.plant.stageGrowthDays, 0);
   assert.equal(FocusState.data.plant.streakDays, 0);
-  assert.equal(FocusState.data.plant.targetDrops, 198);
+  assert.equal(FocusState.data.plant.targetDrops, 199);
   assert.equal(FocusState.data.plant.stageEvolutionAt, midnight);
   assert.equal(FocusState.data.plant.stageEvolutionFrom, 8);
-  room.plant.waterHistoryByDate[room.plant.date] = { ppa: 99, tbv: 99 };
+  room.plant.waterHistoryByDate[room.plant.date] = { ppa: 100, tbv: 99 };
   await FocusState.refresh(midnight + DAY_MS);
   assert.equal(FocusState.data.plant.streakDays, 1);
   assert.equal(FocusState.data.plant.stageGrowthDays, 0);
-  assert.equal(FocusState.data.plant.targetDrops, 198);
+  assert.equal(FocusState.data.plant.targetDrops, 199);
   await FocusState.refresh(midnight + 2 * DAY_MS);
+  assert.equal(FocusState.data.plant.targetDrops, 199);
+});
+
+test('a stage-nine day started at 198 is settled against 198 before the new 85% target', async () => {
+  room.plant = { date: day, balanceVersion: BALANCE_VERSION, currentStage: 9, streakDays: 3, targetDrops: 198,
+    waterHistoryByDate: { [day]: { ppa: 99, tbv: 99 } } };
+  await FocusState.open(noon);
   assert.equal(FocusState.data.plant.targetDrops, 198);
+  await FocusState.refresh(midnight);
+  assert.equal(FocusState.data.plant.targetDrops, 199);
+  assert.equal(FocusState.data.plant.streakDays, 4);
+  assert.equal(FocusState.data.plant.historyStatusByDate[day], 'success');
 });
 
 test('the existing stage-nine 150-drop quota stays frozen until midnight without remapping stages', async () => {
@@ -1109,7 +1171,7 @@ test('the existing stage-nine 150-drop quota stays frozen until midnight without
   assert.equal(FocusState.data.plant.historyStatusByDate[day], 'success');
   assert.equal(FocusState.data.plant.streakDays, 5);
   assert.equal(FocusState.data.plant.currentStage, 9);
-  assert.equal(FocusState.data.plant.targetDrops, 198);
+  assert.equal(FocusState.data.plant.targetDrops, 199);
   assert.equal(FocusState.data.plant.legacyTargetDate, null);
   assert.deepEqual(FocusState.data.plant.waterHistoryByDate[day], { ppa: 75, tbv: 75 });
 });

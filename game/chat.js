@@ -1,4 +1,4 @@
-import { FocusState } from '../js/state.js?v=pocket-3d-8';
+import { FocusState } from '../js/state.js?v=pocket-3d-9';
 
 const other = id => id === 'ppa' ? 'tbv' : 'ppa';
 const time = new Intl.DateTimeFormat('vi-VN', {

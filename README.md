@@ -38,6 +38,7 @@ Thời gian của các lần làm cùng một hoạt động trong ngày đượ
 | Hàn xì chế tạo, làm việc ở nhà, tập trung, dạy học, họp | 50 phút nhận 6 giọt | 24 giọt |
 | Giặt quần áo, dọn nhà | 30 phút nhận 4 giọt | 8 giọt, tính cả nấu ăn |
 | Nấu ăn | 20 phút nhận 4 giọt | Chung hạn mức việc nhà |
+| Tắm rửa | 15 phút nhận 2 giọt | 6 giọt, tính cả vệ sinh, chợp mắt và chơi với Cofi |
 | Học bài, học tiếng Pháp, đi học | 40 phút nhận 8 giọt | 20 giọt |
 
 Khi thời gian hai người cùng học hoặc cùng làm việc đạt ít nhất 80% mốc thưởng, số giọt cơ bản tăng 20%, làm tròn lên trong hạn mức nhóm.

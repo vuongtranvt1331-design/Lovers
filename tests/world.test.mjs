@@ -41,7 +41,7 @@ test('nearby senders get separate, visible captions without covering each other'
     const speakers = ['ppa', 'tbv'].map((id,i) => ({
       id, x:w/2+44*(i-.5), y:h/2, w:44, h:58, label:{w:143,h:41}
     }));
-    const boxes = placeCaptions(speakers, [], w, h);
+    const boxes = placeCaptions(speakers, []);
     assert.equal(boxes.length, 2);
     const clear = (a,b) => Math.abs(a.x-b.x) >= (a.w+b.w)/2 || Math.abs(a.y-b.y) >= (a.h+b.h)/2;
     for (const box of boxes) {
@@ -49,6 +49,25 @@ test('nearby senders get separate, visible captions without covering each other'
       assert.ok(speakers.every(person => clear(box,person)));
     }
     assert.ok(clear(...boxes));
+  }
+});
+
+test('panning through every edge moves both captions with their speakers, even offscreen', () => {
+  const people = ['ppa', 'tbv'].map((id,i) => ({
+    id, x: 170 + 47 * i, y: 220, w: 44, h: 57, label: {w: 151, h: 39}
+  }));
+  const pins = [{x: 154, y: 171, w: 37, h: 40, cost: 16}];
+  const initial = placeCaptions(people, pins);
+  assert.equal(initial.length, 2);
+  for (const [dx, dy] of [[-154,0],[-190,0],[-800,0],[207,0],[912,0],[0,-214],[0,-500],[0,950]]) {
+    const shift = rect => ({...rect, x: rect.x + dx, y: rect.y + dy});
+    const moved = placeCaptions(people.map(shift), pins.map(shift));
+    assert.equal(moved.length, 2);
+    for (const box of initial) {
+      const current = moved.find(item => item.id === box.id);
+      assert.ok(Math.abs(current.x - box.x - dx) < 1e-6);
+      assert.ok(Math.abs(current.y - box.y - dy) < 1e-6);
+    }
   }
 });
 
@@ -240,8 +259,8 @@ test('an offline command affects only the selected profile and the room sees a s
   globalThis.addEventListener = () => {};
   t.mock.timers.enable({ apis: ['setTimeout','setInterval'] });
   const {session,optionsFor} = await import('../game/session.js');
-  const {PocketDB} = await import('../js/db.js?v=pocket-3d-8');
-  const {FocusState} = await import('../js/state.js?v=pocket-3d-8');
+  const {PocketDB} = await import('../js/db.js?v=pocket-3d-9');
+  const {FocusState} = await import('../js/state.js?v=pocket-3d-9');
   let broadcast;
   t.mock.method(PocketDB, 'subscribe', cb => { broadcast = cb; cb({status:'connecting'}); });
   t.mock.method(PocketDB, 'start', async () => {});

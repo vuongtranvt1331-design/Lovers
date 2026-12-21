@@ -33,31 +33,30 @@ export function placeAreaMarker(anchor, actors, width, height) {
   return best;
 }
 
-// There are at most two senders. Choose their positions together so neither
-// message is pushed far away from its speaker to accommodate the other one.
-export function placeCaptions(actors, obstacles, width, height) {
-  const senders = actors.filter(a => a.label && a.x >= 0 && a.x <= width && a.y >= 0 && a.y <= height);
+// Resolve the two messages together in scene coordinates, even when a sender
+// is offscreen. Clipping belongs to #markers, so panning cannot move a label
+// relative to its owner or make the other label swap sides.
+export function placeCaptions(actors, obstacles) {
+  const senders = actors.filter(a => a.label);
   if (!senders.length) return [];
   function options(actor) {
     const { id, x, y, label: { w, h } } = actor;
     const dx = actor.w / 2 + w / 2 + 6;
     const dy = actor.h / 2 + h / 2 + 5;
     const positions = [];
-    function add(cx, cy, cost) {
-      const left = w / 2 + 6, top = h / 2 + 6;
-      const item = { id, w, h, x: Math.max(left, Math.min(width - left, cx)),
-        y: Math.max(top, Math.min(height - top, cy)) };
+    function add(offsetX, offsetY, cost) {
+      const item = { id, w, h, x: x + offsetX, y: y + offsetY };
       if (actors.some(body => overlaps(item, body, 2))) return;
       const penalty = obstacles.reduce((n, obstacle) => n + (overlaps(item, obstacle) ? obstacle.cost : 0), 0);
-      item.score = cost + penalty + Math.abs(item.x - x) / 20;
+      item.score = cost + penalty + Math.abs(offsetX) / 20;
       positions.push(item);
     }
-    add(x, y - dy, 0);
-    add(x, y + dy, 1);
+    add(0, -dy, 0);
+    add(0, dy, 1);
     for (const side of [-1, 1]) {
-      add(x + side * w * .34, y - dy, 2);
-      add(x + side * w * .34, y + dy, 3);
-      add(x + side * dx, y, 5);
+      add(side * w * .34, -dy, 2);
+      add(side * w * .34, dy, 3);
+      add(side * dx, 0, 5);
     }
     return positions.sort((a,b) => a.score - b.score);
   }

@@ -136,7 +136,7 @@ service cloud.firestore {
       let growthDays = plant.get('stageGrowthDays', 0);
       let stage = data.currentStage - 1;
       let legacy = data.targetWater in [40, 55, 70, 85, 100];
-      let expected = [62, 72, 82, 92, 102, 112, 122, 132, 198][stage]
+      let expected = [62, 72, 82, 92, 102, 112, 122, 132, 199][stage]
         + (stage < 8 ? growthDays : 0);
       return data.targetWater is int && data.targetWater == plant.targetDrops
         && ((version < 1 && legacy) || (version == 1 && data.currentStage <= 5

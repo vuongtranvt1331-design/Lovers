@@ -1,4 +1,4 @@
-import { PocketDB } from "./db.js?v=pocket-3d-8";
+import { PocketDB } from "./db.js?v=pocket-3d-9";
 import { DAY_MS, GAME_TIME_ZONE, dateStart, offsetDay, today } from "./gameTime.js";
 
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];

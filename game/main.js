@@ -1,23 +1,22 @@
-import { placeAreaMarker, placeCaptions } from './captions.js?v=pocket-3d-8';
-import { bindChat } from './chat.js?v=pocket-3d-8';
-import { FocusState } from '../js/state.js?v=pocket-3d-8';
-import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js?v=pocket-3d-8';
-import { createWorld } from './world.js?v=pocket-3d-8';
-import { icon } from './icons.js?v=pocket-3d-8';
-import { bindNotebook } from './notebook.js?v=pocket-3d-8';
-import { renderForecast } from './forecast.js?v=pocket-3d-8';
-import { watchWeather, weatherAt, scorching } from './weather.js?v=pocket-3d-8';
-import { createAtmosphere } from './atmosphere.js?v=pocket-3d-8';
-import { bindTree } from './treePanel.js?v=pocket-3d-8';
-import { activityAreas, getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js?v=pocket-3d-8';
-import { AudioEngine } from '../js/audio.js?v=pocket-3d-8';
+import { placeAreaMarker, placeCaptions } from './captions.js?v=pocket-3d-9';
+import { bindChat } from './chat.js?v=pocket-3d-9';
+import { FocusState } from '../js/state.js?v=pocket-3d-9';
+import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js?v=pocket-3d-9';
+import { createWorld } from './world.js?v=pocket-3d-9';
+import { icon } from './icons.js?v=pocket-3d-9';
+import { bindNotebook } from './notebook.js?v=pocket-3d-9';
+import { renderForecast } from './forecast.js?v=pocket-3d-9';
+import { watchWeather, weatherAt, scorching } from './weather.js?v=pocket-3d-9';
+import { createAtmosphere } from './atmosphere.js?v=pocket-3d-9';
+import { bindTree } from './treePanel.js?v=pocket-3d-9';
+import { activityAreas, getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js?v=pocket-3d-9';
+import { AudioEngine } from '../js/audio.js?v=pocket-3d-9';
 
 const el = (id) => document.getElementById(id);
 const canvas = el('scene'),
   modal = el('panel'),
   choices = el('choices'),
   notebook = el('notesDrawer');
-const hudControls = document.querySelectorAll('#hud, #zones, .camera-tools');
 const autoFollow = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-width: 1024px)');
 function scenePoint(e) {
   const rect = canvas.getBoundingClientRect();
@@ -527,23 +526,24 @@ function drawLabels() {
       const [x, h, z] = s.at;
       const ceiling = s.id === 'books' || s.id === 'desk' ? 1.05 : 1.36;
       const anchor = view.project(x, Math.min(h, ceiling), z);
-      const [mx, my] = s.grouped ? placeAreaMarker(anchor, actors, width, height) : anchor;
-      place(m, mx, my);
-      obstacles.push({ x: mx, y: my - 14, w: 37, h: 40, cost: 16 });
+      // Use the stationary furniture point, not a pin adjusted for screen edges.
+      obstacles.push({ x: anchor[0], y: anchor[1] - 14, w: 37, h: 40, cost: 16, marker: m, grouped: s.grouped });
     }
   }
-  if (!actors.some(actor => actor.label)) return;
-  if (cat) obstacles.push({ x: cat[0], y: cat[1], w: 40, h: 40, cost: 10 });
-  for (const element of hudControls) {
-    const box = element.getBoundingClientRect();
-    obstacles.push({ x: box.x + box.width / 2, y: box.y + box.height / 2, w: box.width, h: box.height, cost: 60 });
+  const positioned = placeCaptions(actors, obstacles);
+  const occupied = positioned.length ? actors.concat(positioned) : actors;
+  for (const pin of obstacles) {
+    const anchor = [pin.x, pin.y + 14];
+    const [mx, my] = pin.grouped ? placeAreaMarker(anchor, occupied, width, height) : anchor;
+    place(pin.marker, mx, my);
   }
-  const positioned = placeCaptions(actors, obstacles, width, height);
   for (const actor of actors) {
     if (!actor.label) continue;
     const node = labels.get(actor.id);
     const box = positioned.find(item => item.id === actor.id);
-    node.style.visibility = box ? 'visible' : 'hidden';
+    const visible = box && box.x + box.w / 2 > 0 && box.x - box.w / 2 < width
+      && box.y + box.h / 2 > 0 && box.y - box.h / 2 < height;
+    node.style.visibility = visible ? 'visible' : 'hidden';
     if (box) place(node, box.x, box.y);
   }
 }
