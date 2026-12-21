@@ -1,0 +1,410 @@
+import * as THREE from './three.module.js';
+import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
+import { makeProp } from './props.js';
+
+const cream = 0xfff3d6, white = 0xfffef7, gold = 0xffbb4c, coral = 0xf07960;
+const oak = 0xcb8454, pine = 0xf1b977, walnut = 0x905339, navy = 0x28445b;
+const sage = 0x68bb9f, fern = 0x327d71, sky = 0x8ed5e5, rose = 0xff9f9d;
+const sides = [-1, 1];
+const halfPi = Math.PI / 2;
+
+export function buildHome() {
+  const root = new THREE.Group();
+  root.name = 'Home';
+  const materials = new Map();
+  const cube = new THREE.BoxGeometry();
+  const disc = new THREE.CylinderGeometry(1, 1, 1, 20);
+  const sphere = new THREE.SphereGeometry(1, 10, 6);
+  const steam = [];
+
+  function part(parent, geometry, color, x, y, z) {
+    if (!materials.has(color)) {
+      materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: .82 }));
+    }
+    const mesh = new THREE.Mesh(geometry, materials.get(color));
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function box(parent, color, x, y, z, w, h, d, radius = 0) {
+    if (radius) {
+      return part(parent, new RoundedBoxGeometry(w, h, d, 1, radius), color, x, y, z);
+    }
+    const mesh = part(parent, cube, color, x, y, z);
+    mesh.scale.set(w, h, d);
+    return mesh;
+  }
+
+  function cylinder(parent, color, x, y, z, radius, height) {
+    const mesh = part(parent, disc, color, x, y, z);
+    mesh.scale.set(radius, height, radius);
+    return mesh;
+  }
+
+  function oval(parent, color, x, y, z, rx, ry, rz) {
+    const mesh = part(parent, sphere, color, x, y, z);
+    mesh.scale.set(rx, ry, rz);
+    return mesh;
+  }
+
+  function group(parent, x, y, z, yaw = 0) {
+    const result = new THREE.Group();
+    result.position.set(x, y, z);
+    result.rotation.y = yaw;
+    parent.add(result);
+    return result;
+  }
+
+  function prop(id, x, y, z, size = 1, yaw = 0, parent = root) {
+    const item = makeProp(id);
+    item.position.set(x, y, z);
+    item.rotation.y = yaw;
+    if (Array.isArray(size)) item.scale.set(...size);
+    else item.scale.setScalar(size);
+    parent.add(item);
+    return item;
+  }
+
+  function wall(x, z, width, height, color, yaw = 0) {
+    const panel = group(root, x, 0, z, yaw);
+    box(panel, color, 0, height / 2, 0, width, height, .15);
+    box(panel, 0x84b5a4, 0, height * .145, 0, width, height * .29, .18);
+    box(panel, cream, 0, height * .29, 0, width, .046, .21);
+    box(panel, oak, 0, .064, 0, width, .128, .22);
+    box(panel, cream, 0, height, 0, width + .04, .094, .208, .023);
+    for (const s of sides) {
+      box(panel, pine, s * (width / 2 - .05), height / 2, 0, .09, height, .193);
+    }
+    return panel;
+  }
+
+  function windowFrame(x, y, width, height, curtain) {
+    const frame = group(root, x, y, -4.775);
+    box(frame, oak, 0, 0, 0, width + .19, height + .17, .1);
+    box(frame, 0xbce9ed, 0, 0, .055, width, height, .045);
+    // Layers of distant hills, contained within each pane.
+    for (const s of sides) {
+      oval(frame, s < 0 ? 0x8dcd93 : 0xb8db7a, s * width * .235,
+        -height * .31, .082, width * .245, height * .178, .009);
+      for (const dx of [0, .11]) {
+        box(frame, 0xe5f7f1, s * width * .24 + dx, .1, .098,
+          dx === 0 ? .055 : .029, height * .47, .01).rotation.z = -.55;
+      }
+    }
+    for (const s of [-1, 0, 1]) {
+      box(frame, cream, s * width / 2, 0, .115, .066, height + .05, .074);
+      box(frame, cream, 0, s * height / 2, .117, width, .066, .07);
+    }
+    box(frame, pine, 0, -height / 2 - .056, .137, width + .29, .094, .26, .02);
+    if (!curtain) return;
+    box(frame, walnut, 0, height / 2 + .12, .224, width + .64, .047, .047);
+    for (const s of sides) {
+      for (let i = 0; i < 3; i++) {
+        box(frame, i === 1 ? rose : 0xffb6a5, s * (width / 2 + .11 - i * .147),
+          -.04, .22 + (i % 2) * .063, .18, height + .34, .14, .05).rotation.z = s * .084;
+      }
+      box(frame, cream, s * (width / 2 - .005), -.28, .241, .497, .105, .27, .041);
+    }
+  }
+
+  function rug(x, z, w, d, color, trim = cream) {
+    const carpet = group(root, x, .013, z);
+    box(carpet, color, 0, 0, 0, w, .024, d);
+    for (const s of sides) {
+      box(carpet, trim, 0, .013, s * (d / 2 - .12), w - .19, .008, .05);
+      box(carpet, trim, s * (w / 2 - .12), .013, 0, .05, .008, d - .19);
+      for (let i = 0; i < 12; i++) {
+        box(carpet, trim, s * (w / 2 + .04), -.003, d * ((i + .5) / 12 - .5), .09, .01, d / 27);
+      }
+      for (const corner of sides) {
+        const motif = group(carpet, s * (w / 2 - .46), .016, corner * (d / 2 - .46), Math.PI / 4);
+        box(motif, trim, 0, 0, 0, .305, .009, .305);
+        box(motif, color, 0, .005, 0, .21, .009, .21);
+        box(motif, gold, 0, .01, 0, .11, .008, .11);
+      }
+    }
+  }
+
+  function bouquet(x, y, z, size = 1) {
+    const vase = group(root, x, y, z);
+    vase.scale.setScalar(size);
+    oval(vase, 0x66bba9, 0, .15, 0, .17, .18, .17);
+    cylinder(vase, cream, 0, .27, 0, .108, .061);
+    for (let i = 0; i < 5; i++) {
+      const angle = i * 2.4;
+      const stem = group(vase, 0, .27, 0, angle);
+      stem.rotation.order = 'YXZ';
+      stem.rotation.x = .48 * Math.cos(angle);
+      cylinder(stem, fern, 0, .16, 0, .013, .32);
+      oval(stem, [white, gold, coral][i % 3], 0, .339, 0, .092, .079, .092);
+    }
+  }
+
+  function floorTiles(x0, x1, count, c1, c2) {
+    const w = (x1 - x0) / count;
+    const d = 4.4 / 6;
+    box(root, 0xb2bfb3, (x0 + x1) / 2, -.033, -2.8, x1 - x0, .044, 4.4);
+    for (let i = 0; i < count; i++) {
+      for (let j = 0; j < 6; j++) {
+        box(root, (i + j) % 2 ? c1 : c2, x0 + w * (i + .5), -.016, -5 + d * (j + .5),
+          w - .015, .032, d - .015).castShadow = false;
+      }
+    }
+  }
+
+  function shell() {
+    box(root, fern, 0, -.176, 0, 18.09, .238, 10.09, .064);
+    box(root, oak, 0, -.044, 0, 18, .05, 10);
+    const grain = [0xf3bf89, 0xf6c791, 0xf6c38e, 0xf9cc97];
+    for (let row = 0; row < 25; row++) {
+      const end = row < 11 ? -3.35 : 9;
+      const z = -4.8 + row * .4;
+      let x = -9;
+      let index = 0;
+      while (x < end) {
+        const length = Math.min(index ? 3.4 : 1.3 + (row * 5 % 4) * .62, end - x);
+        if (length > .011) {
+          box(root, grain[(index * 3 + row) % 4], x + length / 2, -.014, z,
+            length - .01, .028, .389).castShadow = false;
+        }
+        index++;
+        x += length;
+      }
+    }
+    floorTiles(-3.35, .65, 5, 0xc4ecea, white);
+    floorTiles(.65, 9, 11, 0xf9f4d7, 0xfff9e8);
+    wall(-6.125, -4.92, 5.65, 2.67, 0xffd9be);
+    wall(-1.35, -4.92, 4, 2.67, 0xd5f5ed);
+    wall(4.785, -4.92, 8.27, 2.67, 0xffe4b5);
+    for (const s of sides) {
+      wall(s * 8.922, -2.714, 4.42, 1.72, cream, halfPi);
+      wall(s * 8.922, 2.256, 5.47, .65, cream, halfPi);
+    }
+    for (const x of [-3.35, .65]) {
+      wall(x, -3.66, 2.54, 1.58, cream, halfPi);
+      wall(x, -1.41, 1.96, .86, cream, halfPi);
+    }
+    wall(-6.82, -.47, 4.25, 1.4, 0xffe5c4);
+    wall(-2.15, -.47, 2.41, .83, cream);
+    wall(5.55, -.47, 3.8, 1.01, cream);
+    for (const x of [-3.43, 2.67]) {
+      wall(x, 3.87, 2.245, .67, cream, halfPi);
+    }
+    wall(-7.25, 4.918, 3.32, .36, cream);
+    wall(-.5, 4.918, 5.82, .36, cream);
+    wall(7.02, 4.918, 3.8, .36, cream);
+  }
+
+  function bedroom() {
+    windowFrame(-6.15, 1.767, 3.13, 1.185, true);
+    rug(-6.15, -2.899, 4.579, 3.597, 0xdf8988);
+    for (const side of sides) {
+      const x = -6.15 + 1.985 * side;
+      prop('bed', -6.15 + .751 * side, 0, -3.425, [1.058, .733, 1.105]);
+      prop('cabinet', x, 0, -4.026, [.65, .584, 1.02]);
+      if (side < 0) prop('lamp', x, .649, -3.96, .463);
+      else prop('plant', x, .649, -4.013, .54);
+    }
+    prop('cabinet', -8.431, 0, -1.802, 1.03, halfPi);
+    prop('radio', -8.458, 1.16, -1.604, .62, halfPi);
+    prop('books', -8.403, 1.16, -2.227, .74, halfPi);
+    prop('plant', -4.037, 0, -2.25, .88);
+  }
+
+  function bath() {
+    prop('shower', -2.677, 0, -4.187, [.86, .96, .963]);
+    prop('vanity', -1.37, 0, -4.378, .965);
+    prop('toilet', -.132, 0, -4.21, .904);
+    prop('towelRack', .278, 0, -1.591, .9, -halfPi);
+    prop('washer', -2.748, 0, -1.464, .867, halfPi);
+    prop('plant', -2.724, 1.07, -1.54, .466);
+    rug(-1.238, -2.281, 1.71, .883, 0x67b1cc);
+  }
+
+  function kitchen() {
+    windowFrame(2.957, 1.808, 1.789, 1.253);
+    prop('fridge', 1.351, 0, -4.238, 1.065);
+    prop('kitchenSink', 2.879, 0, -4.368, [1, .915, 1.018]);
+    prop('counter', 4.716, 0, -4.38, [.973, .869, .942]);
+    prop('stove', 6.161, 0, -4.37, 1.022);
+    for (let i = 0; i < 3; i++) {
+      const x = 4.293 + i * .874;
+      box(root, fern, x, 2.089, -4.616, .87, .815, .449, .031);
+      box(root, sage, x, 2.082, -4.36, .823, .752, .077, .028);
+      box(root, cream, x, 1.846, -4.289, .275, .043, .062, .012);
+    }
+    // Two places on a freestanding cooking island.
+    box(root, walnut, 3.121, .372, -1.94, 3.096, .735, .849, .048);
+    box(root, pine, 3.121, .741, -1.94, 3.253, .102, .973, .042);
+    for (let i = 0; i < 4; i++) {
+      const x = 1.988 + i * .755;
+      box(root, sage, x, .418, -1.502, .723, .562, .074, .019);
+      box(root, cream, x, .585, -1.449, .295, .046, .069, .019);
+    }
+    for (const side of sides) {
+      const x = 3.121 + side * .708;
+      const z = -2.186;
+      cylinder(root, navy, x, .818, z, .297, .055);
+      cylinder(root, side < 0 ? coral : fern, x, .912, z, .256, .173);
+      cylinder(root, white, x, .993, z, .258, .031);
+      cylinder(root, 0xfba042, x, 1.009, z, .229, .018);
+      for (const s of sides) {
+        box(root, navy, x + s * .28, .936, z, .107, .053, .094, .016);
+        oval(root, s < 0 ? cream : fern, x + .105 * s, 1.022, z - .017, .065, .02, .053);
+      }
+      for (let i = 0; i < 3; i++) {
+        const puff = oval(root, white, x, 1.105, z, .02, .02, .02);
+        puff.userData.dynamic = true;
+        puff.castShadow = false;
+        steam.push({ puff, x, phase: i / 3 + side * .082 });
+      }
+    }
+    box(root, oak, 3.144, .813, -1.819, .542, .036, .363, .015).rotation.y = -.22;
+    for (const s of sides) oval(root, coral, 3.123 + .099 * s, .906, -1.821, .089, .091, .089);
+
+    windowFrame(7.82, 1.783, 1.551, 1.29);
+    prop('plant', 8.134, 0, -4.038, .937);
+    prop('table', 6.926, 0, -2.129, [1.045, .787, 1.041]);
+    for (const side of sides) {
+      const x = 6.926 + side * .64;
+      prop('chair', x, 0, -3.025, [1.147, .74, 1.03]);
+      cylinder(root, white, x, .778, -2.42, .247, .044);
+      cylinder(root, 0xffd898, x, .806, -2.42, .187, .029);
+      oval(root, coral, x + .071, .846, -2.383, .072, .044, .061);
+      oval(root, 0x74ac49, x - .076, .845, -2.475, .081, .05, .061);
+      cylinder(root, sky, x + .329, .849, -2.339, .072, .175);
+    }
+    bouquet(6.92, .762, -1.866, .87);
+  }
+
+  function library() {
+    const shelf = group(root, -6.687, 0, -.027);
+    box(shelf, walnut, 0, .655, -.227, 3.05, 1.308, .092);
+    for (const x of [-1.49, .135, 1.49]) box(shelf, oak, x, .655, 0, .083, 1.31, .542);
+    for (let level = 0; level < 2; level++) {
+      const y = .075 + level * .607;
+      box(shelf, pine, 0, y, .016, 3.101, .084, .58, .016);
+      const covers = [cream, sage, fern, sky, coral, gold, 0x7586b5];
+      for (let i = 0; i < 15; i++) {
+        const x = i < 8 ? -1.318 + .179 * i : .31 + (i - 8) * .174;
+        const h = .339 + .035 * ((i + level * 3) % 5);
+        box(shelf, covers[(i * 5 + level) % covers.length], x, y + .046 + h / 2,
+          .067, .153, h, .318, .015);
+        box(shelf, cream, x, y + .113, .23, .132, .027, .015);
+      }
+    }
+    box(shelf, pine, 0, 1.301, 0, 3.133, .105, .605, .024);
+    prop('plant', -7.818, 1.352, -.022, .528);
+    prop('books', -5.631, 1.352, .034, .682);
+    rug(-6.13, 2.706, 4.323, 3.584, 0xb490ba);
+    prop('lamp', -8.303, 0, 1.027, 1.084);
+    for (const side of sides) {
+      const seat = group(root, -6.213 + side * .924, 0, 2.189, -side * .37);
+      const color = side < 0 ? 0xe88170 : 0xe69a3c;
+      oval(seat, color, 0, .322, -.089, .722, .313, .717);
+      oval(seat, color, 0, .632, -.395, .661, .605, .393);
+      oval(seat, side < 0 ? 0xffb49f : 0xffcf72, 0, .406, .139, .631, .112, .507);
+    }
+    cylinder(root, walnut, -6.214, .206, 3.381, .283, .413);
+    cylinder(root, pine, -6.214, .438, 3.381, .495, .107);
+    prop('books', -6.253, .496, 3.4, 1);
+    prop('plant', -8.273, 0, 3.784, 1.098);
+  }
+
+  function lounge() {
+    prop('plant', -2.99, 0, .249, 1.09);
+    prop('lamp', 1.682, 0, .451, .942);
+    rug(-.54, 2.598, 5.053, 3.854, 0x318f86);
+    const sofa = prop('sofa', -.54, 0, 1.04, [1.45, .766, 1.224]);
+    // Keep the two cushions beside the sitters rather than under their hands.
+    for (const piece of sofa.children) {
+      if (Math.abs(piece.position.x) === .689 || Math.abs(piece.position.x) === .691) {
+        piece.position.x *= 1.215;
+        piece.position.z += .065;
+      }
+    }
+    prop('table', -.54, 0, 2.787, [.895, .473, .746]);
+    bouquet(-.899, .459, 2.789, .663);
+    for (const s of sides) {
+      const x = -.54 + s * .721;
+      cylinder(root, cream, x, .539, 2.677, .089, .169);
+      cylinder(root, walnut, x, .623, 2.677, .069, .014);
+    }
+    box(root, navy, -.207, .486, 2.935, .111, .043, .296, .019).rotation.y = -.311;
+    box(root, walnut, -.54, .171, 4.478, 3.02, .294, .533, .044);
+    box(root, pine, -.54, .36, 4.478, 3.153, .104, .596, .025);
+    prop('tv', -.54, .412, 4.445, .841, Math.PI);
+    prop('plant', -1.809, .412, 4.414, .487);
+    prop('books', .726, .412, 4.431, .742);
+    prop('plant', 2.176, 0, 4.161, .848);
+  }
+
+  function studio() {
+    rug(5.829, 2.678, 5.171, 3.626, 0x6887b3);
+    prop('cabinet', 5.735, 0, .051, [1.62, .885, 1.137]);
+    prop('fan', 6.246, .999, .061, .651);
+    prop('books', 5.195, .999, .093, .958);
+    prop('plant', 8.158, 0, .29, 1.219);
+    for (const side of sides) {
+      const desk = group(root, 5.807 + side * 1.736, 0, 1.934, -side * .59);
+      prop('chair', 0, 0, 0, [1.213, .743, 1.104], 0, desk);
+      for (const s of sides) {
+        box(desk, walnut, s * .89, .377, .809, .11, .731, .686, .023);
+      }
+      box(desk, pine, 0, .699, .804, 2.115, .107, 1.016, .035);
+      box(desk, fern, 0, .766, .671, 1.416, .025, .627);
+      box(desk, navy, 0, .791, .524, .686, .064, .226, .023);
+      for (let i = 0; i < 3; i++) {
+        box(desk, sky, 0, .824, .464 + i * .06, .604, .006, .025);
+      }
+      oval(desk, cream, .496, .821, .545, .081, .056, .114);
+      box(desk, navy, 0, .817, .99, .424, .073, .233, .026);
+      box(desk, navy, 0, .967, .981, .094, .288, .092);
+      box(desk, navy, 0, 1.128, 1.084, 1.023, .575, .112, .047).rotation.x = .122;
+      box(desk, sky, 0, 1.128, 1.029, .934, .492, .018).rotation.x = .122;
+      const sticker = group(desk, 0, 1.12, 1.153);
+      for (const s of sides) {
+        oval(sticker, side > 0 ? sky : rose, s * .038, 0, 0, .052, .086, .019).rotation.z = -s * .714;
+      }
+      prop('plant', .783 * side, .759, .983, .465, -.25, desk);
+      prop('books', -.781 * side, .759, .982, .668, .124, desk);
+    }
+  }
+
+  shell();
+  bedroom();
+  bath();
+  kitchen();
+  library();
+  lounge();
+  studio();
+
+  const spots = [
+    { id: 'bed', name: 'Phòng ngủ', at: [-6.15, 1.39, -3.25],
+      seats: [[-6.901, -3.425, 0], [-5.399, -3.425, 0]] },
+    { id: 'bath', name: 'Phòng tắm', at: [-1.422, 1.982, -2.805],
+      seats: [[-1.95, -2.849, .31], [-.719, -2.849, -.31]] },
+    { id: 'kitchen', name: 'Nhà bếp', at: [3.121, 2.031, -2.637],
+      seats: [[2.413, -2.716, 0], [3.829, -2.716, 0]] },
+    { id: 'dining', name: 'Bàn ăn', at: [6.926, 1.984, -2.767],
+      seats: [[6.286, -3.025, .088], [7.566, -3.025, -.088]] },
+    { id: 'books', name: 'Góc đọc sách', at: [-6.213, 1.979, 2.189],
+      seats: [[-7.137, 2.189, .37], [-5.289, 2.189, -.37]] },
+    { id: 'sofa', name: 'Phòng khách', at: [-.54, 2.08, 1.1],
+      seats: [[-1.25, 1.15, .127], [.17, 1.15, -.127]] },
+    { id: 'desk', name: 'Bàn làm việc', at: [5.807, 1.964, 1.934],
+      seats: [[4.071, 1.934, .59], [7.543, 1.934, -.59]] },
+  ];
+
+  function update(t) {
+    for (const { puff, x, phase } of steam) {
+      const age = (t * .73 + phase + 1) % 1;
+      puff.position.x = x + Math.sin(phase * 11 + age * 4) * .073;
+      puff.position.y = 1.032 + age * .396;
+      puff.scale.setScalar(.051 * Math.sin(age * Math.PI));
+    }
+  }
+  return { root, spots, update };
+}

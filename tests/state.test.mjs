@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { ACTIVITY_TITLES, BALANCE_VERSION, DAILY_WATER_MAX, DAILY_WATER_MAX_BY_PROFILE, DAILY_WATER_MAX_PER_PROFILE, spriteURL,
   STAGE_DAILY_INCREASES, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_TARGETS } from '../js/catalog.js';
-import { PocketDB, splitLog } from '../js/db.js?v=pocket-ios-8';
+import { PocketDB, splitLog } from '../js/db.js?v=pocket-3d-3';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, today } from '../js/gameTime.js';
 import { FocusState } from '../js/state.js';
 import { FocusState as PeerState } from '../js/state.js?peer';
@@ -78,7 +78,6 @@ test('profile-specific leisure sessions preserve their own timers and history', 
   const activities = [
     ['ppa', 'tbv', 'home_play_with_cofi', 'Chơi với Cofi', 'care'],
     ['tbv', 'ppa', 'home_football', 'Xem bóng đá', null],
-    ['ppa', 'tbv', 'travel_thailand', 'Đi chơi Thái Lan', null],
   ];
   for (const [index, [owner, other, activity, title, category]] of activities.entries()) {
     const start = noon + index * 30 * MINUTE;
@@ -212,21 +211,53 @@ test('new activities grant the listed reward with cumulative time and group caps
   assert.equal(FocusState.data.users.ppa.waterDropsToday, 0);
 });
 
-test('Thailand remains selectable and logs time across midnight without earning water', async () => {
+test('park activities keep distinct timers and history without earning water for either profile', async () => {
   const start = midnight - 120 * MINUTE;
   const due = start + 300 * MINUTE;
   await FocusState.open(start);
-  assert.equal(await FocusState.changeActivity('tbv', 'travel_thailand', start), false);
-  await FocusState.changeActivity('ppa', 'travel_thailand', start);
-  assert.equal(FocusState.activityRewardStatus('ppa', 'travel_thailand', start).eligible, false);
+  for (const user of ['ppa', 'tbv']) {
+    assert.equal(spriteURL(user + '_out_lake'), spriteURL(user + '_out_walking'));
+    assert.equal(spriteURL(user + '_out_bench'), spriteURL(user + '_home_idle'));
+    assert.equal(await FocusState.changeActivity(user, 'out_lake', start), true);
+    assert.equal(await FocusState.scheduleActivity(user, 'out_bench', midnight, 2, start, start), true);
+  }
   await Promise.all([FocusState.refresh(due), PeerState.refresh(due)]);
-  assert.equal(FocusState.elapsedMs('ppa', due), 300 * MINUTE);
-  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
-  assert.equal(FocusState.data.users.ppa.waterDropsToday, 0);
-  await FocusState.changeActivity('ppa', 'home_idle', due);
+  for (const user of ['ppa', 'tbv']) {
+    assert.equal(FocusState.elapsedMs(user, due), 180 * MINUTE);
+    assert.equal(FocusState.data.users[user].waterDropsAvailable, 0);
+    await FocusState.changeActivity(user, 'home_idle', due);
+    assert.deepEqual(logs.filter(entry => entry.user === user)
+      .map(entry => [entry.activity, entry.dateStr, entry.durationMinutes, entry.awardedWater]), [
+      ['out_lake', day, 120, 0], ['out_bench', nextDay(day), 180, 0],
+    ]);
+  }
+});
+
+test('removed trips cannot be chosen or scheduled and stored trips close exactly once', async () => {
+  const anchor = midnight - 60 * MINUTE;
+  await FocusState.open(anchor);
+  for (const user of ['ppa', 'tbv']) {
+    assert.equal(await FocusState.changeActivity(user, 'travel_thailand', anchor), false);
+    assert.equal(await FocusState.scheduleActivity(user, 'travel_thailand', midnight, 1, anchor, anchor), false);
+  }
+  Object.assign(room.users.ppa, {
+    currentActivity: 'travel_thailand', explicitSession: true, startTime: anchor,
+    historyLoggedThrough: anchor + 10 * MINUTE, lastActivityTimestamp: anchor,
+    scheduleAnchorAt: anchor,
+    activitySchedule: [
+      { slot: 1, activity: 'travel_thailand', startsAt: midnight },
+      { slot: 2, activity: 'home_gaming', startsAt: midnight + 60 * MINUTE },
+    ],
+  });
+  await FocusState.open(midnight + 75 * MINUTE);
+  await FocusState.refresh(midnight + 76 * MINUTE);
+  assert.equal(ACTIVITY_TITLES.get('travel_thailand'), 'Đi chơi Thái Lan');
+  assert.ok(spriteURL('ppa_travel_thailand').endsWith('/ppa/ppa_travel_thailand_sheet.png'));
+  assert.equal(FocusState.data.users.ppa.currentActivity, 'home_gaming');
+  assert.deepEqual(FocusState.data.users.ppa.activitySchedule, []);
   assert.deepEqual(logs.filter(entry => entry.activity === 'travel_thailand')
     .map(entry => [entry.dateStr, entry.durationMinutes, entry.awardedWater]), [
-    [day, 120, 0], [nextDay(day), 180, 0],
+    [day, 50, 0], [nextDay(day), 60, 0],
   ]);
 });
 
@@ -238,6 +269,7 @@ test('an old Thailand payout deadline is cancelled and prior water is retained',
     explicitSession: true, waterDate: day, waterDropsAvailable: 8,
     nextRewardAt: noon + 300 * MINUTE, rewardTargetMs: 300 * MINUTE };
   await FocusState.open(noon + 200 * MINUTE);
+  assert.equal(FocusState.data.users.ppa.currentActivity, 'home_idle');
   assert.equal(FocusState.data.users.ppa.nextRewardAt, null);
   await FocusState.refresh(noon + 300 * MINUTE);
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 8);

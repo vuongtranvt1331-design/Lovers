@@ -1,6 +1,6 @@
-import { PocketDB } from "./db.js?v=pocket-ios-8";
+import { PocketDB } from "./db.js?v=pocket-3d-3";
 import { DAY_MS, GAME_TIME_ZONE, dateStart, offsetDay, today } from "./gameTime.js";
-import { createFocusNote } from "./focusNote.js?v=pocket-ios-8";
+import { createFocusNote } from "./focusNote.js?v=pocket-3d-3";
 
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const RESERVED_ROWS = 8;
@@ -8,7 +8,7 @@ const longDate = new Intl.DateTimeFormat("vi-VN", {
   timeZone: GAME_TIME_ZONE, weekday: "long", day: "numeric", month: "long", year: "numeric",
 });
 
-export function createNotesDrawer(currentProfile, canAct) {
+export function createNotesDrawer(currentProfile, canAct, onProgress) {
   const ui = Object.fromEntries([
     "drawer", "days", "prev", "previousDate", "PPA", "centerDate", "TBV", "nextDate", "next",
     "dateFallback", "datePicker", "dateApply", "status", "scroll", "list", "compose", "input", "add", "close",
@@ -31,7 +31,7 @@ export function createNotesDrawer(currentProfile, canAct) {
   let expandedId = null;
   let drag = null;
   let suppressedClickUntil = 0;
-  const focusNote = createFocusNote(currentProfile, canAct, open);
+  const focusNote = document.getElementById("focusNote") ? createFocusNote(currentProfile, canAct, open) : null;
 
   const editable = () => selected >= currentDay && !snapshot.archived;
   const writable = () => editable() && canAct() && phase === "ready" && !snapshot.fromCache;
@@ -87,6 +87,7 @@ export function createNotesDrawer(currentProfile, canAct) {
       message = "Còn " + remainingByOwner[owner] + " việc cũ đang chờ chuyển. Xóa bớt việc hôm nay để dành chỗ.";
     }
     const completed = snapshot.tasks.filter(note => note.done).length;
+    onProgress?.(snapshot, completed, phase);
     const text = message || announcement || completed + "/" + snapshot.tasks.length + " việc đã xong.";
     ui.status.hidden = false;
     ui.status.classList.toggle("sr-only", !notice && !remainingByOwner[owner] && canAct() && phase !== "error");
@@ -378,7 +379,7 @@ export function createNotesDrawer(currentProfile, canAct) {
   }
 
   function watchClock(now = Date.now()) {
-    focusNote.watchClock(now);
+    focusNote?.watchClock(now);
     const day = today(now);
     if (day !== currentDay) {
       const followedToday = selected === currentDay;
@@ -463,7 +464,7 @@ export function createNotesDrawer(currentProfile, canAct) {
   }
 
   function mount() {
-    focusNote.mount();
+    focusNote?.mount();
     ui.datePicker.min = "1970-01-02";
     ui.datePicker.max = "9999-12-30";
     if (ui.datePicker.type === "text") ui.datePicker.placeholder = "YYYY-MM-DD";
@@ -525,7 +526,7 @@ export function createNotesDrawer(currentProfile, canAct) {
 
   function open() {
     if (ui.drawer.open) return;
-    focusNote.retry();
+    focusNote?.retry();
     currentDay = today();
     owner = currentProfile() === "tbv" ? "tbv" : "ppa";
     selected = currentDay;
@@ -537,7 +538,7 @@ export function createNotesDrawer(currentProfile, canAct) {
   }
 
   function connectionChanged() {
-    focusNote.connectionChanged();
+    focusNote?.connectionChanged();
     const next = canAct();
     if (connected === next) return;
     connected = next;
@@ -551,5 +552,5 @@ export function createNotesDrawer(currentProfile, canAct) {
   }
 
   return { mount, open, watchClock, connectionChanged,
-    profileChanged: focusNote.profileChanged };
+    profileChanged: focusNote?.profileChanged };
 }

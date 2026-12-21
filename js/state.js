@@ -1,6 +1,6 @@
 import { BALANCE_VERSION, canSelectActivity, DAILY_QUESTS, DAILY_WATER_MAX, stageTarget, STAGE_GROWTH_DAY_CAP,
-  STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js?v=pocket-ios-8';
-import { PocketDB } from './db.js?v=pocket-ios-8';
+  STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js?v=pocket-3d-3';
+import { PocketDB } from './db.js?v=pocket-3d-3';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, offsetDay, timestamp, today } from './gameTime.js';
 
 export const FocusState = (() => {
@@ -680,6 +680,21 @@ export const FocusState = (() => {
       throw Object.assign(new Error('Đồng hồ hoặc dữ liệu cách quá 366 ngày. Hãy kiểm tra ngày giờ trước khi đồng bộ.'), {
         code: 'clock-range',
       });
+    }
+    // Close the removed trip once, up to the next valid schedule or this
+    // transaction. splitLog handles midnight and historyLoggedThrough avoids
+    // writing any part of a trip already recorded by an older client.
+    const trip = raw?.users?.ppa;
+    if (trip?.currentActivity === 'travel_thailand') {
+      const user = draft.users.ppa;
+      const start = timestamp(trip.startTime);
+      const end = Math.max(user.lastActivityTimestamp ?? 0, Math.min(now, user.activitySchedule[0]?.startsAt ?? now));
+      const from = Math.max(start ?? end, timestamp(trip.historyLoggedThrough) ?? 0);
+      if (trip.explicitSession && from < end && end - from <= MAX_CATCH_UP_DAYS * DAY_MS) {
+        logs.push(logInterval('ppa', trip.currentActivity, from, end, (end - from) / MINUTE, 'activity'));
+      }
+      setActivity(user, IDLE, end);
+      return { draft, logs, result: false, pendingSettlement: true };
     }
     if (day < draft.plant.date) {
       return { draft, logs, result: false };

@@ -1,0 +1,471 @@
+import * as T from './three.module.js';
+import { buildHome } from './home.js';
+import { buildWork, buildTown } from './places.js';
+import { buildPark, routeAt, onPath } from './park.js';
+import { createCharacter } from './characters.js';
+import { garden } from './garden.js';
+import { createLighting } from './lighting.js';
+import { buildCamp } from './campsite.js';
+import { createBonsai } from './bonsai.js';
+
+const builders = { home: buildHome, park: buildPark, school: buildWork, town: buildTown, garden: buildCamp };
+const ids = ['ppa', 'tbv'];
+const clamp = T.MathUtils.clamp;
+
+// Combine stationary geometry in world coordinates. Each moving prop keeps its own transform.
+function batch(root) {
+  root.updateMatrixWorld(true);
+  const groups = [[], []];
+  root.traverseVisible((mesh) => {
+    if (!mesh.isMesh || mesh.userData.dynamic || mesh.material.transparent || mesh.material.map) return;
+    groups[Number(mesh.castShadow)].push(mesh);
+  });
+  for (const meshes of groups) {
+    if (!meshes.length) continue;
+    let count = 0,
+      indices = 0;
+    for (const { geometry: g } of meshes) {
+      count += g.attributes.position.count;
+      indices += g.index?.count ?? g.attributes.position.count;
+    }
+    const position = new Float32Array(count * 3),
+      normal = new Float32Array(count * 3);
+    const color = new Float32Array(count * 3),
+      index = new Uint32Array(indices);
+    const p = new T.Vector3(),
+      mat = new T.Matrix3();
+    let offset = 0,
+      cursor = 0;
+    for (const mesh of meshes) {
+      const { attributes: a, index: ix } = mesh.geometry;
+      const c = mesh.material.color;
+      mat.getNormalMatrix(mesh.matrixWorld);
+      for (let i = 0; i < a.position.count; i++) {
+        const k = (offset + i) * 3;
+        p.fromBufferAttribute(a.position, i).applyMatrix4(mesh.matrixWorld).toArray(position, k);
+        const depth = clamp(0.82 + p.y * 0.35, 0.78, 1);
+        p.fromBufferAttribute(a.normal, i).applyNormalMatrix(mat).toArray(normal, k);
+        const tint = p.y > 0.95 ? 1 : depth;
+        color[k] = c.r * tint;
+        color[k + 1] = c.g * tint;
+        color[k + 2] = c.b * tint;
+      }
+      const n = ix?.count ?? a.position.count;
+      for (let i = 0; i < n; i++) index[cursor++] = offset + (ix ? ix.array[i] : i);
+      offset += a.position.count;
+      mesh.removeFromParent();
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(position, 3));
+    geo.setAttribute('color', new T.BufferAttribute(color, 3));
+    geo.setAttribute('normal', new T.BufferAttribute(normal, 3));
+    geo.setIndex(new T.BufferAttribute(index, 1));
+    const packed = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true }));
+    packed.castShadow = meshes[0].castShadow;
+    packed.receiveShadow = true;
+    root.add(packed);
+  }
+  return root;
+}
+
+function shadow() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(53,25,25,.42)');
+  grad.addColorStop(0.47, 'rgba(53,25,25,.26)');
+  grad.addColorStop(1, 'rgba(53,25,25,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const mat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false });
+  const mesh = new T.Mesh(new T.PlaneGeometry(1.64, 1.21), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+// Store the scenery and its depth together so furniture still occludes the actors.
+// A camera change invalidates the view. At rest only articulated models need to redraw.
+function sceneryCache(renderer, world, camera) {
+  if (!renderer.capabilities.isWebGL2) return null;
+  const size = new T.Vector2();
+  const target = new T.WebGLRenderTarget(1, 1, {
+    depthTexture: new T.DepthTexture(1, 1),
+    samples: Math.min(4, renderer.capabilities.maxSamples),
+    colorSpace: T.SRGBColorSpace
+  });
+  const backdrop = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: { scenery: { value: target.texture }, depth: { value: target.depthTexture } },
+      vertexShader: `varying vec2 coord;
+      void main() {
+        coord=uv;
+        gl_Position=vec4(position.xy,0.,1.);
+      }`,
+      fragmentShader: `uniform sampler2D scenery;
+      uniform sampler2D depth;
+      varying vec2 coord;
+      void main() {
+        gl_FragDepth=texture2D(depth,coord).r;
+        gl_FragColor=texture2D(scenery,coord);
+        #include <colorspace_fragment>
+      }`,
+      depthFunc: T.AlwaysDepth
+    })
+  );
+  backdrop.frustumCulled = false;
+  backdrop.renderOrder = -1;
+  backdrop.layers.set(1);
+  world.add(backdrop);
+  return function cacheView() {
+    renderer.getDrawingBufferSize(size);
+    target.setSize(size.x, size.y);
+    camera.layers.set(0);
+    renderer.setRenderTarget(target);
+    renderer.render(world, camera);
+    renderer.setRenderTarget(null);
+    camera.layers.set(1);
+  };
+}
+
+// A constant-speed loop with straight lanes and rounded ends.
+function lap(t, half, radius, speed) {
+  const bend = Math.PI * radius;
+  const stretch = 2 * half + bend;
+  const d = (t * speed + half) % (stretch * 2);
+  const along = d % stretch;
+  const turn = clamp((along - 2 * half) / radius, 0, Math.PI);
+  const side = d < stretch ? 1 : -1;
+  return {
+    x: side * (Math.min(along, 2 * half) - half + radius * Math.sin(turn)),
+    z: side * radius * Math.cos(turn),
+    yaw: (side === 1 ? Math.PI / 2 : -Math.PI / 2) + turn
+  };
+}
+
+export function createWorld(canvas) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: true,
+    powerPreference: 'high-performance'
+  });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  const camera = new T.OrthographicCamera(-10, 10, 6, -6, 0.1, 95);
+  const world = new T.Scene();
+  const sun = new T.DirectionalLight(0xffebcb, 2.14);
+  sun.position.set(-8, 14, 5);
+  sun.castShadow = true;
+  const phone = matchMedia('(pointer: coarse)').matches;
+  const quality = phone ? 1024 : 2048;
+  sun.shadow.mapSize.set(quality, quality);
+  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 13, bottom: -13, near: 0.2, far: 44 });
+  sun.shadow.normalBias = 0.019;
+  sun.shadow.bias = -0.00021;
+  sun.shadow.camera.updateProjectionMatrix();
+  const sky = new T.HemisphereLight(0xfffbf9, 0xffe0e2, 1.82);
+  const fill = new T.DirectionalLight(0xc8e7ff, 0.57);
+  fill.position.set(6, 5, -6);
+  world.add(sun, sky, fill);
+  const actors = {};
+  const faces = {};
+  // Produce HUD portraits with the same rig and colors as the playable models.
+  renderer.setSize(144, 144, false);
+  const closeup = new T.OrthographicCamera(-0.63, 0.63, 0.63, -0.63, 0.01, 15);
+  closeup.position.set(0, 1.72, 4);
+  closeup.lookAt(0, 1.33, 0);
+  for (const id of ids) {
+    const actor = createCharacter(id.toUpperCase());
+    actor.root.traverse((part) => {
+      part.castShadow = false;
+    });
+    actor.pose('idle', 0, false);
+    world.add(actor.root);
+    renderer.render(world, closeup);
+    faces[id] = canvas.toDataURL();
+    actor.root.visible = false;
+    actor.blob = shadow();
+    actor.blob.visible = false;
+    world.add(actor.blob);
+    actors[id] = actor;
+  }
+  world.add(batch(garden()));
+  const lighting = createLighting(world, sun, sky, fill, batch);
+  const cacheView = sceneryCache(renderer, world, camera);
+  if (cacheView) {
+    for (const light of [sun, sky, fill]) light.layers.enable(1);
+    for (const actor of Object.values(actors)) {
+      actor.root.traverse((m) => m.layers.set(1));
+      actor.blob.layers.set(1);
+    }
+  }
+
+  const zones = new Map();
+  let weather = {},
+    treeState = { stage: 1, wilted: false, watered: false };
+  function syncTree() {
+    if (!area?.tree) return;
+    area.setNight(Boolean(weather.night));
+    area.tree.setState({ ...treeState, night: Boolean(weather.night), wind: weather.wind ?? 5 });
+  }
+  let viewChanged = true;
+  let following = null;
+  let area,
+    place,
+    zoom = 1,
+    frameWidth,
+    height,
+    width,
+    focusX = 0,
+    focusZ = 0;
+  let drivingSince = null;
+  const center = new T.Vector3(),
+    ray = new T.Raycaster(),
+    floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  const projected = new T.Vector3(),
+    pointer = new T.Vector2();
+  function aim() {
+    viewChanged = true;
+    const w = frameWidth / zoom;
+    const h = (w * height) / width;
+    Object.assign(camera, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
+    center.set(focusX, 0.99, focusZ);
+    camera.position.set(focusX + 2.55, 16.7, focusZ + 19);
+    camera.lookAt(center);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+  function resize() {
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2, Math.sqrt(2400000 / (width * height))));
+    renderer.setSize(width, height, false);
+    frameWidth = Math.max(21.9, (11.1 * width) / height);
+    aim();
+  }
+  function reset() {
+    following = null;
+    zoom = 1;
+    focusX = focusZ = 0;
+    aim();
+  }
+  function project(x, y, z) {
+    projected.set(x, y, z).project(camera);
+    return [((projected.x + 1) * width) / 2, ((1 - projected.y) * height) / 2];
+  }
+  function groundAt(x, y) {
+    pointer.set((2 * x) / width - 1, 1 - (2 * y) / height);
+    ray.setFromCamera(pointer, camera);
+    return ray.ray.intersectPlane(floor, new T.Vector3());
+  }
+  function move(dx, dz) {
+    following = null;
+    focusX = clamp(focusX + dx, -8.8, 8.8);
+    focusZ = clamp(focusZ + dz, -4.9, 4.9);
+    aim();
+  }
+  function pan(x, y, nx, ny) {
+    const a = groundAt(x, y),
+      b = groundAt(nx, ny);
+    move(a.x - b.x, a.z - b.z);
+  }
+  function scale(factor, x = width / 2, y = height / 2) {
+    const anchor = groundAt(x, y);
+    zoom = clamp(zoom * factor, 0.83, 3.6);
+    aim();
+    const after = groundAt(x, y);
+    move(anchor.x - after.x, anchor.z - after.z);
+  }
+  function open(zone) {
+    if (area) world.remove(area.root);
+    if (!zones.has(zone)) {
+      const built = builders[zone]();
+      if (built.scooter) {
+        const bike = built.scooter;
+        bike.removeFromParent();
+        const pos = bike.position.clone(),
+          yaw = bike.rotation.y;
+        bike.position.set(0, 0, 0);
+        bike.rotation.y = 0;
+        batch(bike);
+        bike.position.copy(pos);
+        bike.rotation.y = yaw;
+        bike.traverse((m) => {
+          m.castShadow = false;
+          m.userData.dynamic = true;
+        });
+        built.parked = { pos, yaw };
+        built.shadow = shadow();
+        built.shadow.userData.dynamic = true;
+        built.shadow.scale.set(1.83, 0.98, 1);
+      }
+      batch(built.root);
+      if (zone === 'garden') {
+        built.tree = createBonsai();
+        built.root.add(built.tree.root);
+        built.spots = [];
+      }
+      if (built.scooter) built.root.add(built.scooter, built.shadow);
+      if (cacheView)
+        built.root.traverse((m) => {
+          if (m.userData.dynamic) m.layers.set(1);
+        });
+      zones.set(zone, built);
+    }
+    area = zones.get(zone);
+    place = zone;
+    drivingSince = null;
+    world.add(area.root);
+    lighting.open(zone);
+    syncTree();
+    reset();
+    renderer.shadowMap.needsUpdate = true;
+    return area.spots;
+  }
+  function select(x, y) {
+    const ground = groundAt(x, y);
+    if (place === 'garden')
+      return Math.abs(ground.x) < 3.5 && ground.z < 2.5 && ground.z > -7 ? { id: 'tree' } : null;
+    if (Math.abs(ground.x) > 9.2 || ground.z > 5.17 || ground.z < -7.5) return null;
+    if (place === 'park') {
+      const id = onPath(ground.x, ground.z)
+        ? 'track'
+        : ground.x < -2.2
+          ? 'pond'
+          : ground.x > 2.25
+            ? 'gym'
+            : ground.z < -0.47
+              ? 'bench'
+              : 'picnic';
+      return area.spots.find((s) => s.id === id);
+    }
+    if (place === 'town' && ground.z > 0.6) return area.spots.find((s) => s.id === 'car');
+    if (place === 'home' && ground.z < -1.18) {
+      const id = ground.x < -3.35 ? 'bed' : ground.x < 0.65 ? 'bath' : ground.x < 5.98 ? 'kitchen' : 'dining';
+      return area.spots.find((s) => s.id === id);
+    }
+    const distance = (spot) => Math.hypot(spot.at[0] - ground.x, spot.at[2] - ground.z - 0.66);
+    return area.spots.reduce((a, b) => (distance(a) < distance(b) ? a : b));
+  }
+  function frame(t, players) {
+    area.update?.(t);
+    area.tree?.update(t);
+    if (area.scooter) {
+      const driving = ids.some((id) => players[id].spot === 'car');
+      if (driving) {
+        drivingSince ??= t;
+        const road = lap(t - drivingSince, 5.67, 0.83, 2.45);
+        area.scooter.position.set(road.x, 0.009 * Math.cos(t * 11), 3.03 + road.z);
+        area.scooter.rotation.y = road.yaw;
+      } else {
+        drivingSince = null;
+        area.scooter.position.copy(area.parked.pos);
+        area.scooter.rotation.y = area.parked.yaw;
+      }
+      area.shadow.position.copy(area.scooter.position);
+      area.shadow.position.y = 0.082;
+    }
+    for (const [i, id] of ids.entries()) {
+      const actor = actors[id],
+        state = players[id];
+      const spot = area.spots.find((s) => s.id === state.spot);
+      actor.root.visible = !!spot;
+      actor.blob.visible = false;
+      if (!spot) continue;
+      const sibling = players[ids[1 - i]];
+      const together = state.spot === sibling.spot;
+      let [x, z, yaw] = spot.seats[i];
+      let y = 0,
+        action = state.action;
+      if (spot.id === 'track') {
+        const speed = action === 'run' ? 2.48 : 1.18;
+        const runner = routeAt(t * speed + (i - 0.5) * 1.05, i);
+        x = runner.x;
+        z = runner.z;
+        yaw = runner.yaw;
+        y = 0.032;
+      }
+      if (spot.id === 'car' && area.scooter) {
+        const passenger = together && id === 'ppa';
+        action = passenger ? 'hugRide' : 'scooter';
+        const bike = area.scooter;
+        yaw = bike.rotation.y;
+        const back = spot.seats[0],
+          front = spot.seats[1];
+        const spacing = passenger ? Math.hypot(front[0] - back[0], front[1] - back[1]) : 0;
+        x = bike.position.x - spacing * Math.sin(yaw);
+        z = bike.position.z - spacing * Math.cos(yaw);
+        y = bike.position.y;
+      }
+      if (spot.id === 'pond') y = 0.073;
+      if (spot.id === 'gym') y = 0.063;
+      if (state.action === 'clean') {
+        x = i === 0 ? 1.26 : 5.08;
+        x += 0.17 * Math.sin(t);
+        z = -1.94;
+        yaw += 0.23 * Math.cos(t);
+      }
+      const arrival = clamp((performance.now() - state.entered) / 460, 0, 1);
+      const pop = spot.id === 'car' ? 0 : Math.sin(Math.PI * arrival);
+      actor.root.position.set(x, y + 0.19 * pop, z);
+      actor.root.rotation.y = yaw;
+      actor.root.scale.setScalar((1 + 0.07 * pop) * (spot.id === 'car' || action === 'sleep' ? 1 : 1.08));
+      actor.pose(action, t + i * (together ? 0.38 : 1.73), together, yaw);
+      actor.blob.visible = action !== 'sleep' && spot.id !== 'car';
+      actor.blob.position.set(x, y + 0.057, z + 0.04);
+      if (id === following && (Math.abs(x - focusX) > 0.025 || Math.abs(z - focusZ) > 0.025)) {
+        focusX = x;
+        focusZ = z;
+        aim();
+      }
+    }
+    if (viewChanged) {
+      cacheView?.();
+      viewChanged = false;
+    }
+    renderer.render(world, camera);
+  }
+  function actorPoint(id) {
+    const actor = actors[id].root;
+    if (!actor.visible) return null;
+    const { x, y, z } = actor.position;
+    return project(x, y + 2.06, z);
+  }
+  function locate(id) {
+    following = id;
+    zoom = 2.15;
+    aim();
+  }
+  resize();
+  function setWeather(value) {
+    weather = value;
+    if (lighting.setWeather(weather)) viewChanged = true;
+    syncTree();
+  }
+  function setTree(state) {
+    treeState = state;
+    syncTree();
+  }
+  function water() {
+    area?.tree?.water();
+  }
+  return {
+    open,
+    frame,
+    project,
+    actorPoint,
+    faces,
+    resize,
+    pan,
+    scale,
+    reset,
+    select,
+    locate,
+    setWeather,
+    setTree,
+    water
+  };
+}

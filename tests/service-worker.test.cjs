@@ -8,7 +8,7 @@ const app = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(app, 'sw.js'), 'utf8');
 const mime = name => name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
   : name.endsWith('.html') ? 'text/html' : name.endsWith('.webmanifest') ? 'application/manifest+json'
-    : name.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
+    : name.endsWith('.ttf') ? 'font/ttf' : name.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
 const urlKey = request => typeof request === 'string' ? request : request.url ?? request.href;
 
 function fixture(scope) {
@@ -93,18 +93,34 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     await f.event('install');
     assert.equal(f.state.skip, 0, 'install never skips waiting');
     const shell = f.stores.get(f.SHELL_CACHE);
-    for (const directory of ['js', 'css']) {
-      for (const name of fs.readdirSync(path.join(app, directory)).filter(name => name.endsWith('.' + directory))) {
+    for (const directory of ['js', 'css', 'game']) {
+      for (const name of fs.readdirSync(path.join(app, directory)).filter(name => /\.(js|css|ttf)$/.test(name))) {
         const url = new URL(directory + '/' + name, scope);
         assert.ok(shell.has(url.href), name + ' canonical module');
-        url.searchParams.set('v', f.VERSION);
-        assert.ok(shell.has(url.href), name + ' release-versioned module');
       }
+    }
+    for (const name of ['game/game.css', 'game/main.js', 'js/app.js']) {
+      assert.ok(shell.has(new URL(name + '?v=' + f.VERSION, scope).href), name + ' release-versioned module');
+    }
+    for (const name of ['js/catalog.js', 'js/state.js', 'js/audio.js', 'js/notes.js', 'js/db.js', 'css/style.css']) {
+      assert.ok(shell.has(new URL(name + '?v=' + f.VERSION, scope).href), name + ' shared classic dependency');
     }
     for (const name of ['firebase-app.js', 'firebase-firestore.js']) assert.ok(shell.has('https://www.gstatic.com/firebasejs/10.14.1/' + name));
     f.state.offline = true;
     const html = await (await f.request('?emulator=1', { mode: 'navigate' })).text();
     assert.ok(html.includes('Pocket Space'));
+    assert.ok(html.includes('id="scene"'));
+    assert.ok(html.includes('id="notesDrawer"'));
+    assert.ok(html.includes('id="gardenBar"'));
+    assert.ok((await f.request('game/bonsai.js')).ok);
+    assert.ok((await f.request('game/weather.js')).ok);
+    assert.equal(await (await f.request('index.html', { mode: 'navigate' })).text(), html);
+    const classic = await (await f.request('classic.html?tab=notes', { mode: 'navigate' })).text();
+    assert.ok(classic.includes('id="notesInput"'));
+    assert.ok(classic.includes('href="./"'));
+    assert.ok((await f.request('game/three.module.js')).ok);
+    assert.ok((await f.request('game/nunito.ttf')).ok);
+    assert.equal((await (await f.request('manifest.webmanifest')).json()).orientation, 'landscape');
     assert.ok((await (await f.request('js/audio.js')).text()).includes('AudioEngine'));
     assert.ok((await (await f.request('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')).text()).includes('cachedSDK'));
     assert.equal(f.state.skip, 0);
@@ -170,6 +186,21 @@ test('optional image cache failure does not prevent shell installation', async (
   optional.state.failImageCache = true;
   await optional.event('install');
   assert.ok(optional.stores.has(optional.SHELL_CACHE));
+});
+
+test('a blocked Firebase CDN does not prevent local play and is retried on reconnect', async () => {
+  const f = fixture('https://example.test/Lovers/');
+  const sdk = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+  f.state.failPath = '/firebase-app.js';
+  await f.event('install');
+  assert.equal(f.stores.get(f.SHELL_CACHE).has(sdk), false);
+  f.state.offline = true;
+  assert.ok((await f.request('game/main.js?v=' + f.VERSION)).ok);
+  f.state.failPath = null;
+  f.state.offline = false;
+  assert.ok((await f.request(sdk)).ok);
+  f.state.offline = true;
+  assert.ok((await f.request(sdk)).ok);
 });
 
 test('fetch deadline stays active after headers until the full body is read', { timeout: 2000 }, async () => {

@@ -10,7 +10,7 @@ service cloud.firestore {
         && (exists(roomPath()) ? get(roomPath()).data.revision + 1 == revision : revision == 1);
     }
     function validProfile(data, role) {
-      return data.id == role && data.currentActivity is string
+      return data.id == role && validActivity(role, data.currentActivity)
         && data.sessionVersion is int && data.sessionVersion >= 0
         && (data.lastActivityTimestamp == null || (data.lastActivityTimestamp is int
           && data.lastActivityTimestamp <= request.time.toMillis() + 120000))
@@ -26,8 +26,9 @@ service cloud.firestore {
         'home_cooking', 'home_eating', 'home_chores', 'home_bed_rot', 'home_gaming', 'home_nap',
         'work_locked_in', 'work_teaching', 'work_meeting', 'work_bored_staring', 'work_fake_working',
         'work_coffee_escape', 'work_counting_down', 'out_walking', 'out_running', 'out_gym', 'out_errand',
-        'out_going_to_school', 'out_heading_home', 'social_cafe', 'social_dining', 'travel_driving_long', 'travel_hometown']
-        || (role == 'ppa' && activity in ['home_play_with_cofi', 'travel_thailand'])
+        'out_lake', 'out_bench', 'out_going_to_school', 'out_heading_home', 'social_cafe', 'social_dining',
+        'travel_driving_long', 'travel_hometown']
+        || (role == 'ppa' && activity == 'home_play_with_cofi')
         || (role == 'tbv' && activity in ['home_french_studying', 'home_football']);
     }
     function validScheduleSlot(entry, anchor, slot, role) {
@@ -105,6 +106,14 @@ service cloud.firestore {
       return sameRoomWrite(room.revision)
         && data.diff(room.users[role]).affectedKeys().hasOnly(['waterToday', 'questsDone', 'lastActive']);
     }
+    function retiredTrip(before, after, role) {
+      return role == 'ppa' && before.currentActivity == 'travel_thailand'
+        && after.currentActivity == 'home_idle' && !after.explicitSession
+        && after.sessionVersion == before.sessionVersion + 1
+        && after.idleStartedAt == after.lastActivityTimestamp && after.nextRewardAt == null
+        && after.activitySchedule == repairedSchedule(before, role)
+        && (after.activitySchedule.size() == 0 || after.scheduleAnchorAt == before.scheduleAnchorAt);
+    }
     function validSessionChange(before, after, role) {
       let changed = after.diff(before).affectedKeys();
       return after.sessionVersion >= before.sessionVersion
@@ -114,7 +123,8 @@ service cloud.firestore {
                             'explicitSession', 'sessionVersion', 'lastActivityTimestamp', 'sessionId',
                             'activitySchedule', 'scheduleAnchorAt', 'scheduleVersion'])
           || roomAfter().actor == role
-          || scheduleMigration(before, after) || scheduleRecovery(before, after, role) || validAutomation(before, after));
+          || retiredTrip(before, after, role) || scheduleMigration(before, after)
+          || scheduleRecovery(before, after, role) || validAutomation(before, after));
     }
     function historyPreserved(before, after, liveDate) {
       let changes = after.diff(before);

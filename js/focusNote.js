@@ -1,4 +1,4 @@
-import { PocketDB } from "./db.js?v=pocket-ios-8";
+import { PocketDB } from "./db.js?v=pocket-3d-3";
 import { today } from "./gameTime.js";
 
 export function createFocusNote(currentProfile, canAct, openNotes) {

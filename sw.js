@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const VERSION = 'pocket-ios-8';
+const VERSION = 'pocket-3d-3';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
@@ -17,7 +17,11 @@ const IMAGE_LIMIT = 96;
 const SHELL_JS = ['app', 'audio', 'canvasRenderer', 'catalog', 'db', 'focusNote',
   'gameTime', 'notes', 'pwa', 'quests', 'state', 'timeline'].map(name => 'js/' + name + '.js');
 const SHELL_CSS = ['style', 'components', 'modals', 'notes', 'pwa'].map(name => 'css/' + name + '.css');
-const SHELL_FILES = ['index.html', 'manifest.webmanifest', ...SHELL_JS, ...SHELL_CSS,
+const GAME_JS = ['main', 'session', 'world', 'characters', 'places', 'park', 'home', 'garden', 'props',
+  'icons', 'notebook', 'atmosphere', 'lighting', 'weather', 'campsite', 'bonsai', 'treePanel',
+  'three.module', 'RoundedBoxGeometry'].map(name => 'game/' + name + '.js');
+const SHELL_FILES = ['index.html', 'classic.html', 'manifest.webmanifest', ...SHELL_JS, ...SHELL_CSS,
+  ...GAME_JS, 'game/game.css', 'game/notebook.css', 'game/nunito.ttf',
   'assets/icons/icon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   'assets/icons/apple-touch-icon.png', 'assets/sprites/fallback.png'];
 const OPTIONAL_IMAGES = ['assets/notes/ppa.png', 'assets/notes/tbv.png',
@@ -30,7 +34,7 @@ const shellPaths = new Set(SHELL_FILES.map(path => localURL(path).pathname));
 function localURL(path) { return new URL(path, SCOPE); }
 function inScope(url) { return url.origin === SCOPE.origin && url.pathname.startsWith(SCOPE.pathname); }
 function appNavigation(url) {
-  return inScope(url) && [SCOPE.pathname, localURL('index.html').pathname].includes(url.pathname);
+  return inScope(url) && [SCOPE.pathname, localURL('index.html').pathname, localURL('classic.html').pathname].includes(url.pathname);
 }
 function isFirebase(url) { return FIREBASE_MODULES.has(url.href); }
 function isImage(url) {
@@ -44,7 +48,7 @@ function isImage(url) {
     || /^assets\/icons\/(icon\.svg|icon-192\.png|icon-512\.png|apple-touch-icon\.png)$/.test(path);
 }
 function shellRequest(url) {
-  return inScope(url) && shellPaths.has(url.pathname) && url.pathname !== localURL('index.html').pathname;
+  return inScope(url) && shellPaths.has(url.pathname) && !appNavigation(url);
 }
 async function fetchWithTimeout(request, timeout) {
   const controller = new AbortController();
@@ -106,13 +110,7 @@ async function installShell() {
   for (const path of SHELL_FILES) {
     const url = localURL(path);
     queued.set(url.href, url);
-    if (/\.(js|css)$/.test(path)) {
-      const versioned = new URL(url);
-      versioned.searchParams.set('v', VERSION);
-      queued.set(versioned.href, versioned);
-    }
   }
-  for (const href of FIREBASE_MODULES) queued.set(href, new URL(href));
   // Build the complete import graph before publishing any cache. Imported query
   // strings are retained; v= is never ignored when choosing a script response.
   while (queued.size) {
@@ -140,6 +138,15 @@ async function installShell() {
     throw error;
   }
 }
+async function cacheFirebase(request) {
+  const response = await fetchWithTimeout(request, 7000);
+  if (executable(response, new URL(request.url))) {
+    try {
+      await (await caches.open(SHELL_CACHE)).put(request, response.clone());
+    } catch { /* A storage limit must not block a live connection. */ }
+  }
+  return response;
+}
 async function warmImages() {
   const cache = await caches.open(IMAGE_CACHE);
   await Promise.all(OPTIONAL_IMAGES.map(async path => {
@@ -150,7 +157,10 @@ async function warmImages() {
   }));
 }
 self.addEventListener('install', event => {
-  event.waitUntil(installShell().then(() => warmImages().catch(() => {})));
+  // Local play can boot even if the optional online SDK is unreachable.
+  event.waitUntil(installShell().then(() => Promise.allSettled([
+    warmImages(), ...Array.from(FIREBASE_MODULES, href => cacheFirebase(requestFor(new URL(href)))),
+  ])));
   // Deliberately no skipWaiting(): existing tabs keep their installed release.
 });
 self.addEventListener('activate', event => {
@@ -202,7 +212,8 @@ async function cachedShellResource(request) {
 }
 async function navigate(request, event) {
   let shell;
-  try { shell = await (await caches.open(SHELL_CACHE)).match(localURL('index.html').href); }
+  const page = new URL(request.url).pathname === localURL('classic.html').pathname ? 'classic.html' : 'index.html';
+  try { shell = await (await caches.open(SHELL_CACHE)).match(localURL(page).href); }
   catch { /* Storage can be purged/disabled independently of network access. */ }
   try {
     const response = await fetchWithTimeout(request, NAVIGATION_TIMEOUT);
@@ -241,7 +252,8 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate' && appNavigation(url)) {
     event.respondWith(navigate(request, event));
   } else if (isFirebase(url) || shellRequest(url)) {
-    event.respondWith(cachedShellResource(request).catch(() => null).then(response => response || fetch(request)));
+    event.respondWith(cachedShellResource(request).catch(() => null)
+      .then(response => response || (isFirebase(url) ? cacheFirebase(request) : fetch(request))));
   } else if (isImage(url)) {
     event.respondWith(imageResponse(request, event));
   }

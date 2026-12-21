@@ -2,14 +2,14 @@ import {
   ACTIVITY_GROUPS, ACTIVITY_TITLES, canSelectActivity, DAILY_QUESTS,
   STAGE_TARGETS, STAGE_DAILY_INCREASES, stageTarget, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_PROGRESSION_DAYS,
   DAILY_WATER_MAX_BY_PROFILE, DAILY_WATER_MAX, WATER_REWARDS, WATER_ACTIVITY_MINUTES,
-} from "./catalog.js?v=pocket-ios-8";
-import { AudioEngine } from "./audio.js";
-import { CanvasRenderer, AnimationManager } from "./canvasRenderer.js?v=pocket-ios-8";
-import { FocusState } from "./state.js?v=pocket-ios-8";
-import { Timeline } from "./timeline.js?v=pocket-ios-8";
-import { createQuestDrawer } from "./quests.js?v=pocket-ios-8";
-import { createNotesDrawer } from "./notes.js?v=pocket-ios-8";
-import { PocketDB } from "./db.js?v=pocket-ios-8";
+} from "./catalog.js?v=pocket-3d-3";
+import { AudioEngine } from "./audio.js?v=pocket-3d-3";
+import { CanvasRenderer, AnimationManager } from "./canvasRenderer.js?v=pocket-3d-3";
+import { FocusState } from "./state.js?v=pocket-3d-3";
+import { Timeline } from "./timeline.js?v=pocket-3d-3";
+import { createQuestDrawer } from "./quests.js?v=pocket-3d-3";
+import { createNotesDrawer } from "./notes.js?v=pocket-3d-3";
+import { PocketDB } from "./db.js?v=pocket-3d-3";
 import { offsetDay } from "./gameTime.js";
 
 const FocusUI = (() => {
@@ -633,9 +633,21 @@ const FocusUI = (() => {
     }, kind === "kiss" ? 3000 : 1200));
   }
 
+  const profileKey = "pocket-focus-profile";
+  function savedProfile() {
+    for (const store of ["sessionStorage", "localStorage"]) {
+      try {
+        const user = window[store].getItem(profileKey);
+        if (user === "ppa" || user === "tbv") return user;
+      } catch {}
+    }
+    return "ppa";
+  }
+
   function switchProfile(user) {
     profile = user;
-    try { sessionStorage.setItem("pocket-focus-profile", user); } catch {}
+    try { sessionStorage.setItem(profileKey, user); } catch {}
+    try { localStorage.setItem(profileKey, user); } catch {}
     ui.profileDialog.close();
     notes.profileChanged();
     render();
@@ -887,10 +899,11 @@ const FocusUI = (() => {
   }
 
   async function mount() {
-    try {
-      const chosen = sessionStorage.getItem("pocket-focus-profile");
-      if (chosen === "ppa" || chosen === "tbv") profile = chosen;
-    } catch {}
+    profile = savedProfile();
+    try { sessionStorage.setItem(profileKey, profile); } catch {}
+    window.addEventListener("pageshow", event => {
+      if (event.persisted && savedProfile() !== profile) switchProfile(savedProfile());
+    });
     lastDay = FocusState.today();
     renderPlantRules();
     buildDock();

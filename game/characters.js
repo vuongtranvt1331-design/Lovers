@@ -1,0 +1,658 @@
+import * as THREE from './three.module.js';
+
+// Local +Z is forward. One mesh per moving part, including its trim and details.
+const fabric = new THREE.MeshLambertMaterial({vertexColors: true});
+const sphere = new THREE.SphereGeometry(1, 12, 9);
+const cube = new THREE.BoxGeometry();
+const sides = [-1, 1];
+const down = new THREE.Vector3(0, -1, 0);
+const ink = 0x39222b;
+const cream = 0xfff7dc;
+const { sin, cos, PI } = Math;
+
+function joint(parent, x = 0, y = 0, z = 0) {
+  const node = new THREE.Group();
+  node.position.set(x, y, z);
+  parent.add(node);
+  return node;
+}
+
+// Batch the small shapes in bone space once, keeping an indexed, colored mesh.
+function part(parent, paint) {
+  const positions = [], normals = [], colors = [], indices = [];
+  const point = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
+  const normal = new THREE.Matrix3();
+  const tint = new THREE.Color();
+
+  function add(shape, color, x = 0, y = 0, z = 0, w = 1, h = 1, d = 1, rx = 0, ry = 0, rz = 0) {
+    matrix.makeRotationFromEuler(new THREE.Euler(rx, ry, rz));
+    matrix.scale(point.set(w, h, d)).setPosition(x, y, z);
+    normal.getNormalMatrix(matrix);
+    tint.set(color);
+    const offset = positions.length / 3;
+    const attributes = shape.attributes;
+    for (let i = 0; i < attributes.position.count; i++) {
+      point.fromBufferAttribute(attributes.position, i).applyMatrix4(matrix);
+      positions.push(point.x, point.y, point.z);
+      point.fromBufferAttribute(attributes.normal, i).applyNormalMatrix(normal);
+      normals.push(point.x, point.y, point.z);
+      colors.push(tint.r, tint.g, tint.b);
+    }
+    for (const index of shape.index.array) indices.push(offset + index);
+  }
+
+  function line(color, radius, path, taper = false) {
+    const guide = new THREE.CatmullRomCurve3(path.map(p => new THREE.Vector3(...p)));
+    const segments = Math.max(4, (path.length - 1) * 3);
+    const profile = 7;
+    const tube = new THREE.TubeGeometry(guide, segments, radius, profile);
+    if (taper) {
+      const vertices = tube.attributes.position;
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const center = guide.getPointAt(t);
+        const scale = .035 + Math.pow(sin(PI * t), .55);
+        for (let j = 0; j <= profile; j++) {
+          const k = i * (profile + 1) + j;
+          point.fromBufferAttribute(vertices, k).sub(center).multiplyScalar(scale).add(center);
+          vertices.setXYZ(k, point.x, point.y, point.z);
+        }
+      }
+      tube.computeVertexNormals();
+    }
+    add(tube, color);
+  }
+
+  paint({
+    add, line,
+    box: (...args) => add(cube, ...args),
+    ball: (...args) => add(sphere, ...args),
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  const mesh = new THREE.Mesh(geometry, fabric);
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function hair({add, ball, line}, ppa) {
+  const base = ppa ? 0x782038 : 0x272331;
+  const strand = ppa ? 0xa22c4a : 0x36303a;
+  const glint = ppa ? 0xbf4051 : 0x46414b;
+  const dark = ppa ? 0x5e1c34 : 0x211f28;
+  ball(dark, 0, .028, -.108, .427, .422, .361);
+  add(new THREE.SphereGeometry(1, 20, 10, 0, PI * 2, 0, 1.32),
+    base, 0, .018, -.012, .442, .445, .415);
+
+  for (const s of sides) {
+    if (ppa) {
+      // Cascading waves around the shoulders and the back of the neck.
+      for (let i = 0; i < 4; i++) {
+        const angle = i * .45;
+        const x = s * cos(angle), z = -sin(angle);
+        line(i % 2 ? base : dark, .125, [
+          [x * .19, .38, z * .22], [x * .36, .14, z * .35],
+          [x * .4, -.09, z * .37], [x * .34, -.29, z * .33],
+          [x * .42, -.43, z * .36], [x * .34, -.585, z * .34],
+        ], true);
+      }
+      line(strand, .098, [
+        [s * .21, .333, .13], [s * .371, .135, .177],
+        [s * .41, -.045, .177], [s * .353, -.2, .188],
+        [s * .41, -.335, .135], [s * .317, -.473, .13],
+      ], true);
+      line(base, .08, [
+        [s * .36, .186, .093], [s * .481, .025, .029],
+        [s * .422, -.16, .041], [s * .5, -.332, -.016],
+        [s * .37, -.495, -.071],
+      ], true);
+    } else {
+      ball(dark, s * .353, .078, .01, .085, .213, .201);
+      line(base, .102, [
+        [s * .062, .421, -.005], [s * .3, .31, -.05], [s * .385, .115, -.1],
+        [s * .325, -.092, -.218],
+      ], true);
+    }
+    // The front and crown share one parting line. Individual locks are tapered.
+    for (let i = 0; i < 4; i++) {
+      const z = .25 - i * .139;
+      const arch = .445 - z * z * .91;
+      line(i % 2 ? base : strand, .092, [
+        [s * .018, arch - .016, z], [s * .171, arch + .002, z],
+        [s * .326, arch * .67, z], [s * .41, .031, z * .74],
+      ], true);
+    }
+    line(strand, .086, [
+      [s * .055, .327, .119], [s * .097, .311, .29],
+      [s * .233, .234, .31], [s * .332, .116, .248],
+      [s * .381, .009, .171],
+    ], true);
+    line(glint, .017, [
+      [s * .11, .366, .326], [s * .169, .34, .35], [s * .25, .294, .361],
+    ], true);
+    if (!ppa) {
+      line(base, .049, [
+        [s * .116, .35, .247], [s * .074, .265, .325],
+        [s * .143, .194, .335], [s * .223, .117, .291],
+      ], true);
+    }
+  }
+}
+
+function makeHead(node, ppa, skin) {
+  const face = joint(node, 0, .764);
+  part(face, brush => {
+    const {add, ball, line} = brush;
+    add(new THREE.SphereGeometry(1, 24, 16), skin, 0, 0, 0, .392, .363, .366);
+    hair(brush, ppa);
+    for (const s of sides) {
+      ball(skin, s * .372, -.076, .028, .067, .081, .058);
+      ball(0xf39683, s * .384, -.075, .076, .033, .047, .012);
+      ball(0xf58c88, s * .21, -.132, .284, .054, .023, .011, .34, s * .55);
+      line(ink, .015, [
+        [s * .078, .076, .353], [s * .143, .096, .33], [s * .204, .08, .298],
+      ], true);
+      if (ppa) {
+        add(new THREE.TorusGeometry(.135, .015, 6, 24), ink, s * .161, -.035, .37, 1, 1, 1, 0, s * .17);
+        line(ink, .012, [[s * .289, -.012, .344], [s * .354, .008, .18]]);
+      }
+    }
+    if (ppa) line(ink, .013, [[-.029, -.02, .394], [0, -.008, .397], [.029, -.02, .394]]);
+    ball(ppa ? 0xf8a987 : 0xe49273, 0, -.089, .354, .018, .013, .01);
+    line(0x8d3d3b, .012, [[-.062, -.172, .317], [0, -.196, .31], [.062, -.172, .317]]);
+  });
+  const eyes = joint(face, 0, -.037);
+  part(eyes, ({ball}) => {
+    for (const s of sides) {
+      ball(0x301e25, s * .145, 0, .338, .047, .065, .024, 0, s * .34);
+      ball(0x814939, s * .145, -.028, .356, .031, .026, .006, 0, s * .34);
+      ball(0xffffff, s * .145 - .012, .025, .36, .015, .017, .009);
+    }
+  });
+  const lids = part(face, ({line}) => {
+    for (const s of sides) {
+      line(ink, .012, [[s * .091, -.033, .362], [s * .148, -.058, .339], [s * .205, -.033, .313]]);
+    }
+  });
+  return {face, eyes, lids};
+}
+
+function outfit(node, ppa, skin, jacket, denim, sport, cheering = false) {
+  return part(node, ({add, ball, box, line}) => {
+    const shirt = cheering ? 0xda2a36 : sport ? 0xfffaf0 : ppa ? cream : 0x393443;
+    const seam = ppa ? 0x355574 : 0x525565;
+    const waist = sport && !cheering ? 0xc69e74 : denim;
+    ball(waist, 0, .02, 0, .194, .109, .141);
+    ball(skin, 0, .439, 0, .102, .092, .1);
+    add(new THREE.CylinderGeometry(.174, .202, .364, 16), shirt, 0, .225, 0, 1, 1, .81);
+    ball(shirt, 0, .386, 0, .179, .06, .141);
+    if (cheering) {
+      add(new THREE.TorusGeometry(.096, .019, 5, 16), cream, 0, .423, 0, 1, 1, 1, PI / 2);
+      box(0xffdf8d, .083, .302, .136, .065, .078, .018);
+      box(0xd9212d, .083, .302, .145, .047, .046, .009);
+      box(cream, 0, .218, .152, .178, .035, .015);
+      return;
+    }
+    if (sport) {
+      add(new THREE.TorusGeometry(.096, .019, 5, 16), 0xc82f35, 0, .423, 0, 1, 1, 1, PI / 2);
+      box(0xbd3234, .083, .302, .136, .065, .078, .018);
+      box(0xffcf4a, .083, .305, .146, .065, .027, .004);
+      return;
+    }
+    if (ppa) {
+      for (let i = 0; i < 4; i++) {
+        box(0x393546, 0, .089 + i * .083, .16 - i * .005, .183, .037, .012);
+      }
+    }
+    for (const s of sides) {
+      ball(jacket, s * .147, .235, -.007, .099, .22, .167);
+      box(jacket, s * .153, .209, 0, .125, .35, .294);
+      box(seam, s * .087, .205, .153, .017, .348, .013);
+      box(seam, s * .151, .055, .148, .14, .035, .022);
+      box(ppa ? 0x88b6d7 : 0xabb0bd, s * .111, .359, .151, .094, .131, .029, 0, 0, -s * .43);
+      box(seam, s * .155, .228, .154, .098, .025, .016);
+      ball(0xf5c778, s * .156, .214, .169, .011, .011, .008);
+      line(seam, .009, [[s * .111, .086, -.151], [s * .102, .343, -.153]]);
+    }
+    box(jacket, 0, .219, -.135, .305, .339, .051);
+    box(seam, 0, .26, -.162, .303, .018, .013);
+  });
+}
+
+function limbs(body, hips, ppa, jacket, skin, denim, s) {
+  const shoulder = new THREE.Vector3(s * .211, .362, 0);
+  const elbow = new THREE.Vector3();
+  const hand = new THREE.Vector3();
+  const direction = new THREE.Vector3();
+  const upper = part(body, ({ball}) => ball(jacket, 0, -.45, 0, .092, .75, .093));
+  const lower = part(body, ({ball, add}) => {
+    ball(jacket, 0, -.394, 0, .088, .79, .087);
+    add(new THREE.CylinderGeometry(.092, .084, .187, 12), ppa ? 0x98c5e0 : 0xb5b7c2, 0, -.701, 0);
+  });
+  const tee = part(body, ({ball, add}) => {
+    ball(0xfdf8f0, 0, -.33, 0, .098, .649, .094);
+    add(new THREE.CylinderGeometry(.092, .085, .18, 12), 0xc93435, 0, -.7, 0);
+    add(new THREE.CylinderGeometry(.091, .087, .069, 12), 0xffcc45, 0, -.706, 0);
+  });
+  const forearm = part(body, ({ball}) => ball(skin, 0, -.34, 0, .067, .75, .066));
+  const fist = part(body, ({ball}) => {
+    ball(skin, 0, 0, 0, .073, .077, .076);
+    ball(skin, -s * .047, .016, .038, .035, .04, .04);
+  });
+
+  const thigh = joint(hips, s * .106);
+  const knee = joint(thigh, 0, -.219);
+  const ankle = joint(knee, 0, -.221);
+  const trousers = part(thigh, ({ball}) => ball(denim, 0, -.098, 0, .104, .168, .115));
+  const shorts = part(thigh, ({ball, add}) => {
+    ball(0xd4b996, 0, -.083, 0, .109, .142, .116);
+    add(new THREE.CylinderGeometry(.105, .103, .042, 12), 0xab895e, 0, -.164, 0);
+  });
+  const shin = part(knee, ({ball, add}) => {
+    ball(denim, 0, -.072, 0, .094, .151, .104);
+    add(new THREE.CylinderGeometry(.092, .09, .041, 12), ppa ? 0x545368 : 0x72829d, 0, -.135, 0);
+  });
+  const calf = part(knee, ({ball}) => ball(skin, 0, -.051, 0, .071, .14, .085));
+  const shoe = (slide) => part(ankle, ({ball, box}) => {
+    const sole = slide ? 0x9f4864 : cream;
+    ball(cream, 0, .021, 0, .075, .115, .076);
+    ball(sole, 0, -.081, .044, .101, .03, .164);
+    ball(slide ? cream : 0x35374a, 0, -.043, .053, .096, .065, .151);
+    if (slide) {
+      ball(0xff83aa, 0, -.035, .079, .106, .077, .072);
+    } else {
+      box(cream, 0, .015, .078, .117, .022, .032);
+      box(cream, 0, .005, .121, .108, .021, .022);
+    }
+  });
+  const casual = shoe(!ppa);
+  const sneakers = ppa ? casual : shoe(false);
+
+  function segment(mesh, from, to) {
+    direction.subVectors(to, from);
+    mesh.position.copy(from);
+    mesh.scale.y = direction.length();
+    mesh.quaternion.setFromUnitVectors(down, direction.normalize());
+  }
+
+  function arm(x, y, z, sport = false, elbowTarget = null) {
+    hand.set(x, y, z);
+    elbow.lerpVectors(shoulder, hand, .5);
+    // Tuck the elbow back as the hand rises toward the face.
+    const bend = Math.sqrt(Math.max(0, .063 - .25 * shoulder.distanceToSquared(hand)));
+    elbow.x += s * bend * .45;
+    elbow.y -= bend * .75;
+    elbow.z -= bend * .5;
+    if (elbowTarget) elbow.copy(elbowTarget);
+    upper.visible = lower.visible = !sport;
+    tee.visible = forearm.visible = sport;
+    segment(sport ? tee : upper, shoulder, elbow);
+    segment(sport ? forearm : lower, elbow, hand);
+    fist.position.copy(hand);
+  }
+
+  function leg(hip, bend, toe, sport, spread = 0) {
+    trousers.visible = shin.visible = !sport;
+    shorts.visible = calf.visible = sport;
+    casual.visible = !sport;
+    sneakers.visible = sport || ppa;
+    thigh.rotation.set(hip, s * spread, 0, 'YXZ');
+    knee.rotation.x = bend;
+    ankle.rotation.set(toe - hip - bend, -s * spread, 0);
+  }
+  return {arm, leg, hand};
+}
+
+function makeCofi(body) {
+  const fur = 0x513b38;
+  const cat = part(body, ({add, ball, line}) => {
+    ball(fur, 0, -.026, -.01, .186, .143, .149);
+    ball(cream, 0, -.047, .078, .117, .109, .101);
+    ball(cream, 0, .111, .05, .189, .151, .138);
+    for (const s of sides) {
+      ball(cream, s * .092, -.106, .112, .069, .054, .071);
+      add(new THREE.ConeGeometry(.082, .181, 4), fur, s * .12, .238, .045, 1, 1, 1, .11, 0, -.21 * s);
+      add(new THREE.ConeGeometry(.047, .108, 4), 0xff9d8a, s * .12, .251, .077, 1, 1, 1, .11, 0, -.21 * s);
+      ball(fur, s * .103, .169, .047, .091, .105, .13, 0, 0, -s * .38);
+      ball(0x281a24, s * .074, .107, .18, .018, .025, .017);
+      line(fur, .005, [[s * .101, .073, .178], [s * .212, .086, .151]]);
+    }
+    ball(0xe47977, 0, .075, .182, .02, .013, .014);
+  });
+  const tail = part(body, ({line, ball}) => {
+    line(fur, .038, [[0, 0, 0], [-.116, -.039, .022], [-.2, .083, .028], [-.267, .154, .063]]);
+    ball(cream, -.268, .151, .064, .041, .042, .041);
+  });
+  return [cat, tail];
+}
+
+function accessories(body, ppa) {
+  const book = part(body, ({box}) => {
+    for (const s of sides) {
+      box(0x258f8d, s * .104, -.025, 0, .222, .033, .257, .45, 0, s * .19);
+      box(cream, s * .106, 0, .013, .208, .035, .243, .45, 0, s * .19);
+      for (let i = 0; i < 3; i++) {
+        box(0xa28668, s * .108, .032 - i * .022, -.007 + i * .044, .134, .005, .01, .45, 0, s * .19);
+      }
+    }
+  });
+  const pan = part(body, ({line, ball}) => {
+    line(0xab5f2c, .023, [[0, .052, -.016], [.048, -.102, .065], [.097, -.198, .146]]);
+    ball(0xc37744, .1, -.195, .145, .049, .023, .073, .48);
+  });
+  const spoon = part(body, ({ball, line}) => {
+    line(0x7f4423, .013, [[-.062, 0, 0], [.12, .016, 0]]);
+    ball(0xe9853c, .114, .028, 0, .054, .023, .039);
+  });
+  const bowl = part(body, ({add, ball}) => {
+    add(new THREE.CylinderGeometry(.116, .062, .093, 16), cream);
+    ball(0xffae39, 0, .046, 0, .103, .02, .103);
+    ball(0x5ca856, -.053, .059, 0, .03, .013, .036);
+    ball(0xec543b, .018, .062, .016, .035, .024, .032);
+  });
+  const pointer = part(body, ({line, ball}) => {
+    line(0x9a5636, .014, [[-.038, -.04, -.032], [.306, .338, .141]]);
+    ball(0xf26447, .306, .338, .141, .038, .038, .038);
+  });
+  const brush = part(body, ({line, ball}) => {
+    line(0x55d5d1, .017, [[.07, -.062, .037], [-.142, .068, -.051]]);
+    ball(cream, -.142, .068, -.051, .054, .033, .037);
+  });
+  const broom = part(body, ({line, box}) => {
+    line(0xb56a38, .024, [[0, .39, -.055], [0, -.762, .15]]);
+    box(0x368e83, 0, -.76, .15, .398, .068, .109);
+    box(0xffdd83, 0, -.819, .15, .401, .095, .125);
+  });
+  const pad = part(body, ({ball, box}) => {
+    box(0x37394e, 0, 0, 0, .346, .078, .148);
+    ball(0x49cdcd, -.101, .044, 0, .04, .017, .038);
+    ball(0xff8364, .106, .044, 0, .031, .017, .029);
+  });
+  const weights = sides.map(() => part(body, ({box, add}) => {
+    box(0x455477, 0, 0, 0, .257, .039, .039);
+    for (const s of sides) {
+      add(new THREE.CylinderGeometry(.087, .087, .067, 8), ppa ? 0xec7090 : 0x386099,
+        s * .114, 0, 0, 1, 1, 1, 0, 0, PI / 2);
+    }
+  }));
+  const can = part(body, ({add, line}) => {
+    add(new THREE.CylinderGeometry(.153, .138, .228, 13), 0x349c9d);
+    line(0x216e76, .026, [[-.126, .012, 0], [-.22, .11, 0], [0, .185, 0], [.163, .07, 0]]);
+    line(0x349c9d, .038, [[0, -.07, .129], [0, -.023, .262], [0, .051, .415]]);
+    add(new THREE.CylinderGeometry(.073, .038, .063, 11), 0xfebb51, 0, .052, .415, 1, 1, 1, 1.17);
+  });
+  const drops = sides.map(() => part(body, ({ball}) => {
+    ball(0x4dc4ed, 0, 0, 0, .026, .051, .026);
+  }));
+  const phone = part(body, ({box, ball}) => {
+    box(ppa ? 0xdf6e8f : 0x2c4d72, 0, 0, 0, .145, .231, .035);
+    box(0xa2ecff, 0, 0, -.019, .132, .203, .009);
+    ball(ink, .039, .078, .021, .021, .021, .009);
+  });
+  const coffee = part(body, ({add}) => {
+    const glaze = ppa ? 0xffada0 : 0x48b0a7;
+    add(new THREE.CylinderGeometry(.098, .079, .158, 18), glaze);
+    add(new THREE.CylinderGeometry(.085, .085, .006, 18), 0x713e23, 0, .079, 0);
+    add(new THREE.TorusGeometry(.055, .016, 6, 14), glaze, .09, 0, 0);
+  });
+  const pen = part(body, ({line, ball}) => {
+    line(0x273955, .013, [[-.12, 0, 0], [.131, 0, 0]]);
+    ball(0xf0bb6c, -.125, 0, 0, .022, .013, .013);
+  });
+  return {read: [book], cook: [pan], eat: [spoon, bowl], teach: [pointer], wash: [brush],
+    clean: [broom], play: [pad], exercise: weights, water: [can, ...drops],
+    phone: [phone], coffee: [coffee], bored: [pen], cofi: makeCofi(body)};
+}
+
+const seatedActions = new Set([
+  'sit', 'read', 'type', 'eat', 'play', 'phone', 'coffee', 'bored', 'football', 'cofi',
+]);
+
+export function createCharacter(id) {
+  const ppa = id.toUpperCase() === 'PPA';
+  const skin = ppa ? 0xffc39f : 0xf3aa7d;
+  const jacket = ppa ? 0x638eb6 : 0x92949c;
+  const denim = ppa ? 0x393a52 : 0x475d7d;
+  const root = new THREE.Group();
+  root.name = id;
+  const hips = joint(root);
+  const body = joint(hips);
+  const clothes = outfit(body, ppa, skin, jacket, denim, false);
+  const kit = ppa ? null : outfit(body, ppa, skin, jacket, denim, true);
+  const jersey = ppa ? null : outfit(body, false, skin, jacket, denim, true, true);
+  const {face, eyes, lids} = makeHead(body, ppa, skin);
+  const [left, right] = sides.map(s => limbs(body, hips, ppa, jacket, skin, denim, s));
+  const items = accessories(body, ppa);
+  const inverseTorso = new THREE.Quaternion();
+  const grip = new THREE.Vector3();
+  const elbow = new THREE.Vector3();
+  let previous;
+
+  // The rear saddle is 0.55 behind the front saddle and 0.045 higher. All contact
+  // points are expressed in seat space, then transformed back to the torso.
+  function scooterPose(passenger, t, yaw) {
+    const sway = .014 * sin(3.2 * t);
+    const glance = -sin(yaw);
+    hips.position.set(0, passenger ? .815 : .77, passenger ? .197 : -.013);
+    body.rotation.set(passenger ? .288 : .333, 0, sway + (passenger ? .113 : -.038));
+    inverseTorso.copy(body.quaternion).invert();
+    // Ease the oversized chibi heads apart while keeping the neck on the collar.
+    clothes.scale.z = 1.097;
+    face.scale.setScalar(.799);
+    if (passenger) {
+      face.position.set(-.17, .684, -.184);
+      face.rotation.set(-.447, .664 * glance - .13 + .049 * sin(t * 1.6), -.153);
+    } else {
+      face.position.set(.077, .768, .067);
+      face.rotation.set(-.589 + sway, .304 * glance + .032 * sin(t * 1.63), sway);
+    }
+    for (const s of sides) {
+      const limb = s === -1 ? left : right;
+      if (passenger) {
+        limb.leg(-1.131, 1.149, 0, false, 1.31);
+        grip.set(s * .207, .904 + .012 * s, .701);
+        elbow.set(s * .299, .955 + .009 * s, .448);
+      } else {
+        limb.leg(-1.257, .902, 0, false, .419);
+        grip.set(s * .345, 1.085, .445);
+        elbow.set(s * .334, 1.038, .23);
+      }
+      elbow.sub(hips.position).sub(body.position).applyQuaternion(inverseTorso);
+      grip.sub(hips.position).sub(body.position).applyQuaternion(inverseTorso);
+      limb.arm(grip.x, grip.y, grip.z, false, elbow);
+    }
+  }
+
+  function pose(action, t, paired = false, yaw = root.rotation.y) {
+    if (previous !== action) {
+      for (const [key, props] of Object.entries(items)) {
+        for (const prop of props) prop.visible = key === action;
+      }
+      previous = action;
+    }
+    const phase = t + (ppa ? 0 : 1.37);
+    const breath = sin(phase * 2.44);
+    const nod = sin(phase * 3.9);
+    const sleeping = action === 'sleep';
+    const seated = seatedActions.has(action);
+    const running = action === 'run';
+    const moving = running || action === 'walk';
+    const cheering = action === 'football' && !ppa;
+    const sport = (running || cheering) && !ppa;
+    const stride = phase * (running ? 10 : 7.1);
+    const swing = sin(stride);
+    const strideAngle = swing * (running ? .81 : .54);
+    // Match hip height to the planted foot while walking. Running adds a flight phase.
+    const strideHeight = running ? .538 + .046 * swing * swing : .111 + .44 * cos(strideAngle);
+    const look = paired ? Math.pow(Math.max(0, sin(t * 1.37)), 3) : 0;
+    const page = action === 'read' || action === 'type' || action === 'phone' || action === 'cofi';
+    clothes.visible = !sport;
+    if (kit) {
+      kit.visible = running;
+      jersey.visible = cheering;
+    }
+    hips.rotation.x = sleeping ? -PI / 2 : 0;
+    hips.position.set(0, sleeping ? .98 : seated ? .57 : moving ? strideHeight : .551, sleeping ? .337 : 0);
+    body.position.y = .009 * breath;
+    body.rotation.set(running ? .178 : action === 'type' ? .078 : 0, moving ? .13 * swing : 0,
+      moving ? .049 * swing : .012 * nod);
+    face.position.set(0, .764, 0);
+    face.scale.setScalar(1);
+    clothes.scale.z = 1;
+    face.rotation.set(
+      sleeping ? .035 : page ? .134 + .029 * nod : action === 'cook' ? .082 : -.244 + .033 * breath,
+      sleeping ? .11 : .089 * sin(phase * 1.53) + (ppa ? .48 : -.48) * look,
+      sleeping ? 0 : .041 * nod + .076 * look,
+    );
+    lids.visible = sleeping || phase % 3.69 > 3.55;
+    eyes.visible = !lids.visible;
+
+    if (action === 'scooter' || action === 'hugRide') {
+      scooterPose(action === 'hugRide', t, yaw);
+      return;
+    }
+
+    for (const s of sides) {
+      const limb = s === -1 ? left : right;
+      if (moving) {
+        const knee = Math.max(0, -s * cos(stride)) * (running ? 1.29 : .94);
+        limb.leg(s * strideAngle - knee * .5, knee, knee * .29, sport);
+        limb.arm(s * .278, (running ? .211 : -.041) + s * .097 * swing,
+          (running ? .149 : .033) + s * .287 * swing, sport);
+      } else {
+        limb.leg(seated ? -PI / 2 : 0, seated ? 1.51 : 0, 0, false);
+        limb.arm(s * .282, .016 + .012 * breath, seated ? .192 : .081, false);
+      }
+    }
+
+    switch (action) {
+      case 'sleep':
+        left.arm(-.089, .144, .215);
+        right.arm(.068, .131, .228);
+        break;
+      case 'read': {
+        const y = .306 + .015 * breath;
+        left.arm(-.194, y, .378);
+        right.arm(.194, y, .378);
+        items.read[0].position.set(0, y, .416);
+        break;
+      }
+      case 'type':
+        left.arm(-.155, .295 + .029 * sin(phase * 16), .466 + .033 * nod);
+        right.arm(.152, .298 + .027 * cos(phase * 14), .465 - .039 * nod);
+        break;
+      case 'cook': {
+        const stir = phase * 4.7;
+        left.arm(-.114 + .09 * cos(stir), .475 + .024 * nod, .412 + .072 * sin(stir));
+        right.arm(.235, .331, .401);
+        items.cook[0].position.copy(left.hand);
+        items.cook[0].rotation.y = .23 * cos(stir);
+        break;
+      }
+      case 'eat': {
+        const bite = .5 + .5 * sin(phase * 3);
+        left.arm(-.095, .367 + .21 * bite, .418 - .019 * bite);
+        right.arm(.171, .299, .432);
+        face.rotation.x = .072 * bite;
+        items.eat[0].position.copy(left.hand);
+        items.eat[1].position.set(.046, .309, .444);
+        break;
+      }
+      case 'teach':
+        right.arm(.33, .382 + .164 * nod, .378);
+        items.teach[0].position.copy(right.hand);
+        items.teach[0].rotation.y = .418 * breath;
+        break;
+      case 'wash':
+        face.rotation.x = 0;
+        right.arm(.151 + .049 * sin(phase * 15), .547, .396);
+        items.wash[0].position.copy(right.hand);
+        break;
+      case 'clean':
+        left.arm(-.138 + .23 * nod, .168, .401);
+        right.arm(-.138 + .23 * nod, .316, .381);
+        items.clean[0].position.set(right.hand.x, .316, .38);
+        break;
+      case 'chat':
+        right.arm(.347, .387 + .148 * nod, .215);
+        face.rotation.x += .137 * nod;
+        break;
+      case 'exercise':
+        for (const s of sides) {
+          const limb = s === -1 ? left : right;
+          limb.arm(s * .352, .163 + .263 * breath, .142 + .16 * Math.abs(cos(phase * 2.44)));
+          items.exercise[s === -1 ? 0 : 1].position.copy(limb.hand);
+        }
+        break;
+      case 'play':
+        left.arm(-.162, .19 + .017 * nod, .318);
+        right.arm(.162, .19 - .017 * nod, .318);
+        items.play[0].position.set(0, .19, .344);
+        items.play[0].rotation.z = -.114 * nod;
+        break;
+      case 'phone':
+        left.arm(-.102, .276, .372);
+        right.arm(.091, .267 + .025 * nod, .367);
+        items.phone[0].position.set(0, .321, .384);
+        items.phone[0].rotation.x = .554;
+        break;
+      case 'coffee': {
+        const sip = Math.max(0, breath);
+        const mug = items.coffee[0];
+        mug.position.set(.058, .325 + sip * .23, .423);
+        mug.rotation.x = -.532 * sip;
+        left.arm(-.051, mug.position.y - .033, .422);
+        right.arm(.181, mug.position.y, .411);
+        face.rotation.x = -.077 * sip;
+        break;
+      }
+      case 'bored':
+        face.rotation.set(.084, .092, .227 + .037 * breath);
+        left.arm(-.254, .531, .212);
+        right.arm(.191, .286, .408);
+        items.bored[0].position.copy(right.hand);
+        items.bored[0].rotation.y = phase * 4.45;
+        break;
+      case 'football': {
+        const goal = Math.pow(.5 + .5 * breath, 2);
+        body.position.y += goal * .047;
+        face.rotation.x = -.072 - .29 * goal;
+        for (const s of sides) {
+          const limb = s === -1 ? left : right;
+          limb.arm(s * (.294 + .16 * goal), .153 + .609 * goal, .32 - .152 * goal, cheering);
+        }
+        break;
+      }
+      case 'cofi': {
+        const [cat, tail] = items.cofi;
+        cat.position.set(0, .211 + .012 * breath, .347);
+        cat.rotation.z = .058 * nod;
+        tail.position.set(-.101, .164, .342);
+        tail.rotation.y = .621 * nod;
+        left.arm(-.171, .176, .311);
+        right.arm(.026 + .089 * nod, .457 + .022 * breath, .418);
+        break;
+      }
+      case 'water': {
+        const [can, first, second] = items.water;
+        can.position.set(0, .198, .422);
+        can.rotation.x = .58 + .099 * breath;
+        left.arm(-.158, .287, .479);
+        right.arm(.137, .267, .463);
+        first.position.set(-.042, -.033 - (phase * 1.54 % .49), .797);
+        second.position.set(.042, -.036 - ((phase * 1.54 + .25) % .49), .85);
+        break;
+      }
+      case 'idle':
+        if (look > 0) right.arm(.28 + .128 * look, .018 + .537 * look, .087 + .109 * look);
+        break;
+    }
+  }
+  pose('idle', 0);
+  return {root, pose};
+}

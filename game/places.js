@@ -1,0 +1,688 @@
+import * as THREE from './three.module.js';
+import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
+
+const cream = 0xfff0cb, porcelain = 0xfff9ef, ink = 0x34445c;
+const oak = 0xd88950, honey = 0xf5ba69, walnut = 0x884933;
+const pink = 0xff8b9b, gold = 0xffc548, jade = 0x288c7a, sky = 0x8adbe1;
+const books = [0x4999ba, 0xef7958, 0x5cb78b, 0xf6c558, 0x91669b, 0xf09199];
+const tau = Math.PI * 2;
+
+// Geometry and material caches belong to a single scene so a discarded scene can be freed.
+export function workshop() {
+  const root = new THREE.Group();
+  const materials = new Map();
+  const cube = new THREE.BoxGeometry();
+  const cylinder = new THREE.CylinderGeometry(1, 1, 1, 12);
+  const sphere = new THREE.SphereGeometry(1, 10, 7);
+  const bush = new THREE.DodecahedronGeometry(1, 0);
+  const up = new THREE.Vector3(0, 1, 0);
+
+  function shape(geometry, color, x, y, z, w, h, d, parent = root) {
+    if (!materials.has(color)) {
+      materials.set(color, new THREE.MeshStandardMaterial({color, roughness: .86}));
+    }
+    const mesh = new THREE.Mesh(geometry, materials.get(color));
+    mesh.position.set(x, y, z);
+    mesh.scale.set(w, h, d);
+    mesh.castShadow = mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+  const box = (...args) => shape(cube, ...args);
+  function rounded(color, x, y, z, w, h, d, radius) {
+    const geometry = new RoundedBoxGeometry(w, h, d, 1, radius);
+    return shape(geometry, color, x, y, z, 1, 1, 1);
+  }
+  const ball = (...args) => shape(sphere, ...args);
+  const tuft = (...args) => shape(bush, ...args);
+  const disk = (color, x, y, z, r, h, parent) => shape(cylinder, color, x, y, z, r, h, r, parent);
+  function rod(color, a, b, r) {
+    const delta = new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
+    const center = new THREE.Vector3(...a).addScaledVector(delta, .5);
+    const beam = disk(color, center.x, center.y, center.z, r, delta.length());
+    beam.quaternion.setFromUnitVectors(up, delta.normalize());
+    return beam;
+  }
+  function plant(x, y, z, size = 1, color = 0xe97948) {
+    disk(color, x, y + size * .18, z, .21 * size, .36 * size);
+    disk(color, x, y + size * .35, z, .25 * size, .095 * size);
+    disk(0x794835, x, y + size * .4, z, .21 * size, .025 * size);
+    for (let i = 0; i < 7; i++) {
+      const angle = i * 2.4;
+      const leaf = ball([0x338862, 0x72bf54, 0x4ba562][i % 3],
+        x + Math.sin(angle) * .14 * size, y + (.6 + i * .026) * size,
+        z + Math.cos(angle) * .14 * size, .119 * size, .36 * size, .069 * size);
+      leaf.rotation.order = 'YXZ';
+      leaf.rotation.y = angle;
+      leaf.rotation.x = .96 - i * .12;
+    }
+  }
+  function bookPile(x, y, z, count) {
+    for (let i = 0; i < count; i++) {
+      const dx = x + Math.sin(i * 5) * .05;
+      box(books[i % books.length], dx, y + .055 + i * .11, z, .51, .11, .34);
+      box(cream, dx, y + .055 + i * .11, z + .175, .45, .065, .014);
+    }
+  }
+  function legSet(x, y, z, w, d, h, color, thickness = .08) {
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        box(color, x + sx * w / 2, y + h / 2, z + sz * d / 2, thickness, h, thickness);
+      }
+    }
+  }
+  function seat(x, z, color, facing = 1) {
+    legSet(x, 0, z, .59, .49, .42, walnut);
+    rounded(color, x, .414, z, .8, .13, .72, .053);
+    rounded(color, x, .75, z - .34 * facing, .8, .69, .12, .053);
+    box(cream, x, 1.07, z - .34 * facing, .82, .065, .14);
+  }
+  function sofa(x, z, w, color, cushion) {
+    legSet(x, 0, z, w - .4, .66, .25, walnut, .12);
+    rounded(color, x, .32, z, w, .34, 1, .085);
+    rounded(color, x, .77, z - .44, w, .75, .24, .104);
+    for (const s of [-1, 1]) {
+      rounded(cushion, x + s * (w - .42) / 4, .427, z + .08, (w - .45) / 2, .135, .77, .066);
+      rounded(color, x + s * (w / 2 - .115), .53, z, .23, .6, 1.02, .11);
+      const pillow = rounded(cream, x + s * (w / 2 - .44), .771, z - .19, .5, .54, .22, .111);
+      pillow.rotation.z = -.18 * s;
+      pillow.rotation.x = -.19;
+    }
+  }
+  return {root, box, rounded, disk, rod, ball, tuft, plant, bookPile, legSet, seat, sofa};
+}
+
+export function buildWork() {
+  const {root, box, disk, rod, ball, plant, bookPile, legSet, seat, sofa} = workshop();
+  const sea = 0x437d80, mint = 0x8cd0be, paper = 0xfffef6;
+
+  function roomWall(x, z, w, d, h, paint) {
+    box(paint, x, h / 2, z, w, h, d);
+    box(sea, x, .11, z, w + .045, .22, d + .045);
+    box(honey, x, h, z, w + .065, .088, d + .065);
+  }
+  function rug(x, z, w, d, color, border) {
+    box(color, x, .014, z, w, .025, d);
+    for (const side of [-1, 1]) {
+      box(border, x, .03, z + side * (d / 2 - .111), w - .187, .01, .036);
+      box(border, x + side * (w / 2 - .111), .03, z, .036, .01, d - .197);
+    }
+  }
+  function windowFrame(x, w) {
+    box(sea, x, 1.665, -4.847, w + .084, 1.958, .119);
+    box(sky, x, 1.665, -4.77, w, 1.869, .073);
+    for (const dx of [-.5, 0, .5]) box(porcelain, x + dx * w, 1.665, -4.689, .083, 1.929, .091);
+    for (const y of [.734, 1.896, 2.606]) box(porcelain, x, y, -4.683, w + .1, .09, .098);
+    for (const offset of [-.29, .205]) {
+      box(0xbef3ef, x + offset * w, 1.285, -4.722, .079, .871, .019).rotation.z = -.46;
+    }
+    box(cream, x, .72, -4.608, w + .276, .089, .364);
+    box(mint, x, 2.708, -4.59, w + .253, .239, .248);
+    for (let i = 0; i < 6; i++) {
+      const scallop = disk(mint, x + w * (i - 2.5) / 6, 2.605, -4.598, w / 12, .16);
+      scallop.rotation.x = Math.PI / 2;
+    }
+  }
+  function bookcase(x, z, w, rows) {
+    const height = rows * .553 + .174;
+    box(walnut, x, height / 2, z - .22, w, height, .09);
+    for (const side of [-1, 1]) box(oak, x + side * (w / 2 - .055), height / 2, z, .11, height, .497);
+    for (let row = 0; row <= rows; row++) {
+      const base = row * .553 + .111;
+      box(honey, x, base, z, w + .076, .097, .499);
+      if (row === rows) break;
+      let left = x - w / 2 + .143;
+      let count = row * 5;
+      while (left < x + w / 2 - .32) {
+        const bw = .097 + .031 * (count % 4);
+        const bh = .399 - (count % 3) * .035;
+        const center = left + bw * .5;
+        box(books[(row + count) % books.length], center, base + .052 + bh / 2, z + .042, bw, bh, .341);
+        box(cream, center, base + .169, z + .218, bw * .79, .04, .017);
+        count++;
+        left += bw + .016;
+      }
+    }
+  }
+  function mug(x, y, z, color) {
+    disk(color, x, y + .119, z, .119, .238);
+    disk(walnut, x, y + .239, z, .102, .012);
+    disk(color, x + .119, y + .128, z, .075, .061).rotation.x = Math.PI / 2;
+  }
+  function notebook(x, y, z, color) {
+    box(color, x, y, z, .63, .035, .394);
+    for (const dx of [-.146, .146]) box(paper, x + dx, y + .024, z, .276, .033, .351);
+    box(0x84958e, x + .048, y + .058, z - .034, .379, .028, .021).rotation.y = -.58;
+  }
+  function table(x, z, w, d, color) {
+    legSet(x, .022, z, w - .27, d - .228, .65, walnut, .111);
+    box(oak, x, .636, z, w - .169, .152, d - .126);
+    box(color, x, .734, z, w, .106, d);
+  }
+  // The classroom and library open onto a short central hall.
+  box(oak, 0, -.17, 0, 18.054, .289, 10.028);
+  for (let row = 0; row < 20; row++) {
+    const plankPalette = [0xf1c68d, 0xefbd83, 0xedb97a, 0xf4ca93];
+    let left = -9;
+    for (let col = 0; left < 8.99; col++) {
+      const width = Math.min(9 - left, col === 0 && row % 2 ? 1.8 : 3.6);
+      box(plankPalette[(col + row * 3) % 4], left + width / 2, -.032, -4.75 + row * .5, width - .009, .064, .489);
+      left += width;
+    }
+  }
+  roomWall(0, -4.987, 18, .159, 3.08, 0xffe6b3);
+  roomWall(-8.969, -2.56, .162, 4.826, 1.838, 0xffe6b3);
+  roomWall(-8.969, 2.408, .162, 5.106, .854, 0xffe6b3);
+  roomWall(8.969, -2.52, .162, 4.914, 1.398, 0xffe6b3);
+  roomWall(8.969, 2.427, .162, 5.06, .615, 0xffe6b3);
+  roomWall(-1.764, -3.002, .164, 3.95, 1.328, 0xb1d7c8);
+  roomWall(2.351, -3.002, .164, 3.95, 1.328, 0xb1d7c8);
+  roomWall(-5.833, .892, 6.21, .161, .932, 0xb1d7c8);
+  roomWall(6.108, .302, 5.694, .161, .878, 0xb1d7c8);
+  roomWall(-1.764, 3.938, .164, 2.127, .665, 0xb1d7c8);
+  roomWall(2.351, 3.938, .164, 2.127, .665, 0xb1d7c8);
+  box(sea, 0, -.021, 4.983, 18.085, .133, .09);
+  for (const x of [-5.416, .284, 5.653]) box(oak, x, .615, -4.864, x === .284 ? 3.964 : 6.442, .079, .085);
+  windowFrame(.294, 2.093);
+  windowFrame(4.401, 2.397);
+  windowFrame(7.303, 2.19);
+
+  // A chalkboard with a hand-drawn solar system, geometry and arithmetic examples.
+  box(walnut, -5.437, 1.718, -4.759, 4.952, 2.203, .145);
+  box(0x28554e, -5.437, 1.718, -4.662, 4.772, 2.016, .073);
+  box(honey, -5.437, .694, -4.579, 4.996, .127, .339);
+  for (const [x, color] of [[-6.754, pink], [-6.355, porcelain], [-6.024, gold]]) {
+    box(color, x, .791, -4.489, .226, .058, .065);
+  }
+  box(0x375568, -4.024, .805, -4.506, .391, .126, .153);
+  function chalk(points, color = cream, r = .023) {
+    for (let i = 1; i < points.length; i++) rod(color, [...points[i - 1], -4.602], [...points[i], -4.602], r);
+  }
+  function chalkCircle(x, y, radius, color) {
+    const points = Array.from({length: 17}, (_, i) => [x + radius * Math.cos(i * tau / 16), y + radius * Math.sin(i * tau / 16)]);
+    chalk(points, color, .019);
+  }
+  chalkCircle(-7.169, 2.179, .184, gold);
+  for (let i = 0; i < 8; i++) {
+    const point = radius => [-7.169 + radius * Math.cos(i * tau / 8), 2.179 + radius * Math.sin(i * tau / 8)];
+    chalk([point(.256), point(.348)], gold, .021);
+  }
+  chalk([[-7.573, 1.047], [-6.207, 1.047], [-6.896, 1.784], [-7.573, 1.047]], sky);
+  chalk([[-6.896, 1.784], [-6.896, 1.047]], sky, .014);
+  chalk([[-6.19, 2.35], [-5.98, 2.461], [-5.98, 1.917]]);
+  chalk([[-5.637, 2.161], [-5.245, 2.161]], pink);
+  chalk([[-5.439, 2.351], [-5.439, 1.973]], pink);
+  chalk([[-4.997, 2.35], [-4.787, 2.461], [-4.787, 1.917]]);
+  for (const y of [2.069, 2.254]) chalk([[-4.493, y], [-4.094, y]], pink);
+  chalk([[-3.855, 2.382], [-3.675, 2.482], [-3.462, 2.39], [-3.462, 2.262], [-3.861, 1.912], [-3.422, 1.912]]);
+  chalk([[-5.901, 1.674], [-5.901, 1.026], [-3.485, 1.026]], cream);
+  chalk([[-5.825, 1.143], [-5.169, 1.52], [-4.73, 1.276], [-4.205, 1.398], [-3.729, 1.735]], gold);
+  disk(sea, -2.444, 2.408, -4.702, .39, .132).rotation.x = Math.PI / 2;
+  disk(cream, -2.444, 2.408, -4.626, .341, .063).rotation.x = Math.PI / 2;
+  const hands = [.209, .279].map(length => {
+    const hand = box(ink, -2.444, 2.408, -4.563, .04, length, .029);
+    hand.userData.dynamic = true;
+    return hand;
+  });
+  rug(-5.405, -2.859, 4.841, 1.919, 0x66bda8, cream);
+  plant(-8.277, 0, -4.003, 1.489);
+  bookcase(-2.519, -4.226, 1.052, 2);
+  plant(-2.482, 1.272, -4.2, .606, pink);
+  for (const [index, x] of [-7.389, -5.391, -3.39].entries()) {
+    table(x, -.94, 1.595, .776, honey);
+    seat(x, -.087, index === 1 ? 0xf48d51 : sea, -1);
+    notebook(x - .134, .817, -.915, books[index]);
+    if (index === 2) bookPile(x + .394, .795, -.983, 2);
+  }
+  // Padded reading corner between two tall shelves.
+  bookcase(-1.133, -4.45, .986, 4);
+  bookcase(1.722, -4.45, .986, 4);
+  plant(.308, .774, -4.577, .771, 0xf2a147);
+  rug(.289, -1.798, 3.292, 3.171, 0xec9183, cream);
+  sofa(.287, -2.372, 3.193, 0x408f84, 0x67c8ae);
+  disk(walnut, .278, .217, -1.017, .275, .376);
+  disk(honey, .278, .419, -1.017, .587, .098);
+  bookPile(.188, .475, -1.053, 2);
+  mug(.537, .474, -.959, porcelain);
+
+  // Teachers' workstations. Monitors face the seated characters.
+  rug(5.683, -2.161, 5.653, 3.859, 0x84b8c1, cream);
+  plant(3.012, 0, -4.068, 1.306, 0xf6c15e);
+  plant(8.303, 0, -4.019, 1.255, 0xe0845e);
+  for (const x of [4.419, 6.965]) {
+    seat(x, -2.914, sea);
+    table(x, -2.081, 2.411, 1.066, 0xffde9f);
+    box(ink, x, .815, -1.774, .491, .061, .299);
+    box(ink, x, .912, -1.713, .113, .226, .091);
+    box(ink, x, 1.137, -1.704, .967, .513, .083);
+    box(0x8bb7db, x, 1.137, -1.756, .909, .453, .033);
+    box(0x556879, x, 1.137, -1.649, .867, .428, .048);
+    disk(0xb1dfdf, x, 1.137, -1.615, .061, .022).rotation.x = Math.PI / 2;
+    box(0xdedbce, x, .821, -2.409, .701, .068, .249);
+    for (let i = 0; i < 3; i++) box(sea, x, .858, -2.487 + i * .067, .645, .019, .03);
+    mug(x - .746, .784, -2.162, x > 6 ? pink : jade);
+    plant(x + .871, .793, -1.882, .564, cream);
+    box(oak, x + .847, .383, -2.094, .504, .703, .852);
+    for (const h of [.216, .515]) {
+      box(0xf9d394, x + .847, h, -1.658, .462, .268, .035);
+      box(walnut, x + .847, h + .026, -1.623, .16, .035, .033);
+    }
+  }
+  bookcase(8.102, -.144, 1.419, 1);
+  plant(8.234, .724, -.145, .758);
+  // The coffee counter has an espresso machine, stacked cups, baked goods and a café sofa.
+  for (let i = 0; i < 10; i++) {
+    for (let j = 0; j < 6; j++) {
+      box((i + j) % 2 ? 0xe3b092 : 0xffe0c3, -8.481 + i * .665, .011, 1.327 + j * .654, .651, .024, .641);
+    }
+  }
+  box(jade, -8.176, .445, 2.77, 1.008, .88, 3.308);
+  box(cream, -8.176, .899, 2.77, 1.142, .129, 3.377);
+  for (let i = 0; i < 3; i++) {
+    box(mint, -7.651, .485, 1.668 + i * 1.104, .047, .677, .99);
+    box(gold, -7.613, .648, 1.668 + i * 1.104, .066, .059, .302);
+  }
+  box(ink, -8.212, 1.39, 1.839, .786, .859, .507);
+  box(0xca6047, -8.212, 1.717, 1.952, .838, .317, .698);
+  box(ink, -8.212, .999, 2.17, .768, .08, .321);
+  for (const x of [-8.415, -8.059]) {
+    disk(gold, x, 1.492, 2.181, .078, .16);
+    mug(x, 1.045, 2.186, porcelain);
+    disk(cream, x, 1.728, 2.312, .076, .04).rotation.x = Math.PI / 2;
+  }
+  disk(cream, -8.161, .999, 3.031, .393, .046);
+  for (const offset of [-.165, .088]) ball(0xcf7b39, -8.157 + offset, 1.125, 3.059, .147, .125, .226);
+  plant(-8.113, .967, 3.971, .82, 0xe77b62);
+  sofa(-5.143, 2.235, 3.377, 0xd77554, 0xf69571);
+  table(-5.146, 3.151, 2.904, .88, cream);
+  for (const x of [-5.879, -4.407]) {
+    disk(mint, x, .809, 3.167, .255, .035);
+    mug(x, .83, 3.167, porcelain);
+  }
+  plant(-5.136, .795, 3.219, .464, pink);
+  plant(-2.773, .989, .904, .683, cream);
+  // Meeting table and a whiteboard with magnets and coloured bars.
+  rug(5.748, 2.727, 5.567, 3.782, 0x5a92a4, 0xbbe4d3);
+  table(5.782, 2.822, 4.392, 1.448, honey);
+  for (const x of [4.692, 6.847]) {
+    seat(x, 1.739, 0x37796e);
+    seat(x, 3.928, 0x489d88, -1);
+    notebook(x, .813, 2.504, jade);
+    notebook(x, .813, 3.165, pink);
+    mug(x + .485, .795, 2.594, porcelain);
+  }
+  plant(5.764, .788, 2.799, .716, cream);
+  for (const x of [4.334, 7.173]) box(ink, x, 1.01, .272, .085, 1.789, .114);
+  box(sea, 5.753, 1.624, .272, 3.674, 1.477, .137);
+  box(paper, 5.753, 1.624, .344, 3.464, 1.309, .043);
+  for (let i = 0; i < 5; i++) {
+    const height = [.39, .65, .53, .91, .79][i];
+    box(books[i], 4.402 + i * .317, 1.134 + height / 2, .379, .216, height, .015);
+    box(0x86aaa9, 6.721, 2.013 - i * .178, .381, 1.026 - i * .086, .061, .013);
+  }
+  plant(8.337, 0, 1.225, 1.462);
+  rug(.272, 2.605, 2.314, 4.061, 0xe58b62, 0xffd59a);
+  for (let i = 0; i < 3; i++) {
+    box(cream, .273, .036, 1.41 + i * 1.166, .471, .013, .471).rotation.y = Math.PI / 4;
+    box(gold, .273, .049, 1.41 + i * 1.166, .251, .014, .251).rotation.y = Math.PI / 4;
+  }
+  let clockSecond;
+  return {
+    root,
+    spots: [
+      {id:'classroom', name:'Lớp học', at:[-5.398, 1.006, -3.103], seats:[[-6.181, -2.904, .194], [-4.598, -2.904, -.194]]},
+      {id:'library', name:'Thư viện', at:[.282, .979, -2.369], seats:[[-.364, -2.372, .149], [.936, -2.372, -.149]]},
+      {id:'desks', name:'Phòng giáo viên', at:[5.663, 1.044, -2.091], seats:[[4.419, -2.914, 0], [6.965, -2.914, 0]]},
+      {id:'cafe', name:'Góc cà phê', at:[-5.138, .888, 3.163], seats:[[-5.879, 2.235, .165], [-4.407, 2.235, -.165]]},
+      {id:'meeting', name:'Phòng họp', at:[5.777, .948, 2.791], seats:[[4.692, 1.739, .183], [6.847, 1.739, -.183]]}
+    ],
+    update() {
+      const second = Math.floor(Date.now() / 1000);
+      if (clockSecond === second) return;
+      clockSecond = second;
+      const now = new Date(second * 1000);
+      const minutes = now.getMinutes() + now.getSeconds() / 60;
+      const angles = [(now.getHours() + minutes / 60) * tau / 12, minutes * tau / 60];
+      hands.forEach((hand, i) => {
+        const offset = hand.scale.y / 2;
+        hand.position.x = -2.444 + offset * Math.sin(angles[i]);
+        hand.position.y = 2.408 + offset * Math.cos(angles[i]);
+        hand.rotation.z = -angles[i];
+      });
+    }
+  };
+}
+
+const passengerGap = .55;
+
+// The driver's seat is at the local origin. +Z points along the road.
+function buildScooter() {
+  const {root, box, rounded, disk, ball, rod} = workshop();
+  const mint = 0x44cbb0, trim = 0x188984, ivory = 0xffefc7;
+  const leather = 0x8b442d, tire = 0x252d3c, silver = 0xb1cbcc;
+  // Each transverse section describes z, half width, bottom and top.
+  // Rounded sections keep the seat continuous across the change in height.
+  function shell(color, sections) {
+    const n = 20, positions = [], indices = [];
+    const round = t => Math.sign(t) * Math.pow(Math.abs(t), .62);
+    sections.forEach(([z, w, bottom, top], row) => {
+      for (let j = 0; j < n; j++) {
+        const angle = j * tau / n;
+        const x = w * round(Math.cos(angle));
+        const y = (bottom + top + (top - bottom) * round(Math.sin(angle))) / 2;
+        positions.push(x, y, z);
+        if (row > 0) {
+          const a = (row - 1) * n + j, b = (row - 1) * n + (j + 1) % n;
+          indices.push(a, b, a + n, b, b + n, a + n);
+        }
+      }
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({color, roughness: .7}));
+    mesh.castShadow = mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  function wheel(z) {
+    const radius = .317;
+    const outer = new THREE.Mesh(new THREE.TorusGeometry(.235, .082, 10, 28),
+      new THREE.MeshStandardMaterial({color:tire, roughness:.94}));
+    outer.rotation.y = Math.PI / 2;
+    outer.position.set(0, radius, z);
+    outer.castShadow = outer.receiveShadow = true;
+    root.add(outer);
+    disk(ivory, 0, radius, z, .226, .164).rotation.z = Math.PI / 2;
+    disk(ink, 0, radius, z, .194, .17).rotation.z = Math.PI / 2;
+    disk(silver, 0, radius, z, .166, .176).rotation.z = Math.PI / 2;
+    disk(trim, 0, radius, z, .076, .194).rotation.z = Math.PI / 2;
+    for (let i = 0; i < 6; i++) {
+      const a = tau * i / 6;
+      disk(ink, 0, radius + .12 * Math.cos(a), z + .12 * Math.sin(a), .024, .182).rotation.z = Math.PI / 2;
+    }
+  }
+  wheel(-.622);
+  wheel(.844);
+  shell(mint, [
+    [-1.057, 0, .489, .489], [-1.021,.162,.386,.585], [-.915,.255,.35,.625],
+    [-.713,.302,.349,.636], [-.49,.295,.349,.635], [-.259,.235,.344,.622],
+    [-.034,.197,.299,.585], [.12,.165,.297,.538], [.215,.119,.321,.388], [.237,0,.361,.361]
+  ]);
+  shell(ivory, [
+    [-.809,0,.615,.615], [-.764,.22,.604,.638], [-.66,.272,.605,.652],
+    [-.456,.269,.602,.653], [-.237,.245,.586,.628], [0,.223,.544,.59],
+    [.124,.179,.538,.578], [.219,0,.561,.561]
+  ]);
+  shell(leather, [
+    [-.809,0,.662,.662], [-.781,.154,.637,.693], [-.719,.241,.625,.719],
+    [-.55,.274,.632,.725], [-.404,.269,.625,.717], [-.254,.244,.603,.692],
+    [-.102,.227,.557,.682], [0,.22,.565,.68], [.131,.19,.554,.665],
+    [.198,.123,.568,.648], [.228,0,.608,.608]
+  ]);
+  rounded(mint, 0, .324, .302, .697, .106, .669, .052);
+  rounded(ink, 0, .379, .286, .609, .023, .501, .01);
+  rounded(0xe45147, 0, .532, -1.024, .285, .118, .087, .041);
+  box(ivory, 0, .403, -1.006, .206, .112, .037).rotation.x = -.165;
+  for (const z of [-.986, -.897, -.808]) rod(silver, [-.191,.681,z], [.191,.681,z], .019);
+  // Curved front mudguard, fork and leg shield.
+  shell(mint, [
+    [.487,0,.497,.497], [.572,.142,.477,.629], [.729,.193,.502,.702],
+    [.866,.197,.525,.715], [1.053,.157,.526,.667], [1.177,.096,.526,.582],
+    [1.212,0,.537,.537]
+  ]);
+  rounded(mint, 0, .679, .615, .657, .747, .228, .106).rotation.x = -.226;
+  rounded(ivory, 0, .824, .702, .153, .369, .056, .025).rotation.x = -.226;
+  for (let i = 0; i < 3; i++) box(trim, 0, .765 + i * .053, .753 - i * .012, .094, .019, .025);
+  for (const s of [-1, 1]) {
+    rod(silver, [s * .101, .317, .844], [s * .101, .738, .617], .039);
+    rod(silver, [s * .191,.681,-.986], [s * .191,.681,-.808], .023);
+    rod(silver, [s * .191,.681,-.963], [s * .229,.578,-.826], .022);
+    ball(mint, s * .233, .469, -.674, .149, .157, .336);
+    for (let i = 0; i < 3; i++) {
+      rounded(trim, s * .38, .443 + i * .037, -.699, .017, .019, .174, .008);
+    }
+    rod(silver,[s * .183,.378,-.275],[s * .336,.378,-.275],.033);
+    rounded(ink, s * .295, .368, -.275, .182, .044, .187, .021);
+    ball(gold, s * .261, .829, .699, .048, .078, .045);
+    rod(silver, [s * .178, 1.074, .489], [s * .366, 1.316, .526], .017);
+    ball(trim, s * .386, 1.352, .535, .103, .083, .043);
+    ball(0xafdef1, s * .386, 1.352, .513, .088, .069, .031);
+    rod(ink, [s * .252, 1.085, .445], [s * .455, 1.085, .445], .036);
+    rod(silver, [s * .451, 1.085, .445], [s * .474, 1.085, .445], .039);
+  }
+  rod(silver, [-.28, 1.085, .445], [.28, 1.085, .445], .022);
+  disk(trim, 0, .991, .508, .071, .206);
+  rounded(mint, 0, 1.074, .531, .568, .191, .241, .092);
+  ball(mint, 0, 1.108, .643, .208, .192, .215);
+  disk(ivory, 0, 1.118, .793, .17, .073).rotation.x = Math.PI / 2;
+  disk(0xffda6a, 0, 1.118, .841, .137, .045).rotation.x = Math.PI / 2;
+  ball(0xfff5bf, 0, 1.118, .864, .114, .114, .036);
+  root.name = 'Scooter';
+  return root;
+}
+
+export function buildTown() {
+  const {root, box, rounded, disk, rod, ball, tuft, plant, seat, legSet} = workshop();
+  const coral = 0xe45a45, teal = 0x147767, lime = 0x92c947, stone = 0xe8cfac;
+  const lanterns = [];
+  function lantern(x, y, z, color) {
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    disk(walnut, 0, -.129, 0, .018, .257, group);
+    ball(color, 0, -.487, 0, .237, .311, .237, group);
+    for (const height of [-.214, -.769]) disk(gold, 0, height, 0, .135, .059, group);
+    disk(0xe8993d, 0, -.875, 0, .047, .16, group);
+    group.traverse(part => { part.userData.dynamic = true; });
+    root.add(group);
+    lanterns.push(group);
+  }
+  function tree(x, z, s) {
+    disk(walnut, x, s * .86, z, s * .134, 1.72 * s);
+    for (const side of [-1, 1]) {
+      rod(walnut, [x, s, z], [x + side * s * .5, 1.6 * s, z + .1], .082 * s);
+      tuft(side < 0 ? 0x51a558 : 0x6eb858, x + side * .38 * s, 1.9 * s, z, .743 * s, .831 * s, .773 * s);
+    }
+    tuft(lime, x, 2.49 * s, z, .828 * s, .776 * s, .839 * s);
+    for (let i = 0; i < 7; i++) {
+      const a = i * tau / 7;
+      ball(0xf29b24, x + .663 * Math.sin(a) * s, (2.106 + .559 * Math.cos(a)) * s, z + .586 * s,
+        .103 * s, .11 * s, .099 * s);
+    }
+  }
+  function canopy(cx, width, main) {
+    const panel = width / 13;
+    for (let i = -6; i <= 6; i++) {
+      const x = cx + i * panel;
+      const color = i % 2 ? cream : main;
+      box(color, x, 2.844, -4.093, panel, .1, 1.714).rotation.x = .31;
+      rounded(color, x, 2.476, -3.308, panel + .002, .303, .153, .064);
+    }
+    for (const side of [-1, 1]) {
+      const x = cx + side * (width / 2 - .091);
+      rod(walnut, [x, 1.887, -4.756], [x, 2.511, -3.377], .04);
+    }
+  }
+  function groceryBin(x, z, color) {
+    box(walnut, x, .348, z, .861, .612, .778);
+    for (const side of [-1, 1]) {
+      box(honey, x + side * .402, .641, z, .082, .408, .785);
+      box(oak, x, .536, z + side * .369, .802, .348, .074);
+    }
+    for (const y of [.208, .456, .703]) box(honey, x, y, z + .396, .883, .096, .081);
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        ball(color, x + (i - 1) * .242, .8 + .041 * j, z + (j - 1) * .232, .131, .141, .131);
+      }
+    }
+    box(cream, x, .613, z + .458, .33, .193, .044);
+    box(jade, x, .61, z + .487, .204, .037, .019);
+  }
+  // Paving, a recessed street, kerbstones and pedestrian crossings.
+  box(0xc49374, 0, -.17, 0, 18, .297, 10);
+  for (let i = 0; i < 18; i++) {
+    for (let j = 0; j < 6; j++) {
+      box((i + 2 * j) % 4 ? stone : 0xefd9b8, -8.5 + i, -.027, -4.5 + j, .981, .058, .982);
+    }
+    box(cream, -8.5 + i, .009, 1.048, .979, .075, .177);
+    box(cream, -8.5 + i, .009, 4.907, .979, .075, .177);
+  }
+  box(0x758294, 0, -.056, 2.986, 18, .107, 3.74);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) box(cream, side * (2.07 + i * 1.727), .004, 3.003, .982, .012, .089);
+    for (let i = 0; i < 7; i++) box(cream, side * 7.207, .004, 1.541 + i * .475, 1.427, .011, .219);
+    for (const z of [1.289, 4.632]) box(0xffdb86, side * 4.5, .004, z, 9, .011, .059);
+  }
+
+  // Produce shop. The fruit crates frame the open space under the awning.
+  box(0xffc962, -5.993, 1.613, -4.889, 5.959, 3.23, .206);
+  box(teal, -5.993, 3.193, -4.889, 6.046, .221, .26);
+  box(teal, -5.993, .332, -4.686, 5.916, .654, .448);
+  for (let row = 0; row < 3; row++) {
+    const y = .626 + row * .504;
+    box(honey, -5.914, y, -4.521, 5.078, .086, .507);
+    for (let i = 0; i < 17; i++) {
+      const x = -8.176 + i * .285;
+      const color = books[(Math.floor(i / 3) + row * 2) % books.length];
+      if (row % 2) {
+        disk(color, x, y + .198, -4.51, .11, .317);
+        disk(cream, x, y + .366, -4.51, .088, .061);
+        disk(porcelain, x, y + .191, -4.51, .112, .096);
+      } else {
+        box(color, x, y + .227, -4.501, .226, .37, .234);
+        box(cream, x, y + .239, -4.38, .164, .111, .019);
+      }
+    }
+  }
+  canopy(-5.993, 5.956, jade);
+  for (const x of [-8.644, -3.149]) {
+    box(teal, x, 1.219, -4.432, .169, 2.443, .682);
+    box(honey, x, .706, -4.432, .221, .155, .713);
+  }
+  groceryBin(-8.191, -2.993, coral);
+  groceryBin(-8.191, -1.914, lime);
+  groceryBin(-8.191, -.839, 0xffa326);
+  groceryBin(-3.747, -2.993, 0xffaa2c);
+  groceryBin(-3.747, -1.914, coral);
+  plant(-3.637, .029, -.773, 1.165, teal);
+  plant(-8.229, 0, .336, 1.113);
+  // Bicycle parked in front of the shop, a basket on its handlebars.
+  for (const x of [-6.739, -5.341]) {
+    disk(ink, x, .424, .348, .421, .101).rotation.x = Math.PI / 2;
+    disk(0xd6e5cd, x, .424, .348, .348, .119).rotation.x = Math.PI / 2;
+    disk(ink, x, .424, .348, .07, .163).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 3; i++) box(0xa1ab9e, x, .424, .414, .031, .685, .024).rotation.z = i * Math.PI / 3;
+  }
+  const bikeFrame = [[-6.739,.424], [-6.084,.386], [-6.245,1.002], [-6.739,.424],
+    [-6.245,1.002], [-5.521,.911], [-6.084,.386], [-5.521,.911], [-5.341,.424]];
+  for (let i = 1; i < bikeFrame.length; i++) rod(coral, [...bikeFrame[i-1],.47], [...bikeFrame[i],.47], .041);
+  rounded(walnut, -6.252, 1.052, .47, .329, .092, .192, .043);
+  rod(ink, [-5.521, .911, .47], [-5.607, 1.251, .47], .039);
+  box(ink, -5.607, 1.251, .47, .067, .065, .546);
+  rounded(oak, -5.144, 1.033, .47, .44, .346, .427, .048);
+  box(honey, -5.144, 1.171, .47, .477, .084, .469);
+  for (let i = 0; i < 4; i++) tuft(i % 2 ? pink : cream, -5.29 + i * .099, 1.27 + i % 2 * .06, .48, .129, .14, .136);
+
+  // Café terrace, tall glass doors and a wall-mounted cup sign.
+  box(0xffdfa4, -.116, 1.633, -4.879, 5.767, 3.268, .196);
+  box(walnut, -.116, 3.219, -4.857, 5.819, .161, .304);
+  for (const x of [-1.825, -.118, 1.589]) {
+    box(walnut, x, 1.151, -4.721, 1.522, 2.258, .165);
+    box(0x86c7ca, x, 1.358, -4.619, 1.355, 1.615, .083);
+    for (const y of [.572, 1.638]) box(cream, x, y, -4.537, 1.384, .082, .097);
+    box(cream, x, 1.369, -4.532, .069, 1.577, .098);
+    for (const side of [-1, 1]) box(0xb3e3da, x + side * .339, 1.082, -4.564, .068, .814, .027).rotation.z = -.428;
+  }
+  canopy(-.116, 5.752, coral);
+  disk(walnut, -.116, 2.673, -3.24, .595, .147).rotation.x = Math.PI / 2;
+  disk(gold, -.116, 2.673, -3.154, .513, .067).rotation.x = Math.PI / 2;
+  rounded(porcelain, -.171, 2.604, -3.094, .505, .348, .148, .073);
+  disk(porcelain, .104, 2.613, -3.108, .139, .083).rotation.x = Math.PI / 2;
+  disk(gold, .117, 2.613, -3.061, .073, .029).rotation.x = Math.PI / 2;
+  for (const x of [-.278, -.082]) rounded(cream, x, 2.906, -3.056, .042, .17, .045, .02).rotation.z = -.25;
+  for (const x of [-2.364, 2.072]) {
+    plant(x, 0, -3.961, 1.245, 0x5ca194);
+    lantern(x, 2.434, -3.26, coral);
+  }
+  rounded(0xc86f45, -.115, .004, -1.808, 4.763, .035, 3.209, .017);
+  for (let i = 0; i < 12; i++) box(i % 2 ? honey : 0xefab67, -.115, .024, -3.243 + i * .263, 4.67, .019, .248);
+  for (const side of [-1, 1]) {
+    const x = -.115 + side * .777;
+    seat(x, -2.427, teal);
+    seat(x, -.591, teal, -1);
+    disk(walnut, x, .387, -1.524, .086, .724);
+    disk(walnut, x, .08, -1.524, .353, .094);
+    disk(cream, x, .732, -1.524, .69, .105);
+    disk(0x91572f, x, .958, -1.524, .127, .35);
+    disk(porcelain, x, 1.132, -1.524, .112, .028);
+    rod(coral, [x, 1.136, -1.524], [x - side * .109, 1.39, -1.541], .02);
+    disk(porcelain, x + side * .379, .8, -1.492, .214, .035);
+    ball(0xc97435, x + side * .379, .87, -1.492, .168, .099, .114);
+  }
+  tree(-2.857, .134, 1.025);
+  tree(2.733, .105, .91);
+
+  // A courtyard with terracotta tiles, a low garden wall and a tiled country house.
+  box(0x9bcf63, 5.956, .008, -1.987, 6.02, .022, 5.968);
+  for (let i = 0; i < 8; i++) {
+    for (let j = 0; j < 5; j++) {
+      box((i + j) % 3 ? 0xd58456 : 0xe59965, 3.626 + .615 * i, .026, -4.435 + j * .636, .607, .043, .624);
+    }
+  }
+  for (let i = 0; i < 4; i++) box(stone, 5.798, .022, -1.219 + i * .588, 2.107, .041, .483);
+  box(0xffd591, 5.859, 1.317, -4.847, 5.751, 2.611, .23);
+  for (const x of [3.493, 4.694, 5.884, 7.074, 8.263]) {
+    box(walnut, x, 1.212, -4.626, 1.083, 2.326, .209);
+    box(0xb96942, x, .503, -4.518, .864, .654, .062);
+    box(0x574337, x, 1.608, -4.518, .864, 1.204, .062);
+    for (let i = 0; i < 5; i++) box(oak, x + (i - 2) * .162, 1.605, -4.453, .055, 1.213, .073);
+    for (const y of [1.342, 1.869]) box(oak, x, y, -4.445, .905, .054, .079);
+  }
+  for (const x of [3.344, 8.357]) {
+    disk(walnut, x, 1.18, -3.42, .128, 2.302);
+    disk(cream, x, .156, -3.42, .209, .278);
+    disk(oak, x, 2.225, -3.42, .196, .256);
+  }
+  box(walnut, 5.864, 2.36, -3.399, 5.897, .21, .251);
+  for (let i = 0; i < 26; i++) {
+    const x = 2.937 + i * .235;
+    box(coral, x, 2.839, -4.087, .237, .135, 2.025).rotation.x = .369;
+    rod(i % 2 ? 0xb34738 : 0xc45438, [x, 3.236, -5.018], [x, 2.523, -3.139], .077);
+  }
+  box(walnut, 5.86, 3.239, -4.994, 6.211, .188, .153);
+  lantern(4.141, 2.275, -3.364, coral);
+  lantern(7.578, 2.275, -3.364, coral);
+  tree(8.351, -1.323, 1.071);
+  for (const x of [3.947, 7.488]) {
+    rounded(cream, x, .178, .567, 1.469, .337, .621, .054);
+    for (let i = 0; i < 9; i++) {
+      const px = x + (i - 4) * .13;
+      const pz = .561 + (i % 2 ? .131 : -.129);
+      tuft(jade, px, .43, pz, .188, .198, .175);
+      tuft([gold, pink, coral][i % 3], px, .592, pz, .126, .119, .131);
+    }
+  }
+  legSet(3.87, .032, -1.978, .823, .541, .523, walnut);
+  box(honey, 3.87, .581, -1.978, 1.048, .127, .784);
+  plant(3.862, .65, -1.978, .826, 0x5ca194);
+
+  const scooter = buildScooter();
+  const yaw = 1.04, roadZ = 3.02;
+  scooter.position.set(0, 0, roadZ);
+  scooter.rotation.y = yaw;
+  root.add(scooter);
+  return {
+    root, scooter,
+    spots: [
+      {id:'shop', name:'Ghé cửa hàng', at:[-5.973, .761, -2.339], seats:[[-6.665, -2.316, .261], [-5.225, -2.316, -.261]]},
+      {id:'coffee', name:'Hẹn ở quán cà phê', at:[-.115, .833, -1.585], seats:[[-.892, -2.427, .215], [.662, -2.427, -.215]]},
+      {id:'porch', name:'Về quê', at:[5.838, .649, -2.215], seats:[[5.139, -2.223, .191], [6.557, -2.223, -.191]]},
+      {id:'car', name:'Đi xe máy', at:[0, .917, roadZ], seats:[
+        [-passengerGap * Math.sin(yaw), roadZ - passengerGap * Math.cos(yaw), yaw], [0, roadZ, yaw]
+      ]}
+    ],
+    update(t) {
+      lanterns.forEach((light, i) => { light.rotation.z = Math.sin(t * 1.551 + i * .44) * .078; });
+    }
+  };
+}

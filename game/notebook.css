@@ -1,0 +1,343 @@
+#notesOpen i,
+#notesTitle i {
+  display: flex;
+}
+#zones #notesOpen {
+  color: #f0dfff;
+}
+#zones #notesOpen:hover {
+  background: #3e486f;
+}
+
+#notesDrawer {
+  --view: 100dvh;
+  --paper: #fffcf1;
+  --rule: #e7deca;
+  position: fixed;
+  width: min(37em, 94vw);
+  height: min(34.5em, calc(var(--view) - 26px));
+  max-height: none;
+  margin-block: max(8px, calc((var(--view) - 34.5em) / 2), 13px) 0;
+  overflow: hidden;
+  background: var(--paper);
+  touch-action: auto;
+}
+#notesDrawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+#notesDrawer header {
+  gap: 0.65em;
+  padding: 0.54em 0.82em;
+}
+#notesTitle {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  flex: 1;
+}
+#notesTitle i {
+  font-size: 1.2em;
+}
+#notesClose {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ffffff24;
+}
+.book-owners {
+  display: flex;
+  gap: 0.24em;
+}
+.book-owners button {
+  min-height: 44px;
+  border: 2px solid transparent;
+  border-radius: 2em;
+  gap: 0.42em;
+  padding: 0 0.69em 0 0.3em;
+  color: #ecf4ff;
+}
+.book-owners img {
+  width: 2.05em;
+  height: 2.05em;
+  border-radius: 50%;
+  background: #ffd0d7;
+  border: 2px solid white;
+}
+#notesTBV img {
+  background: #aedfff;
+}
+.book-owners button[aria-pressed='true'] {
+  background: #fff5d8;
+  color: var(--ink);
+  border-color: var(--gold);
+  box-shadow: 0 2px #0002;
+}
+#notesDays {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 44px repeat(3, 1fr) 44px;
+  gap: 0.22em;
+  background: #f4ecd5;
+  padding: 0.34em 0.58em;
+  border-bottom: 1px solid var(--rule);
+}
+#notesDays button {
+  min-height: 44px;
+  border-radius: 1em;
+  color: #506180;
+  gap: 0.27em;
+}
+#notesDays button:hover,
+#notesClose:hover {
+  background: #bdb69638;
+}
+#notesDays button[aria-pressed='true'],
+#notesAdd,
+#notesDateApply {
+  background: linear-gradient(#ffe682, #ffc641);
+  box-shadow: inset 0 -3px 0 #dc8e28;
+  color: #322f38;
+}
+#notesDays button[aria-current='date'] .notes-weekday {
+  font-weight: 1000;
+}
+.notes-year {
+  font-size: 0.76em;
+}
+#notesPrev svg {
+  transform: rotate(180deg);
+}
+#notesDrawer input {
+  font: inherit;
+  font-size: max(16px, 1em);
+  border-radius: 0.82em;
+  outline-offset: 1px;
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid #d8d4c2;
+  min-width: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#notesDrawer input:focus-visible {
+  outline: 2px solid #6798c6;
+}
+#notesDateFallback {
+  display: flex;
+  gap: 0.6em;
+  padding: 0.3em 1em;
+  justify-content: center;
+}
+#notesDateFallback.is-native,
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+  margin: 0;
+  padding: 0;
+}
+#notesStatus {
+  padding: 0.48em 1em;
+  font-size: 0.9em;
+  background: #ffefc9;
+  color: #804b2c;
+}
+#notesStatus[data-error='true'] {
+  color: #ab3649;
+}
+#notesScroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+#notesList {
+  padding: 0 1em;
+  margin: 0;
+  list-style: none;
+}
+#notesList li {
+  min-height: 2.94em;
+  border-bottom: 1px solid var(--rule);
+}
+.notes-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.52em;
+}
+.notes-entry {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 0.72em;
+  padding: 0.24em 0;
+  min-height: 44px;
+}
+label.notes-entry {
+  cursor: pointer;
+}
+.notes-text {
+  overflow-wrap: anywhere;
+}
+#notesDrawer input[type='checkbox'],
+.notes-mark {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  width: 1.28em;
+  height: 1.28em;
+  border-radius: 0.38em;
+  flex-shrink: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+#notesDrawer input:checked,
+.notes-mark:not(:empty) {
+  color: white;
+  background: #39a57f;
+  border-color: #258967;
+}
+#notesDrawer input:checked:before {
+  content: '';
+  width: 0.56em;
+  height: 0.31em;
+  border-bottom: 0.16em solid;
+  border-left: 0.16em solid;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.notes-entry input:checked + span,
+.notes-mark:not(:empty) + span {
+  color: #798784;
+  text-decoration: line-through;
+}
+.notes-row-tools,
+.notes-row-menu {
+  display: flex;
+  gap: 0.2em;
+}
+.notes-row-tools button,
+.notes-row-menu button {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 0.75em;
+  color: #657189;
+}
+.notes-row-tools button:hover,
+.notes-row-menu button:hover {
+  background: #f3eedf;
+}
+.notes-row-tools .notes-delete {
+  font-size: 0.84em;
+  color: #b9485b;
+}
+.notes-handle {
+  cursor: grab;
+  touch-action: none;
+  font-size: 1.26em;
+}
+.notes-row-menu {
+  width: 100%;
+  justify-content: flex-end;
+  gap: 0.5em;
+}
+.notes-row-menu button {
+  padding-inline: 0.85em;
+  background: #f3eedf;
+}
+.notes-item.is-dragging {
+  opacity: 0.45;
+}
+.notes-drop-before {
+  box-shadow: inset 0 3px var(--gold);
+}
+#notesList.is-drop-end .notes-item:not(:has(~ .notes-item)) {
+  box-shadow: inset 0 -3px var(--gold);
+}
+#notesDrawer footer,
+#notesCompose {
+  display: flex;
+  gap: 0.66em;
+  align-items: center;
+}
+#notesDrawer footer {
+  padding: 0.7em 0.94em;
+  border-top: 1px solid var(--rule);
+  background: #f6f0df;
+}
+#notesCompose {
+  flex: 1;
+  min-width: 0;
+}
+#notesInput {
+  flex: 1;
+  height: 44px;
+  padding: 0 0.84em;
+}
+#notesAdd,
+#notesDateApply {
+  min-height: 44px;
+  padding: 0 1em;
+  border-radius: 0.88em;
+}
+#bookProgress {
+  margin-inline: auto;
+  color: #33755f;
+  white-space: nowrap;
+}
+@media (max-height: 500px) {
+  #notesDrawer {
+    width: min(44em, 92vw);
+  }
+  #notesDrawer header,
+  #notesDays,
+  #notesDrawer footer {
+    padding: 0.21em 0.69em;
+  }
+  #notesList li {
+    min-height: 44px;
+  }
+  #notesDrawer.compact #notesDays {
+    display: none;
+  }
+  #notesDrawer.compact #notesStatus {
+    font-size: 0.8em;
+    padding: 0.15em 0.65em;
+  }
+  #notesDrawer.compact footer {
+    flex-shrink: 0;
+  }
+  #notesDrawer.tiny header {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  #notesDrawer {
+    font-size: 12px;
+  }
+  #notesTitle i {
+    display: none;
+  }
+  #notesDays {
+    grid-template-columns: 36px repeat(3, 1fr) 36px;
+  }
+  .book-owners button {
+    padding: 0 0.2em;
+  }
+  .book-owners img {
+    width: 1.8em;
+    height: 1.8em;
+  }
+  #notesDays button {
+    flex-wrap: wrap;
+    gap: 0 0.14em;
+  }
+}

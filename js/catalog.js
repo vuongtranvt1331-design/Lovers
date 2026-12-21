@@ -16,19 +16,20 @@ export const ACTIVITY_GROUPS = [
   ]],
   ["Ngoài trời", [
     ["out_walking", "Đi bộ", "◇"], ["out_running", "Chạy bộ", "➜"],
+    ["out_lake", "Ngắm hồ", "≈"], ["out_bench", "Nghỉ ở công viên", "🌿"],
     ["out_gym", "Tập tạ", "✚"], ["out_errand", "Ghé cửa hàng", "▦"],
     ["out_going_to_school", "Đi học", "🎒"],
     ["out_heading_home", "Về nhà lúc chạng vạng", "⌂"],
   ]],
   ["Đi chơi & đi xa", [
     ["social_cafe", "Hẹn ở quán cà phê", "♨"], ["social_dining", "Ăn ngoài", "◈"],
-    ["travel_driving_long", "Lái xe đường dài", "➜"], ["travel_hometown", "Về quê", "⌂"],
-    ["travel_thailand", "Đi chơi Thái Lan", "🇹🇭", "ppa"],
+    ["travel_driving_long", "Đi xe máy", "➜"], ["travel_hometown", "Về quê", "⌂"],
   ]],
 ];
 const activities = ACTIVITY_GROUPS.flatMap(([, group]) => group);
-export const ACTIVITY_TITLES = new Map(activities.map(([id, name]) => [id, name]));
-export const ACTIVITY_IDS = new Set(ACTIVITY_TITLES.keys());
+export const ACTIVITY_IDS = new Set(activities.map(([id]) => id));
+// Past timeline entries keep their original title and artwork.
+export const ACTIVITY_TITLES = new Map([...activities, ["travel_thailand", "Đi chơi Thái Lan"]]);
 const activityProfiles = new Map(activities.map(([id, , , profile]) => [id, profile]));
 
 export function canSelectActivity(user, activity) {
@@ -102,6 +103,7 @@ export function stageTarget(stage, growthDays) {
 }
 
 const spriteRoot = new URL("../assets/sprites/", import.meta.url);
+const parkSprites = { out_lake: "out_walking", out_bench: "home_idle" };
 
 export function spriteURL(key) {
   if (/^bonsai_0[1-9]_(healthy|dry)$/.test(key)) {
@@ -113,6 +115,7 @@ export function spriteURL(key) {
     return new URL('bonsai/' + asset + '_' + variant + suffix + '.png', spriteRoot).href;
   }
   const user = key.slice(0, 3);
-  if (!["ppa", "tbv"].includes(user) || !canSelectActivity(user, key.slice(4))) return null;
-  return new URL(user + "/" + key + "_sheet.png", spriteRoot).href;
+  const activity = key.slice(4);
+  if (!["ppa", "tbv"].includes(user) || (key !== "ppa_travel_thailand" && !canSelectActivity(user, activity))) return null;
+  return new URL(user + "/" + user + "_" + (parkSprites[activity] ?? activity) + "_sheet.png", spriteRoot).href;
 }
