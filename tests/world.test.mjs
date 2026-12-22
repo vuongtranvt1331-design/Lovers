@@ -6,7 +6,7 @@ import { buildHome } from '../game/home.js';
 import { actorSeat } from '../game/layout.js';
 import { buildPark, onPath, routeAt, parkSpotAt } from '../game/park.js';
 import { buildTown, buildWork } from '../game/places.js';
-import { Matrix4, Vector3 } from '../game/three.module.js';
+import { Matrix4, Vector3 } from 'three';
 import { createSnow } from '../game/snow.js';
 import { placeAreaMarker, placeCaptions } from '../game/captions.js';
 
@@ -259,8 +259,8 @@ test('an offline command affects only the selected profile and the room sees a s
   globalThis.addEventListener = () => {};
   t.mock.timers.enable({ apis: ['setTimeout','setInterval'] });
   const {session,optionsFor} = await import('../game/session.js');
-  const {PocketDB} = await import('../js/db.js?v=pocket-3d-9');
-  const {FocusState} = await import('../js/state.js?v=pocket-3d-9');
+  const {PocketDB} = await import('../js/db.js');
+  const {FocusState} = await import('../js/state.js');
   let broadcast;
   t.mock.method(PocketDB, 'subscribe', cb => { broadcast = cb; cb({status:'connecting'}); });
   t.mock.method(PocketDB, 'start', async () => {});

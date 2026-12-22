@@ -1,13 +1,13 @@
-import * as T from './three.module.js';
-import { buildHome } from './home.js?v=pocket-3d-9';
-import { actorSeat } from './layout.js?v=pocket-3d-9';
-import { buildWork, buildTown } from './places.js?v=pocket-3d-9';
-import { buildPark, routeAt, parkSpotAt } from './park.js?v=pocket-3d-9';
-import { createCharacter } from './characters.js?v=pocket-3d-9';
+import * as T from 'three';
+import { buildHome } from './home.js';
+import { actorSeat } from './layout.js';
+import { buildWork, buildTown } from './places.js';
+import { buildPark, routeAt, parkSpotAt } from './park.js';
+import { createCharacter } from './characters.js';
 import { garden } from './garden.js';
 import { createLighting } from './lighting.js';
-import { createSnow } from './snow.js?v=pocket-3d-9';
-import { snowing } from './weather.js?v=pocket-3d-9';
+import { createSnow } from './snow.js';
+import { snowing } from './weather.js';
 import { buildCamp } from './campsite.js';
 import { createBonsai } from './bonsai.js';
 

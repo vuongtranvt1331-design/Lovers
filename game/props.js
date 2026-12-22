@@ -1,6 +1,6 @@
 // Original toy-scale logistics props. Y is up, +Z is the front of the object.
 // Every prop has an independent ground pivot, opaque surfaces and no texture maps.
-import * as THREE from './three.module.js';
+import * as THREE from 'three';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 
 const navy = 0x233858, ink = 0x162845, steel = 0x617B91, silver = 0xACC7D4, ice = 0xE3F0F4;

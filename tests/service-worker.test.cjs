@@ -3,12 +3,19 @@ const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const {gunzipSync} = require('node:zlib');
+const {createHash} = require('node:crypto');
 // Execute the actual worker with in-memory browser APIs; no server or network.
 const app = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(app, 'sw.js'), 'utf8');
+const assets = fs.readdirSync(path.join(app, 'app')).map(name => 'app/' + name);
+const game = assets.find(name => name.endsWith('.bin'));
+const loader = assets.find(name => name.endsWith('.js'));
+const styles = assets.find(name => name.endsWith('.css'));
 const mime = name => name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
   : name.endsWith('.html') ? 'text/html' : name.endsWith('.webmanifest') ? 'application/manifest+json'
-    : name.endsWith('.ttf') ? 'font/ttf' : name.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
+    : name.endsWith('.woff2') ? 'font/woff2' : name.endsWith('.bin') ? 'application/octet-stream'
+    : name.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
 const urlKey = request => typeof request === 'string' ? request : request.url ?? request.href;
 
 function fixture(scope) {
@@ -58,13 +65,14 @@ function fixture(scope) {
     return new Response(body, { headers: { 'content-type': mime(name) } });
   }
   const self = {
+    CompressionStream, DecompressionStream,
     registration: { scope, async update() { state.updates++; } },
     clients: { async matchAll() { return state.windows; }, claim() { throw new Error('must not claim'); } },
     async skipWaiting() { state.skip++; }, addEventListener(name, handler) { handlers.set(name, handler); },
   };
   const env = { self, caches, fetch, Request, Response, URL, Headers, AbortController, setTimeout, clearTimeout, console };
   vm.createContext(env);
-  vm.runInContext(source + '\nglobalThis.swTest={SHELL_CACHE,PREFIX,VERSION,dependencies,fetchWithTimeout};', env);
+  vm.runInContext(source + '\nglobalThis.swTest={SHELL_CACHE,PREFIX,VERSION,dependencies,fetchWithTimeout,BUNDLE_INTEGRITY};', env);
   state.version = env.swTest.VERSION;
   async function event(type, extra = {}) {
     const promises = [];
@@ -92,20 +100,15 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     assert.equal(f.state.skip, 0, 'install never skips waiting');
     const shell = f.stores.get(f.SHELL_CACHE);
     assert.deepEqual(await f.caches.keys(), [f.SHELL_CACHE], 'one game shell per release');
-    const gameFiles = fs.readdirSync(path.join(app, 'game')).filter(name => /\.(js|css|ttf)$/.test(name));
-    const expected = new Set(['index.html', 'manifest.webmanifest',
-      ...gameFiles.map(name => 'game/' + name),
-      ...['audio', 'catalog', 'db', 'gameTime', 'notes', 'state'].map(name => 'js/' + name + '.js'),
+    const expected = new Set(['index.html', 'manifest.webmanifest', 'game/nunito.woff2', ...assets,
       ...['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(name => 'assets/icons/' + name),
     ]);
     for (const name of expected) assert.ok(shell.has(new URL(name, scope).href), name + ' canonical file');
     for (const href of f.network.filter(url => url.startsWith(scope))) {
       assert.ok(expected.has(href.slice(scope.length).split('?')[0]), 'unexpected install request: ' + href);
     }
-    for (const name of ['game/game.css', 'game/notebook.css', 'game/chat.css', 'game/activities.css',
-      'game/main.js', 'game/layout.js', 'game/captions.js', 'js/catalog.js', 'js/state.js', 'js/audio.js', 'js/notes.js', 'js/db.js']) {
-      assert.ok(shell.has(new URL(name + '?v=' + f.VERSION, scope).href), name + ' release-versioned module');
-    }
+    assert.equal(shell.size, expected.size + 2, 'no duplicate cache entries or source modules');
+    assert.equal(f.network.length, shell.size, 'no repeated URLs at installation');
     for (const name of ['firebase-app.js', 'firebase-firestore.js']) assert.ok(shell.has('https://www.gstatic.com/firebasejs/10.14.1/' + name));
     f.state.offline = true;
     const html = await (await f.request('?emulator=1', { mode: 'navigate' })).text();
@@ -114,17 +117,23 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     assert.ok(html.includes('id="notesDrawer"'));
     assert.ok(html.includes('id="notesInput"'));
     assert.ok(html.includes('id="gardenBar"'));
-    assert.ok((await f.request('game/bonsai.js')).ok);
-    assert.ok((await f.request('game/weather.js')).ok);
+    assert.ok(html.includes(f.VERSION) && html.includes(loader) && html.includes(styles));
+    const bin = Buffer.from(await (await f.request(game)).arrayBuffer());
+    assert.equal('sha384-' + createHash('sha384').update(bin).digest('base64'), f.BUNDLE_INTEGRITY);
+    const script = await (await f.request(loader)).text();
+    assert.ok(script.includes(path.basename(game)) && script.includes(f.BUNDLE_INTEGRITY));
+    const gameCode = gunzipSync(bin).toString();
+    for (const token of ['home_showering','home_welding','home_play_with_cofi','gardenBar','notesDrawer','notes_state','firebase-firestore.js','open-meteo.com','AudioContext']) {
+      assert.ok(gameCode.includes(token), 'compiled game includes ' + token);
+    }
     assert.equal(await (await f.request('index.html', { mode: 'navigate' })).text(), html);
-    assert.ok((await f.request('game/layout.js?v=' + f.VERSION)).ok);
-    assert.ok((await f.request('game/three.module.js')).ok);
-    assert.ok((await f.request('game/nunito.ttf')).ok);
+    assert.ok((await (await f.request(styles)).text()).includes('nunito.woff2'));
+    assert.ok((await f.request('game/nunito.woff2')).ok);
     const manifest = await (await f.request('manifest.webmanifest')).json();
     assert.equal(manifest.orientation, 'any');
     for (const icon of manifest.icons) assert.ok((await f.request(icon.src)).ok, 'offline PWA icon ' + icon.src);
     for (const icon of ['icon.svg', 'apple-touch-icon.png']) assert.ok((await f.request('assets/icons/' + icon)).ok);
-    assert.ok((await (await f.request('js/audio.js')).text()).includes('AudioEngine'));
+    assert.equal(shell.get('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js').headers.get('x-pocket-cache'), 'gzip');
     assert.ok((await (await f.request('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')).text()).includes('cachedSDK'));
     assert.equal(f.state.skip, 0);
 
@@ -157,7 +166,7 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
       ['v1/projects/demo-pocket-space/databases/(default)/documents', {}],
       ['some-user-data.json', {}], ['FIREBASE-SETUP.md', { mode: 'navigate' }],
       ['assets/unlisted.png', {}], ['another-page.html', { mode: 'navigate' }],
-      ['game/main.js', { method: 'POST' }], ['game/nunito.ttf', { headers: new Headers({ Range: 'bytes=0-100' }) }],
+      [loader, { method: 'POST' }], ['game/nunito.woff2', { headers: new Headers({ Range: 'bytes=0-100' }) }],
     ]) assert.equal(await f.request(url, extra), undefined, 'must not intercept ' + url);
     f.state.windows = [];
     await f.event('activate');
@@ -171,7 +180,7 @@ test('failed mandatory shell download or cache write preserves the installed rel
   const bad = fixture('https://example.test/Lovers/');
   const oldName = bad.PREFIX + 'stable:shell';
   await (await bad.caches.open(oldName)).put('https://example.test/Lovers/index.html', new Response('stable'));
-  bad.state.failPath = '/js/state.js';
+  bad.state.failPath = '/' + game;
   await assert.rejects(bad.event('install'));
   assert.equal(bad.stores.has(bad.SHELL_CACHE), false);
   assert.ok(bad.stores.has(oldName));
@@ -182,11 +191,23 @@ test('failed mandatory shell download or cache write preserves the installed rel
   assert.ok(bad.stores.has(oldName));
 });
 
+test('a device without stream support still opens its offline SDK modules', async () => {
+  const f = fixture('https://example.test/Lovers/');
+  f.env.self.CompressionStream = f.env.self.DecompressionStream = undefined;
+  await f.event('install');
+  f.state.offline = true;
+  for (const file of ['firebase-app.js','firebase-firestore.js']) {
+    const url = 'https://www.gstatic.com/firebasejs/10.14.1/' + file;
+    assert.equal(f.stores.get(f.SHELL_CACHE).get(url).headers.get('x-pocket-cache'), null);
+    assert.ok((await (await f.request(url)).text()).includes('cachedSDK'));
+  }
+});
+
 test('blocked runtime storage falls back to the live 3D document, module and icon', async () => {
   const f = fixture('https://example.test/Lovers/');
   f.state.storageBlocked = true;
   assert.ok((await f.request('./', { mode: 'navigate' })).ok);
-  assert.ok((await f.request('game/main.js?v=' + f.VERSION)).ok);
+  assert.ok((await f.request(loader)).ok);
   assert.ok((await f.request('assets/icons/icon.svg')).ok);
   assert.equal(f.network.length, 3);
 });
@@ -198,7 +219,7 @@ test('a blocked Firebase CDN does not prevent local play and is retried on recon
   await f.event('install');
   assert.equal(f.stores.get(f.SHELL_CACHE).has(sdk), false);
   f.state.offline = true;
-  assert.ok((await f.request('game/main.js?v=' + f.VERSION)).ok);
+  assert.ok((await f.request(loader)).ok);
   f.state.failPath = null;
   f.state.offline = false;
   assert.ok((await f.request(sdk)).ok);

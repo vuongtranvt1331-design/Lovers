@@ -1,4 +1,4 @@
-import * as T from './three.module.js';
+import * as T from 'three';
 
 const panel = new T.PlaneGeometry(1, 1);
 const bulb = new T.SphereGeometry(1, 10, 6);

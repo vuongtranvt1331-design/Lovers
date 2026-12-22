@@ -71,4 +71,23 @@ Mở `Mo-Pocket-Space.bat` trên Windows hoặc chạy trong thư mục dự án
 python -m http.server 8765 --bind 127.0.0.1
 ```
 
-**[Localhost mặc định](http://127.0.0.1:8765/) dùng phòng thật.** Để thử mà không ảnh hưởng dữ liệu của PPA và TBV, xem [cách chạy Firestore giả lập và phát hành lên GitHub Pages](./FIREBASE-SETUP.md). Chạy bộ kiểm thử logic bằng `node --test` với Node.js 22 trở lên.
+**[Localhost mặc định](http://127.0.0.1:8765/) dùng phòng thật.** Để thử mà không ảnh hưởng dữ liệu của PPA và TBV, xem [cách chạy Firestore giả lập và phát hành lên GitHub Pages](./FIREBASE-SETUP.md).
+
+## Bản chạy gọn và mã nguồn
+
+Trang chủ và bản ZIP dùng cùng gói đã dựng sẵn. Khi chơi, bạn chỉ cần trình duyệt và máy chủ tĩnh. Nếu dùng ZIP, giải nén cả thư mục rồi chạy `Mo-Pocket-Space.bat` trên Windows có Python.
+
+Mã nguồn ở `game/`, `js/`, `index.html` và `sw.js`. Khi sửa mã, dùng Node.js 22 trở lên ở thư mục gốc.
+
+```sh
+npm ci
+npm run build
+npm test
+npm run pack
+```
+
+Lệnh đóng gói tạo `Pocket-Space-3D.zip` gồm game, biểu tượng, giấy phép và tệp khởi chạy. Giữ mã nguồn và kiểm thử trong Git. Kết quả dựng trong `app/` có tên theo nội dung. Hãy phát hành cả `app/`, `index.html` và `sw.js` cùng một lần.
+
+- Bản dựng chỉ giữ phần Three.js r160 mà game sử dụng. Trình duyệt giải nén gói 3D đã xác minh, dùng bộ giải nén JavaScript dự phòng trên trình duyệt cũ.
+- Phông Nunito WOFF2 giữ đủ chữ và các độ đậm. Game lưu mỗi tài nguyên một lần cho mỗi phiên bản. Với trình duyệt hỗ trợ nén luồng, hai mô-đun tĩnh Firebase cũng được nén trong bộ nhớ đệm.
+- Mốc kích thước trong `tools/build.mjs` áp dụng cho các tệp chạy cục bộ, bao gồm service worker. Mã nguồn, công cụ dựng, dữ liệu cá nhân và tài nguyên từ dịch vụ ngoài được tính riêng.

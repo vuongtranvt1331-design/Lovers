@@ -1,4 +1,4 @@
-import * as THREE from './three.module.js';
+import * as THREE from 'three';
 
 // A single layer of flat snow. The building floors, paths and garden stones
 // sit above the turf, so their own depth naturally cuts the patches back.

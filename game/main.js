@@ -1,16 +1,16 @@
-import { placeAreaMarker, placeCaptions } from './captions.js?v=pocket-3d-9';
-import { bindChat } from './chat.js?v=pocket-3d-9';
-import { FocusState } from '../js/state.js?v=pocket-3d-9';
-import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js?v=pocket-3d-9';
-import { createWorld } from './world.js?v=pocket-3d-9';
-import { icon } from './icons.js?v=pocket-3d-9';
-import { bindNotebook } from './notebook.js?v=pocket-3d-9';
-import { renderForecast } from './forecast.js?v=pocket-3d-9';
-import { watchWeather, weatherAt, scorching } from './weather.js?v=pocket-3d-9';
-import { createAtmosphere } from './atmosphere.js?v=pocket-3d-9';
-import { bindTree } from './treePanel.js?v=pocket-3d-9';
-import { activityAreas, getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js?v=pocket-3d-9';
-import { AudioEngine } from '../js/audio.js?v=pocket-3d-9';
+import { placeAreaMarker, placeCaptions } from './captions.js';
+import { bindChat } from './chat.js';
+import { FocusState } from '../js/state.js';
+import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js';
+import { createWorld } from './world.js';
+import { icon } from './icons.js';
+import { bindNotebook } from './notebook.js';
+import { renderForecast } from './forecast.js';
+import { watchWeather, weatherAt, scorching } from './weather.js';
+import { createAtmosphere } from './atmosphere.js';
+import { bindTree } from './treePanel.js';
+import { activityAreas, getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js';
+import { AudioEngine } from '../js/audio.js';
 
 const el = (id) => document.getElementById(id);
 const canvas = el('scene'),

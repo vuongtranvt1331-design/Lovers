@@ -1,4 +1,4 @@
-import { weatherIcon } from './weatherIcons.js?v=pocket-3d-9';
+import { weatherIcon } from './weatherIcons.js';
 
 export const forecastURL =
   'https://api.open-meteo.com/v1/forecast?latitude=21.0285&longitude=105.8542&timezone=Asia%2FHo_Chi_Minh&forecast_days=7'

@@ -1,4 +1,4 @@
-import * as THREE from './three.module.js';
+import * as THREE from 'three';
 import { makeProp } from './props.js';
 
 export function garden() {

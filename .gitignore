@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 node_modules/
+Pocket-Space-3D.zip
 .firebase/
 firebase-debug.log*
 firestore-debug.log*

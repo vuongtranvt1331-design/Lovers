@@ -24,11 +24,11 @@ Mở **[phòng giả lập](http://127.0.0.1:8765/?emulator=1)** trong hai cửa
 2. Thêm một ghi chú, mở cùng sổ ở máy kia và đánh dấu hoàn thành. Thử gửi tin nhắn và xác nhận bên kia nhận được.
 3. Ngắt mạng một cửa sổ, đổi hoạt động rồi kết nối lại. Phiên hợp lệ được đồng bộ theo thời gian. Một phiên cũ không ghi đè phiên mới hoặc ngày đã chốt.
 
-Chạy `node --test` với Node.js 22 trở lên để kiểm tra logic, cảnh 3D và bộ nhớ đệm.
+Trong bản mã nguồn, dùng Node.js 22 trở lên. Chạy `npm ci`, `npm run build` và `npm test` để kiểm tra logic, cảnh 3D và bộ nhớ đệm.
 
 ## Phát hành
 
-1. Kiểm tra các tệp phát hành, bao gồm `index.html`, `game/`, `js/`, `assets/icons/`, `manifest.webmanifest` và `sw.js`. Khi thay đổi mã giao diện, tăng `VERSION` trong `sw.js`, cập nhật đồng bộ các tham số `?v=` và danh sách tệp lưu đệm. Giữ các thông báo giấy phép đi kèm tài nguyên.
+1. Chạy `npm run build` rồi `npm test`. Công cụ cập nhật tên tài nguyên, phiên bản và danh sách lưu đệm theo nội dung. Đưa cả thay đổi trong `app/`, `index.html` và `sw.js` vào cùng lần phát hành. Có thể dùng `npm run pack` để xuất bản ZIP chạy độc lập với công cụ dựng.
 2. Nếu thay đổi dữ liệu hoặc danh mục hoạt động, kiểm tra quy tắc tương ứng. Ví dụ, `home_welding` chỉ dành cho TBV. Dùng tài khoản quản trị dự án để [triển khai quy tắc Firestore](https://firebase.google.com/docs/firestore/security/get-started) trước khi phát hành giao diện. Lệnh này thay bộ quy tắc đang dùng. Nếu dự án có ứng dụng khác, hãy hợp nhất các quy tắc cần giữ trước khi chạy.
 
    ```sh

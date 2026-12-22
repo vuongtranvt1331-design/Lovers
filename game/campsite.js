@@ -1,4 +1,4 @@
-import * as THREE from './three.module.js';
+import * as THREE from 'three';
 import {RoundedBoxGeometry} from './RoundedBoxGeometry.js';
 
 const bark = 0x894734, oak = 0xd98348, honey = 0xfab65c, canvas = 0xffefc7;

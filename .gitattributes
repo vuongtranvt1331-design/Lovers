@@ -1,0 +1,10 @@
+# Content-addressed release files must survive a Windows checkout byte-for-byte.
+app/*.bin binary
+app/*.js text eol=lf
+app/*.css text eol=lf
+game/*.woff2 binary
+index.html text eol=lf
+sw.js text eol=lf
+manifest.webmanifest text eol=lf
+assets/icons/*.svg text eol=lf
+Mo-Pocket-Space.bat text eol=crlf

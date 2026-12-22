@@ -1,4 +1,4 @@
-import * as THREE from './three.module.js';
+import * as THREE from 'three';
 
 // Local +Z is forward. One mesh per moving part, including its trim and details.
 const fabric = new THREE.MeshLambertMaterial({vertexColors: true});

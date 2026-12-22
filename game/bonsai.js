@@ -1,4 +1,4 @@
-import * as T from './three.module.js';
+import * as T from 'three';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 
 const { sin, cos, PI } = Math;

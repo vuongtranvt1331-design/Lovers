@@ -1,4 +1,4 @@
-import * as T from './three.module.js';
+import * as T from 'three';
 
 const fur = 0x34313c, cream = 0xfff5dd, pink = 0xff9d91, nose = 0xeb787b;
 

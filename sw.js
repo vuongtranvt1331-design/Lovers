@@ -1,23 +1,19 @@
 /* Pocket Space offline shell.
- * RELEASE INVARIANT: every published HTML/JS/CSS change must bump VERSION here
- * AND the app's ?v= token together. Keep the module and file lists current.
- * Never reuse a cache version for different bytes. A waiting worker must only
+ * npm run build updates the release and all content-addressed file names.
+ * A waiting worker must only
  * replace an active one after the UI sends the explicit SKIP_WAITING message.
  */
 'use strict';
 
-const VERSION = 'pocket-3d-9';
+const VERSION = 'pocket-3d-10-1cd86435178b';
+const BUNDLE = ["app/scene-fa911ea851fb.bin","app/start-401ce9a787d9.js","app/style-4b40c9914301.css"];
+const BUNDLE_INTEGRITY = 'sha384-wdQaZjElbiDW1R/IB2Zefgc+IzPGhchjmzAU2UEnM8kVC3Q/Rj5s4rWYf/97NEu9';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
 const NAVIGATION_TIMEOUT = 3500;
 const INSTALL_TIMEOUT = 20000;
-const SHELL_JS = ['audio', 'catalog', 'db', 'gameTime', 'notes', 'state'].map(name => 'js/' + name + '.js');
-const GAME_JS = ['main', 'session', 'journal', 'chat', 'world', 'characters', 'places', 'park', 'home', 'homeEffects', 'cofi', 'garden', 'props',
-  'icons', 'notebook', 'atmosphere', 'lighting', 'weather', 'weatherIcons', 'forecast', 'snow', 'campsite', 'bonsai', 'treePanel', 'layout', 'captions',
-  'three.module', 'RoundedBoxGeometry'].map(name => 'game/' + name + '.js');
-const SHELL_FILES = ['index.html', 'manifest.webmanifest', ...SHELL_JS,
-  ...GAME_JS, 'game/game.css', 'game/notebook.css', 'game/activities.css', 'game/chat.css', 'game/forecast.css', 'game/nunito.ttf',
+const SHELL_FILES = ['index.html', 'manifest.webmanifest', ...BUNDLE, 'game/nunito.woff2',
   'assets/icons/icon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   'assets/icons/apple-touch-icon.png'];
 const FIREBASE_MODULES = new Set(['firebase-app.js', 'firebase-firestore.js']
@@ -32,6 +28,13 @@ function appNavigation(url) {
 function isFirebase(url) { return FIREBASE_MODULES.has(url.href); }
 function shellRequest(url) {
   return inScope(url) && shellPaths.has(url.pathname) && !appNavigation(url);
+}
+// An older tab can still request an older, content-addressed asset after
+// SKIP_WAITING. Only serve the narrowly scoped game files from a prior shell.
+function previousAsset(url) {
+  if (!inScope(url)) return false;
+  const file = url.pathname.slice(SCOPE.pathname.length);
+  return /^(?:app\/(?:scene|start|style)-[a-f0-9]{12}\.(?:js|css|bin)|(?:game|js)\/[\w.-]+\.(?:js|css|ttf))$/.test(file);
 }
 async function fetchWithTimeout(request, timeout) {
   const controller = new AbortController();
@@ -52,7 +55,11 @@ async function fetchWithTimeout(request, timeout) {
   finally { clearTimeout(timer); }
 }
 function requestFor(url) {
-  return new Request(url, { cache: 'reload', credentials: url.origin === SCOPE.origin ? 'same-origin' : 'omit',
+  // Reuse the browser's first download of immutable files during installation.
+  const immutable = isFirebase(url) || url.pathname.startsWith(SCOPE.pathname + 'app/');
+  return new Request(url, { cache: immutable ? 'force-cache' : 'reload',
+    integrity: url.pathname.endsWith('.bin') ? BUNDLE_INTEGRITY : '',
+    credentials: url.origin === SCOPE.origin ? 'same-origin' : 'omit',
     mode: url.origin === SCOPE.origin ? 'same-origin' : 'cors' });
 }
 function usable(response) { return response && response.ok && response.type !== 'opaque'; }
@@ -62,6 +69,7 @@ function executable(response, url) {
   if (url.pathname.endsWith('.js')) return /(?:javascript|ecmascript)/i.test(type);
   if (url.pathname.endsWith('.css')) return /text\/css/i.test(type);
   if (url.pathname.endsWith('.html')) return /text\/html/i.test(type);
+  if (/\.(bin|woff2)$/.test(url.pathname)) return !/text\/html/i.test(type);
   return true;
 }
 function dependencies(body, url) {
@@ -121,11 +129,28 @@ async function installShell() {
     throw error;
   }
 }
+// CacheStorage receives decoded HTTP responses. Keep just the two static SDK
+// modules compressed where both native stream APIs work. Never store user data.
+async function packSDK(response) {
+  if (!self.CompressionStream || !self.DecompressionStream || !response.body) return response;
+  try {
+    const compressed = response.clone().body.pipeThrough(new self.CompressionStream('gzip'));
+    const headers = new Headers(response.headers);
+    headers.set('x-pocket-cache', 'gzip');
+    return new Response(await new Response(compressed).arrayBuffer(), {headers});
+  } catch { return response; }
+}
+function unpackSDK(response) {
+  if (response.headers.get('x-pocket-cache') !== 'gzip') return response;
+  const headers = new Headers(response.headers);
+  headers.delete('x-pocket-cache');
+  return new Response(response.body.pipeThrough(new self.DecompressionStream('gzip')), {headers});
+}
 async function cacheFirebase(request) {
   const response = await fetchWithTimeout(request, 7000);
   if (executable(response, new URL(request.url))) {
     try {
-      await (await caches.open(SHELL_CACHE)).put(request, response.clone());
+      await (await caches.open(SHELL_CACHE)).put(request, await packSDK(response.clone()));
     } catch { /* A storage limit must not block a live connection. */ }
   }
   return response;
@@ -209,9 +234,12 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.mode === 'navigate' && appNavigation(url)) {
     event.respondWith(navigate(request, event));
-  } else if (isFirebase(url) || shellRequest(url)) {
+  } else if (isFirebase(url) || shellRequest(url) || previousAsset(url)) {
     event.respondWith(cachedShellResource(request).catch(() => null)
-      .then(response => response || (isFirebase(url) ? cacheFirebase(request) : fetch(request))));
+      .then(response => {
+        if (isFirebase(url)) return response ? unpackSDK(response) : cacheFirebase(request);
+        return response || fetch(request);
+      }));
   }
   // No catch-all: Firestore, emulator requests, APIs, messages, authentication,
   // analytics and every other non-whitelisted URL go directly to the network.

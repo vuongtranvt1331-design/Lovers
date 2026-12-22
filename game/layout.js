@@ -1,4 +1,4 @@
-import { Group, Vector3 } from './three.module.js';
+import { Group, Vector3 } from 'three';
 
 // One bathroom marker serves three fixtures. The first spot at each is for
 // solo use. When mixing activities, use the free side of the washbasin.

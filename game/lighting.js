@@ -1,4 +1,4 @@
-import * as T from './three.module.js';
+import * as T from 'three';
 import { makeProp } from './props.js';
 
 // Light sources are in world space. Keep their halos separate from the baked furniture.
