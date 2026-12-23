@@ -475,12 +475,12 @@ function changed() {
     const raw = chat.latest(id) || '';
     const isPartner = id !== profile;
     const isUnread = isPartner && chat.unread(id);
-    const compact = isPartner && Boolean(raw) && !isUnread;
-    const text = compact ? '💬' : raw;
+    const compact = isPartner && !isUnread;
+    const text = compact ? '...' : raw;
     label.dataset.unread = String(isUnread);
     label.dataset.compact = String(compact);
     if (label.firstChild.textContent !== text) label.firstChild.textContent = text;
-    label.setAttribute('aria-label', id.toUpperCase() + (raw ? ' · ' + (compact ? 'Mở tin nhắn' : raw) : ''));
+    label.setAttribute('aria-label', id.toUpperCase() + (compact ? ' · Mở tin nhắn' : raw ? ' · ' + raw : ''));
     hitAreas.get(id).setAttribute('aria-label', (id === profile ? 'Chọn nhanh cho ' : 'Nhắn tin với ') + id.toUpperCase());
   }
   if (!busy && modal.open) {
