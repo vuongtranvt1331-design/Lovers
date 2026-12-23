@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { buildHome, CLEAN_ROUTES, CLEAN_STEP, CLEAN_SWEEP } from './home.js';
+import { buildHome, cleanState } from './home.js';
 import { actorSeat } from './layout.js';
 import { buildWork, buildTown } from './places.js';
 import { buildPark, routeAt, parkSpotAt } from './park.js';
@@ -145,26 +145,6 @@ function lap(t, half, radius, speed) {
     z: side * radius * Math.cos(turn),
     yaw: (side === 1 ? Math.PI / 2 : -Math.PI / 2) + turn
   };
-}
-
-function samplePath(pts, u) {
-  let total = 0;
-  const segs = [];
-  for (let k = 0; k < pts.length - 1; k++) {
-    const len = Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
-    segs.push(len);
-    total += len;
-  }
-  let dist = clamp(u, 0, 1) * total;
-  for (let k = 0; k < segs.length; k++) {
-    if (dist <= segs[k] || k === segs.length - 1) {
-      const f = segs[k] > 0 ? dist / segs[k] : 0;
-      const [ax, az] = pts[k], [bx, bz] = pts[k + 1];
-      return [ax + (bx - ax) * f, az + (bz - az) * f, Math.atan2(bx - ax, bz - az)];
-    }
-    dist -= segs[k];
-  }
-  return [pts[0][0], pts[0][1], 0];
 }
 
 export function createWorld(canvas) {
@@ -387,7 +367,7 @@ export function createWorld(canvas) {
   function select(x, y) {
     const ground = groundAt(x, y);
     if (place === 'garden') {
-      if (ground.x > 1.5 && ground.x < 4.3 && ground.z > -3.65 && ground.z < -2.0) return { id: 'trophy' };
+      if (ground.x > -7.8 && ground.x < -3.5 && ground.z > 0.5 && ground.z < 3.6) return { id: 'trophy' };
       return Math.abs(ground.x) < 3.5 && ground.z < 2.5 && ground.z > -7 ? { id: 'tree' } : null;
     }
     if (Math.abs(ground.x) > 9.2 || ground.z > 5.17 || ground.z < -7.5) return null;
@@ -455,7 +435,7 @@ export function createWorld(canvas) {
           }
         }
         const pull =
-          action === 'sleep' && sibling.action === 'sleep' ? 0.14
+          action === 'sleep' && sibling.action === 'sleep' ? 0.235
           : spot.id === 'sofa' ? 0.04 + 0.1 * kiss
           : (spot.id === 'bench' || spot.id === 'pond') ? 0.06
           : action === 'shower' && sibling.action === 'shower' ? 0 : 0;
@@ -514,25 +494,12 @@ export function createWorld(canvas) {
         }
       }
       if (state.action === 'clean') {
-        const route = CLEAN_ROUTES[height > width ? 'portrait' : 'landscape'];
-        const total = route.stops.length * CLEAN_STEP;
-        const cycle = ((t + i * 20) % total + total) % total;
-        const idx = Math.floor(cycle / CLEAN_STEP);
-        const localT = cycle - idx * CLEAN_STEP;
-        const useVac = i === 1 || idx % 2 === 1;
-        if (localT < CLEAN_SWEEP) {
-          const stop = route.stops[idx];
-          const env = Math.min(1, localT * 2.5, (CLEAN_SWEEP - localT) * 2.5);
-          const sway = 0.12 * Math.sin(localT * 2.1) * env;
-          x = stop.at[0] + stop.sway[0] * sway;
-          z = stop.at[1] + stop.sway[1] * sway;
-          yaw = stop.yaw + 0.22 * Math.sin(localT * 1.8) * env;
-          action = useVac ? 'cleanVacSweep' : 'cleanSweep';
-        } else {
-          const u = (localT - CLEAN_SWEEP) / (CLEAN_STEP - CLEAN_SWEEP);
-          [x, z, yaw] = samplePath(route.legs[idx], u);
-          action = useVac ? 'cleanVacWalk' : 'cleanWalk';
-        }
+        const c = cleanState(height > width, t, i);
+        x = c.x;
+        z = c.z;
+        yaw = c.yaw;
+        const useVac = i === 1 || (Math.floor(t / 15) % 2 === 1);
+        action = c.sweeping ? (useVac ? 'cleanVacSweep' : 'cleanSweep') : (useVac ? 'cleanVacWalk' : 'cleanWalk');
       }
       const arrival = clamp((performance.now() - state.entered) / 460, 0, 1);
       const pop = spot.id === 'car' ? 0 : Math.sin(Math.PI * arrival);

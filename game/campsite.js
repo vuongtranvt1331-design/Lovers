@@ -220,28 +220,49 @@ export function buildCamp() {
   garland(posts[3], posts[4], 9, .386);
   lantern(-3.711, .01, -.592);
 
-  // Plaid ground cloth, picnic tray, thermos and enamel cups.
-  const rug = group(-5.65, 2.062, -.214);
-  box(canvas, 0, .017, 0, 3.113, .03, 2.351, rug);
-  for (const side of sides) {
-    for (const edge of [.908, 1.032]) {
-      box(red, 0, .039, side * edge, 3.106, .009, .064, rug);
-      box(red, side * (edge + .35), .042, 0, .064, .01, 2.348, rug);
+  // 2x trophy pedestals (Bronze: 365 days, Silver, Gold) in front of the tent.
+  const trophies = group(-5.65, 2.062, -.214);
+  const unlocked365 = Date.now() >= new Date('2027-01-01T00:00:00+07:00').getTime();
+  const rimGeo = new THREE.TorusGeometry(0.34, 0.032, 8, 20);
+  const handleGeo = new THREE.TorusGeometry(0.15, 0.035, 8, 14, Math.PI);
+  const pedestals = [
+    { x: -1.18, z: 0.08, w: 1.02, h: 0.98, d: 1.02, capW: 1.14, capD: 1.14, color: 0xcd7f32, unlocked: unlocked365 },
+    { x: 0, z: -0.18, w: 1.06, h: 1.32, d: 1.06, capW: 1.18, capD: 1.18, color: 0xd9e2ec, unlocked: false },
+    { x: 1.18, z: 0.08, w: 1.02, h: 1.12, d: 1.02, capW: 1.14, capD: 1.14, color: 0xffd24c, unlocked: false },
+  ];
+  for (const p of pedestals) {
+    box(0x8c7b6b, p.x, p.h / 2, p.z, p.w, p.h, p.d, trophies);
+    box(0xe8dcc8, p.x, p.h + 0.07, p.z, p.capW, 0.14, p.capD, trophies);
+    const mat = new THREE.MeshLambertMaterial({
+      color: p.color,
+      transparent: !p.unlocked,
+      opacity: p.unlocked ? 1 : 0.42
+    });
+    const cup = new THREE.Group();
+    cup.position.set(p.x, p.h + 0.14, p.z);
+    const base = new THREE.Mesh(round, mat);
+    base.position.y = 0.04;
+    base.scale.set(0.30, 0.08, 0.30);
+    const stem = new THREE.Mesh(round, mat);
+    stem.position.y = 0.25;
+    stem.scale.set(0.14, 0.34, 0.14);
+    const bowl = new THREE.Mesh(round, mat);
+    bowl.position.y = 0.62;
+    bowl.scale.set(0.34, 0.44, 0.34);
+    const rim = new THREE.Mesh(rimGeo, mat);
+    rim.position.y = 0.84;
+    rim.rotation.x = Math.PI / 2;
+    cup.add(base, stem, bowl, rim);
+    for (const side of sides) {
+      const handle = new THREE.Mesh(handleGeo, mat);
+      handle.position.set(side * 0.31, 0.64, 0);
+      handle.rotation.z = -side * Math.PI / 2;
+      cup.add(handle);
     }
-    cushion(side > 0 ? 0x63bfaa : 0xf48873, side * .941, .162, .226, .719, .235, 1.015, .109, rug)
-      .rotation.y = side * .171;
+    cup.traverse(m => { m.userData.dynamic = true; m.castShadow = p.unlocked; });
+    trophies.add(cup);
   }
-  box(oak, 0, .124, 0, .933, .132, 1.201, rug);
-  box(honey, 0, .201, 0, 1.031, .069, 1.313, rug);
-  for (const side of sides) {
-    disk(0xfff9e7, side * .225, .353, .18, .136, .243, rug);
-    disk(bark, side * .225, .48, .18, .111, .017, rug);
-    disk(canvas, side * .36, .37, .18, .078, .068, rug).rotation.x = Math.PI / 2;
-  }
-  disk(sage, .043, .508, -.354, .17, .535, rug);
-  disk(iron, .043, .814, -.354, .155, .094, rug);
-  disk(canvas, .043, .67, -.354, .176, .068, rug);
-  lantern(-6.949, .047, 1.119);
+  lantern(-7.55, .047, 1.65);
 
   // Folding chairs face the warm stone fire pit. The log ends show the lighter cut grain.
   const fireX = 5.51, fireZ = 1.046;
@@ -348,36 +369,6 @@ export function buildCamp() {
       sparks.setMatrixAt(i,stamp.matrix);
     }
     sparks.instanceMatrix.needsUpdate = true;
-  }
-  // Trophy pedestals (Bronze: 365 days, Silver, Gold) on the open clearing behind-right of the bonsai.
-  const unlocked365 = Date.now() >= new Date('2027-01-01T00:00:00+07:00').getTime();
-  const pedestals = [
-    { x: 2.15, z: -2.75, h: 0.56, color: 0xcd7f32, unlocked: unlocked365 },
-    { x: 2.9, z: -2.95, h: 0.72, color: 0xd9e2ec, unlocked: false },
-    { x: 3.65, z: -2.75, h: 0.62, color: 0xffd24c, unlocked: false },
-  ];
-  for (const p of pedestals) {
-    box(0x8c7b6b, p.x, p.h / 2, p.z, 0.62, p.h, 0.62);
-    box(0xe8dcc8, p.x, p.h + 0.04, p.z, 0.68, 0.08, 0.68);
-    const mat = new THREE.MeshLambertMaterial({
-      color: p.color,
-      transparent: !p.unlocked,
-      opacity: p.unlocked ? 1 : 0.42
-    });
-    const cup = new THREE.Group();
-    cup.position.set(p.x, p.h + 0.08, p.z);
-    const stem = new THREE.Mesh(round, mat);
-    stem.position.y = 0.1;
-    stem.scale.set(0.08, 0.18, 0.08);
-    const bowl = new THREE.Mesh(round, mat);
-    bowl.position.y = 0.28;
-    bowl.scale.set(0.18, 0.22, 0.18);
-    const base = new THREE.Mesh(round, mat);
-    base.position.y = 0.02;
-    base.scale.set(0.16, 0.04, 0.16);
-    cup.add(base, stem, bowl);
-    cup.traverse(m => { m.userData.dynamic = true; m.castShadow = p.unlocked; });
-    root.add(cup);
   }
   setNight(false);
   update(0);

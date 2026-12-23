@@ -12,38 +12,109 @@ const sage = 0x68bb9f, fern = 0x327d71, sky = 0x8ed5e5, rose = 0xff9f9d;
 const sides = [-1, 1];
 const halfPi = Math.PI / 2;
 
-export const CLEAN_STEP = 10;
+export const CLEAN_SPEED = 1.05;
 export const CLEAN_SWEEP = 6.5;
 export const CLEAN_ROUTES = {
   landscape: {
-    stops: [
-      { at: [2.5, -0.85], yaw: 0.25, sway: [1, 0] },
-      { at: [1.45, 3.55], yaw: -0.35, sway: [1, 0] },
-      { at: [-2.85, 2.02], yaw: 0.35, sway: [0, 1] },
-      { at: [-0.35, 2.02], yaw: 0, sway: [1, 0] },
-    ],
+    stops: [[-5.8, -1.2], [-3.2, 2.0], [1.6, 2.6], [2.4, -0.8]],
     legs: [
-      [[2.5, -0.85], [2.55, 0.55], [2.0, 2.02], [1.45, 3.55]],
-      [[1.45, 3.55], [-2.55, 3.55], [-2.85, 2.02]],
-      [[-2.85, 2.02], [-0.35, 2.02]],
-      [[-0.35, 2.02], [2.0, 2.02], [2.55, 0.55], [2.5, -0.85]],
+      [[-5.8, -1.2], [-4.2, -1.0], [-3.8, 1.0], [-3.2, 2.0]],
+      [[-3.2, 2.0], [-2.0, 3.6], [1.0, 3.6], [1.6, 2.6]],
+      [[1.6, 2.6], [2.8, 0.4], [2.4, -0.8]],
+      [[2.4, -0.8], [2.6, 1.2], [0.8, 3.6], [-2.0, 3.6], [-4.2, 0.0], [-4.2, -1.0], [-5.8, -1.2]],
     ],
   },
   portrait: {
-    stops: [
-      { at: [2.35, -0.95], yaw: halfPi, sway: [0, 1] },
-      { at: [0.81, 1.35], yaw: halfPi - 0.2, sway: [0, 1] },
-      { at: [-3.95, -0.45], yaw: halfPi + 0.15, sway: [0, 1] },
-      { at: [-0.35, 0.02], yaw: halfPi, sway: [1, 0] },
-    ],
+    stops: [[2.4, -2.6], [2.4, 0.2], [-0.2, 0.2], [0.8, 2.0]],
     legs: [
-      [[2.35, -0.95], [2.35, 0.02], [0.81, 0.02], [0.81, 1.35]],
-      [[0.81, 1.35], [0.81, 0.04], [-3.95, 0.04], [-3.95, -0.45]],
-      [[-3.95, -0.45], [-3.95, 0.02], [-0.35, 0.02]],
-      [[-0.35, 0.02], [-0.35, -0.06], [2.35, -0.06], [2.35, -0.95]],
+      [[2.4, -2.6], [2.4, 0.2]],
+      [[2.4, 0.2], [-0.2, 0.2]],
+      [[-0.2, 0.2], [0.8, 0.2], [0.8, 2.0]],
+      [[0.8, 2.0], [0.8, 0.2], [2.4, 0.2], [2.4, -2.6]],
     ],
   },
 };
+
+const CLEAN_PLANS = Object.fromEntries(
+  Object.entries(CLEAN_ROUTES).map(([key, route]) => {
+    let cursor = 0;
+    const legs = route.legs.map((pts, i) => {
+      const segLens = [];
+      let len = 0;
+      for (let k = 0; k < pts.length - 1; k++) {
+        const segLen = Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
+        segLens.push(segLen);
+        len += segLen;
+      }
+      const walkDur = len / CLEAN_SPEED;
+      const dur = CLEAN_SWEEP + walkDur;
+      const start = cursor;
+      cursor += dur;
+      const dx = pts[1][0] - pts[0][0];
+      const dz = pts[1][1] - pts[0][1];
+      const d = Math.hypot(dx, dz) || 1;
+      const baseYaw = Math.atan2(dx, dz);
+      return {
+        stop: route.stops[i],
+        pts,
+        segLens,
+        len,
+        walkDur,
+        start,
+        dur,
+        baseYaw,
+        latX: dz / d,
+        latZ: -dx / d,
+      };
+    });
+    return [key, { legs, totalDur: cursor }];
+  })
+);
+
+export function cleanState(portrait, t, index = 0) {
+  const plan = CLEAN_PLANS[portrait ? 'portrait' : 'landscape'];
+  const offset = index === 1 ? plan.totalDur / 2 : 0;
+  const cycle = ((t + offset) % plan.totalDur + plan.totalDur) % plan.totalDur;
+  let stopIndex = plan.legs.length - 1;
+  for (let i = 0; i < plan.legs.length; i++) {
+    if (cycle < plan.legs[i].start + plan.legs[i].dur) {
+      stopIndex = i;
+      break;
+    }
+  }
+  const leg = plan.legs[stopIndex];
+  const localT = cycle - leg.start;
+  if (localT < CLEAN_SWEEP) {
+    const env = Math.min(1, localT * 2.5, (CLEAN_SWEEP - localT) * 2.5);
+    const sway = 0.08 * Math.sin(localT * 2.1) * env;
+    return {
+      stopIndex,
+      sweeping: true,
+      sweepFrac: localT / CLEAN_SWEEP,
+      x: leg.stop[0] + leg.latX * sway,
+      z: leg.stop[1] + leg.latZ * sway,
+      yaw: leg.baseYaw + 0.2 * Math.sin(localT * 1.8) * env,
+    };
+  }
+  let dist = (localT - CLEAN_SWEEP) * CLEAN_SPEED;
+  const { pts, segLens } = leg;
+  let x = pts[pts.length - 1][0];
+  let z = pts[pts.length - 1][1];
+  let yaw = leg.baseYaw;
+  for (let k = 0; k < segLens.length; k++) {
+    if (dist <= segLens[k] || k === segLens.length - 1) {
+      const f = segLens[k] > 0 ? Math.min(1, Math.max(0, dist / segLens[k])) : 0;
+      const [ax, az] = pts[k];
+      const [bx, bz] = pts[k + 1];
+      x = ax + (bx - ax) * f;
+      z = az + (bz - az) * f;
+      yaw = Math.atan2(bx - ax, bz - az);
+      break;
+    }
+    dist -= segLens[k];
+  }
+  return { stopIndex, sweeping: false, sweepFrac: 1, x, z, yaw };
+}
 
 export function buildHome(portrait = false) {
   const root = new THREE.Group();
@@ -489,6 +560,7 @@ export function buildHome(portrait = false) {
   const { cofi, update: roam } = createCofi(portrait);
   root.add(cofi);
   // Small floor dust/paper clusters placed at the 4 cleaning stops, swept clean as cleaners pass.
+  const cleanPlan = CLEAN_PLANS[portrait ? 'portrait' : 'landscape'];
   const cleanStops = CLEAN_ROUTES[portrait ? 'portrait' : 'landscape'].stops;
   const crumbOffsets = [
     [-0.14, 0.12, 0.13, 0.04, 0.11, 0.3],
@@ -498,7 +570,7 @@ export function buildHome(portrait = false) {
   ];
   const trash = cleanStops.map((stop, idx) => {
     const cluster = new THREE.Group();
-    cluster.position.set(stop.at[0], 0.025, stop.at[1]);
+    cluster.position.set(stop[0], 0.025, stop[1]);
     cluster.userData.dynamic = true;
     cluster.visible = false;
     crumbOffsets.forEach(([ox, oz, sx, sy, sz, ry], k) => {
@@ -517,7 +589,6 @@ export function buildHome(portrait = false) {
     root.add(cluster);
     return cluster;
   });
-  const totalCleanCycle = cleanStops.length * CLEAN_STEP;
   function update(t, players) {
     effects.update(t, players);
     bench.update(t, players);
@@ -525,24 +596,31 @@ export function buildHome(portrait = false) {
     const cleaners = [];
     if (players?.ppa?.action === 'clean') cleaners.push(0);
     if (players?.tbv?.action === 'clean') cleaners.push(1);
+    const states = cleaners.map((i) => ({ i, state: cleanState(portrait, t, i) }));
     for (let s = 0; s < trash.length; s++) {
-      if (!cleaners.length) {
+      if (!states.length) {
         trash[s].visible = false;
         continue;
       }
       let level = 1;
-      for (const i of cleaners) {
-        const cycle = ((t + i * 20) % totalCleanCycle + totalCleanCycle) % totalCleanCycle;
-        const age = ((cycle - s * CLEAN_STEP) % totalCleanCycle + totalCleanCycle) % totalCleanCycle;
+      const stopStart = cleanPlan.legs[s].start;
+      for (const { i, state } of states) {
         let playerLevel;
-        if (age < CLEAN_SWEEP) {
-          playerLevel = Math.max(0, 1 - age / (CLEAN_SWEEP * 0.85));
-        } else if (age < 14) {
-          playerLevel = 0;
-        } else if (age < 19) {
-          playerLevel = (age - 14) / 5;
+        if (state.stopIndex === s && state.sweeping) {
+          playerLevel = Math.max(0, 1 - state.sweepFrac / 0.85);
         } else {
-          playerLevel = 1;
+          const offset = i === 1 ? cleanPlan.totalDur / 2 : 0;
+          const cycle = ((t + offset) % cleanPlan.totalDur + cleanPlan.totalDur) % cleanPlan.totalDur;
+          const age = ((cycle - stopStart) % cleanPlan.totalDur + cleanPlan.totalDur) % cleanPlan.totalDur;
+          if (age < CLEAN_SWEEP) {
+            playerLevel = Math.max(0, 1 - age / (CLEAN_SWEEP * 0.85));
+          } else if (age < CLEAN_SWEEP + 7.5) {
+            playerLevel = 0;
+          } else if (age < CLEAN_SWEEP + 12.5) {
+            playerLevel = (age - (CLEAN_SWEEP + 7.5)) / 5;
+          } else {
+            playerLevel = 1;
+          }
         }
         level = Math.min(level, playerLevel);
       }
