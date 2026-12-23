@@ -426,7 +426,7 @@ function weldingGear(root, body, face, left, right) {
 }
 
 function makeCofi(body) {
-  const fur = 0x34313c, white = 0xfff5dd;
+  const fur = 0x2b1810, white = 0xfff5dd;
   const cat = part(body, ({ball}) => {
     ball(fur, 0, -.026, -.01, .209, .16, .163);
     ball(white, 0, -.047, .079, .147, .131, .122);
@@ -455,8 +455,8 @@ function makeCofi(body) {
   });
   const tail = part(cat, ({line, ball}) => {
     line(fur, .042, [[0, 0, 0], [-.165, -.059, .082], [-.258, .043, .105], [-.29, .161, .105]]);
-    line(white, .043, [[-.29, .158, .105], [-.299, .204, .103], [-.325, .23, .093]]);
-    ball(white, -.325, .23, .093, .043, .043, .043);
+    line(fur, .043, [[-.29, .158, .105], [-.299, .204, .103], [-.325, .23, .093]]);
+    ball(fur, -.325, .23, .093, .043, .043, .043);
   });
   tail.position.set(-.117, -.057, -.007);
   return [cat, tail, head, eyes, lids];

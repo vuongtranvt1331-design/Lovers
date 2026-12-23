@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-const fur = 0x34313c, cream = 0xfff5dd, pink = 0xff9d91, nose = 0xeb787b;
+const fur = 0x2b1810, cream = 0xfff5dd, pink = 0xff9d91, nose = 0xeb787b;
 
 // Ordered waypoints through open doorways and around the coffee table.
 // Stop only in places with enough space to turn and stretch out.
@@ -20,9 +20,40 @@ const portraitRoute = [
 const stops = [0, 2, 4, 9, 10, 14];
 const sofa = 4;
 const spawnPoints = [2, sofa, 9, 10];
+const FLOOR_Y = .042;
+const JUMP_DURATION = .55;
+const JUMP_ARC = .42;
+const PERCH_SPEED = .65;
+const FLOOR_SPEED = 1.06;
+const EVADE_SPEED = 1.45;
+const URGENT_EVADE_SPEED = 1.85;
+const MIN_CLEANER_CLEARANCE = .85;
 
-export function createCofi(portrait = false) {
+function isAtSpot(player, spotId) {
+  return Boolean(player && player.spot === spotId && (!player.zone || player.zone === 'home'));
+}
+
+function minCleanerDist(x, z, cleaners) {
+  let best = Infinity;
+  for (let i = 0; i < cleaners.length; i++) {
+    const d = Math.hypot(x - cleaners[i].x, z - cleaners[i].z);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+export function createCofi(portrait = false, perches = null) {
   const route = portrait ? portraitRoute : landscapeRoute;
+  const sofaEntry = portrait ? 10 : sofa;
+  // Verified open-floor side pockets (>= 1.02u from all cleaner paths) for dead-end / 2-cleaner pinch escapes.
+  const alcoves = portrait
+    ? []
+    : [
+        { wp: 0, pos: [1.35, -.83] },
+        { wp: 7, pos: [-2.75, 4.32] },
+      ];
+  const perchKeys = perches ? Object.keys(perches) : [];
+
   const cofi = new T.Group();
   cofi.name = 'Cofi';
   const materials = new Map();
@@ -88,74 +119,538 @@ export function createCofi(portrait = false) {
   part(head, nose, 0, -.063, .31, .048, .032, .026);
   const tail = branch(chest, 0, .017, -.303);
   curve(tail, fur, .071, [[0, 0, 0], [0, .093, -.142], [0, .286, -.19], [.041, .458, -.172]]);
-  curve(tail, cream, .072, [[.041, .458, -.172], [.107, .544, -.144], [.208, .551, -.119]]);
-  part(tail, cream, .208, .551, -.119, .073, .074, .073);
+  curve(tail, fur, .072, [[.041, .458, -.172], [.107, .544, -.144], [.208, .551, -.119]]);
+  part(tail, fur, .208, .551, -.119, .073, .074, .073);
   cofi.traverse(node => { node.userData.dynamic = true; });
 
+  let mode = 'floor'; // 'floor' | 'jumpUp' | 'perch' | 'jumpDown'
   let at = spawnPoints[Math.floor(Math.random() * spawnPoints.length)];
-  let destination = at, pause = 3.2, lying = false;
+  let movingTo = at;
+  let destination = at;
+  let pause = 3.2;
+  let lying = false;
+  let initialized = false;
   let last = 0, phase = 0, down = 0, yaw = -.25;
-  cofi.position.set(route[at][0], .042, route[at][1]);
+  let activePerch = null;
+  let perchIdx = 0;
+  let perchTarget = 0;
+  let perchWalksLeft = 0;
+  let perchCooldown = 0;
+  let activeAlcove = null;
+  let jump = null;
+
+  cofi.position.set(route[at][0], FLOOR_Y, route[at][1]);
   cofi.rotation.y = yaw;
   head.rotation.x = -.46;
 
-  function update(t, players) {
-    const dt = T.MathUtils.clamp(t - last, 0, .1);
+  function freePerchIndices(key, players) {
+    const perch = perches?.[key];
+    if (!perch?.points?.length) return [];
+    const ppaHere = isAtSpot(players?.ppa, key);
+    const tbvHere = isAtSpot(players?.tbv, key);
+    if (ppaHere && tbvHere) return [];
+    if (ppaHere) return [perch.points.length - 1];
+    if (tbvHere) return [0];
+    return perch.points.map((_, i) => i);
+  }
+
+  function nearbyFreePerch(players, maxWpDist = 1) {
+    const p = cofi.position;
+    let bestKey = null;
+    let bestScore = Infinity;
+    for (const key of perchKeys) {
+      const perch = perches[key];
+      const wpDist = Math.min(Math.abs(at - perch.entryIdx), Math.abs(movingTo - perch.entryIdx));
+      if (wpDist > maxWpDist) continue;
+      const free = freePerchIndices(key, players);
+      if (!free.length) continue;
+      const d = Math.hypot(p.x - route[perch.entryIdx][0], p.z - route[perch.entryIdx][1]);
+      if (d < bestScore) {
+        bestScore = d;
+        bestKey = key;
+      }
+    }
+    return bestKey;
+  }
+
+  function nearbyAlcove(maxDist = 1.9) {
+    const p = cofi.position;
+    let best = null;
+    let bestD = maxDist;
+    for (const item of alcoves) {
+      const d = Math.hypot(p.x - item.pos[0], p.z - item.pos[1]);
+      if (d < bestD) {
+        bestD = d;
+        best = item;
+      }
+    }
+    return best;
+  }
+
+  function startJumpUp(key, players) {
+    const perch = perches[key];
+    const free = freePerchIndices(key, players);
+    if (!free.length) return false;
+    const p = cofi.position;
+    let chosen = free[0];
+    let bestD = Infinity;
+    for (const idx of free) {
+      const pt = perch.points[idx];
+      const d = Math.hypot(pt.x - p.x, pt.z - p.z);
+      if (d < bestD) {
+        bestD = d;
+        chosen = idx;
+      }
+    }
+    const target = perch.points[chosen];
+    mode = 'jumpUp';
+    activePerch = key;
+    perchIdx = chosen;
+    perchTarget = chosen;
+    lying = false;
+    activeAlcove = null;
+    jump = {
+      t: 0,
+      dur: JUMP_DURATION,
+      fromX: p.x,
+      fromY: p.y,
+      fromZ: p.z,
+      toX: target.x,
+      toY: perch.y,
+      toZ: target.z,
+      yaw: Math.atan2(target.x - p.x, target.z - p.z),
+    };
+    return true;
+  }
+
+  function pickSafeLandingIdx(entryIdx, cleaners) {
+    if (!cleaners.length || minCleanerDist(route[entryIdx][0], route[entryIdx][1], cleaners) >= 1.35) {
+      return entryIdx;
+    }
+    let bestIdx = entryIdx;
+    let bestDist = minCleanerDist(route[entryIdx][0], route[entryIdx][1], cleaners);
+    for (let offset = 1; offset < route.length; offset++) {
+      for (const cand of [entryIdx - offset, entryIdx + offset]) {
+        if (cand < 0 || cand >= route.length) continue;
+        const d = minCleanerDist(route[cand][0], route[cand][1], cleaners);
+        if (d >= 1.45) return cand;
+        if (d > bestDist) {
+          bestDist = d;
+          bestIdx = cand;
+        }
+      }
+    }
+    return bestIdx;
+  }
+
+  function startJumpDown(cleaners) {
+    const perch = perches[activePerch];
+    const landIdx = pickSafeLandingIdx(perch.entryIdx, cleaners);
+    const [lx, lz] = route[landIdx];
+    const p = cofi.position;
+    mode = 'jumpDown';
+    lying = false;
+    at = landIdx;
+    movingTo = landIdx;
+    destination = landIdx;
+    jump = {
+      t: 0,
+      dur: JUMP_DURATION,
+      fromX: p.x,
+      fromY: p.y,
+      fromZ: p.z,
+      toX: lx,
+      toY: FLOOR_Y,
+      toZ: lz,
+      yaw: Math.atan2(lx - p.x, lz - p.z),
+    };
+  }
+
+  function advanceJump(dt, players, cleaners) {
+    const p = cofi.position;
+    jump.t += dt;
+    const u = Math.min(1, jump.t / jump.dur);
+    const arcSin = Math.sin(Math.PI * u);
+    p.x = T.MathUtils.lerp(jump.fromX, jump.toX, u);
+    p.z = T.MathUtils.lerp(jump.fromZ, jump.toZ, u);
+    p.y = T.MathUtils.lerp(jump.fromY, jump.toY, u) + JUMP_ARC * arcSin;
+    const angle = Math.atan2(Math.sin(jump.yaw - yaw), Math.cos(jump.yaw - yaw));
+    yaw += T.MathUtils.clamp(angle, -dt * 12, dt * 12);
+    down = T.MathUtils.damp(down, 0, 14, dt);
+    shade.material.opacity = .23 * (1 - .55 * arcSin);
+
+    if (u >= 1) {
+      p.set(jump.toX, jump.toY, jump.toZ);
+      shade.material.opacity = .23;
+      if (mode === 'jumpUp') {
+        const free = freePerchIndices(activePerch, players);
+        if (!free.includes(perchIdx)) {
+          // Spot became occupied mid-leap: bounce straight back down cleanly.
+          startJumpDown(cleaners);
+          return arcSin;
+        }
+        mode = 'perch';
+        perchWalksLeft = 1 + Math.floor(Math.random() * 2);
+        if (free.length > 1 && Math.random() < .5) {
+          lying = false;
+          pause = .8 + Math.random() * 1.1;
+        } else {
+          lying = true;
+          pause = 6 + Math.random() * 5;
+        }
+      } else {
+        mode = 'floor';
+        activePerch = null;
+        lying = false;
+        pause = 1.2 + Math.random() * 1.8;
+        perchCooldown = 8;
+      }
+      jump = null;
+    }
+    return arcSin;
+  }
+
+  function chooseFloorDestination(cleaners) {
+    let choices = stops.filter(i => i !== at);
+    if (cleaners.length) {
+      const safe = choices.filter(i => {
+        if (!portrait && i === 0) return false;
+        return minCleanerDist(route[i][0], route[i][1], cleaners) >= 1.65;
+      });
+      if (safe.length) choices = safe;
+    }
+    return choices[Math.floor(Math.random() * choices.length)];
+  }
+
+  function stepToward(tx, tz, speed, dt, turnRate, minCos, maxDown, cleaners, allowCloser = false) {
+    const p = cofi.position;
+    const dx = tx - p.x;
+    const dz = tz - p.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1e-4) return { arrived: true, stride: 0, targetYaw: yaw };
+    const targetYaw = Math.atan2(dx, dz);
+    const angle = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+    yaw += T.MathUtils.clamp(angle, -dt * turnRate, dt * turnRate);
+    if (down >= maxDown || Math.cos(yaw - targetYaw) <= minCos) {
+      return { arrived: false, stride: 0, targetYaw };
+    }
+    const step = Math.min(dist, dt * speed);
+    const nx = step >= dist ? tx : p.x + dx * step / dist;
+    const nz = step >= dist ? tz : p.z + dz * step / dist;
+    if (cleaners.length && !allowCloser) {
+      const curD = minCleanerDist(p.x, p.z, cleaners);
+      const nextD = minCleanerDist(nx, nz, cleaners);
+      if (nextD < MIN_CLEANER_CLEARANCE && nextD < curD) {
+        return { arrived: false, stride: 0, targetYaw, blocked: true };
+      }
+    }
+    p.x = nx;
+    p.z = nz;
+    phase += step * 10.6;
+    return { arrived: step >= dist, stride: 1, targetYaw };
+  }
+
+  function update(t, players, cleaners = []) {
+    const dt = initialized ? T.MathUtils.clamp(t - last, 0, .1) : .016;
     last = t;
-    if (players.ppa.action === 'cofi') {
+    if (players?.ppa?.action === 'cofi') {
       cofi.visible = false;
+      initialized = true;
       return;
+    }
+    if (!initialized) {
+      initialized = true;
+      // If a cleaner is already standing right on the initial random floor spawn, start at a clear stop.
+      if (cleaners.length && minCleanerDist(cofi.position.x, cofi.position.z, cleaners) < 1.5) {
+        const safeIdx = pickSafeLandingIdx(at, cleaners);
+        at = movingTo = destination = safeIdx;
+        cofi.position.set(route[safeIdx][0], FLOOR_Y, route[safeIdx][1]);
+      }
     }
     if (!cofi.visible) {
       cofi.visible = true;
-      at = destination = sofa;
-      cofi.position.set(route[sofa][0], .042, route[sofa][1]);
+      mode = 'floor';
+      activePerch = null;
+      jump = null;
+      activeAlcove = null;
+      perchCooldown = 0;
+      const respawnIdx = pickSafeLandingIdx(sofaEntry, cleaners);
+      at = movingTo = destination = respawnIdx;
+      cofi.position.set(route[respawnIdx][0], FLOOR_Y, route[respawnIdx][1]);
       yaw = -.25;
       down = 0;
       pause = 2.6;
       lying = false;
+      shade.material.opacity = .23;
     }
-    if (at === destination && (pause -= dt) <= 0) {
-      const choices = stops.filter(i => i !== at);
-      destination = choices[Math.floor(Math.random() * choices.length)];
-      lying = false;
-    }
+
+    if (perchCooldown > 0) perchCooldown = Math.max(0, perchCooldown - dt);
+
     const p = cofi.position;
-    const inAisle = portrait && p.x > 2.16 && p.z > .3;
-    let stride = 0, targetYaw = inAisle ? 0 : -.26;
-    if (at !== destination) {
-      const next = at + Math.sign(destination - at);
-      const [x, z] = route[next];
-      const dx = x - p.x, dz = z - p.z;
-      targetYaw = Math.atan2(dx, dz);
-      // Turn before moving, so a reversal never looks like walking backwards.
-      if (down < .1 && Math.cos(yaw - targetYaw) > .85) {
-        const length = Math.hypot(dx, dz);
-        const step = Math.min(length, dt * 1.06);
-        phase += step * 10.6;
-        stride = 1;
-        if (step >= length) {
-          p.x = x;
-          p.z = z;
-          at = next;
-          if (at === destination) {
-            lying = Math.random() < .43;
-            pause = (lying ? 6 : 2) + Math.random() * 4;
+    let stride = 0;
+    let jumpArcSin = 0;
+    let evading = false;
+    let inAisle = false;
+    let targetYaw = yaw;
+
+    if (mode === 'jumpUp' || mode === 'jumpDown') {
+      jumpArcSin = advanceJump(dt, players, cleaners);
+    } else if (mode === 'perch') {
+      const perch = perches[activePerch];
+      p.y = perch.y;
+      shade.material.opacity = .23;
+      const free = freePerchIndices(activePerch, players);
+      const crowded = !free.length || perch.points.some((pt, idx) =>
+        !free.includes(idx) && Math.hypot(p.x - pt.x, p.z - pt.z) < .78
+      );
+      if (crowded) {
+        startJumpDown(cleaners);
+        jumpArcSin = advanceJump(dt, players, cleaners);
+      } else {
+        if (!free.includes(perchTarget)) {
+          perchTarget = free[0];
+          lying = false;
+        }
+        if (perchIdx === perchTarget) {
+          targetYaw = perch.yaw;
+          const angle = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+          yaw += T.MathUtils.clamp(angle, -dt * 5, dt * 5);
+          if ((pause -= dt) <= 0) {
+            if (perchWalksLeft > 0 && free.length > 1) {
+              const others = free.filter(i => i !== perchIdx);
+              if (others.length) {
+                perchTarget = others[Math.floor(Math.random() * others.length)];
+                lying = false;
+              } else {
+                perchWalksLeft = 0;
+              }
+            } else if (!lying && Math.random() < .45) {
+              lying = true;
+              pause = 6 + Math.random() * 5;
+            } else {
+              const entry = route[perch.entryIdx];
+              if (cleaners.length && minCleanerDist(entry[0], entry[1], cleaners) < 1.45) {
+                pause = 1.5;
+              } else {
+                startJumpDown(cleaners);
+                jumpArcSin = advanceJump(dt, players, cleaners);
+              }
+            }
           }
         } else {
-          p.x += dx * step / length;
-          p.z += dz * step / length;
+          lying = false;
+          const pt = perch.points[perchTarget];
+          const res = stepToward(pt.x, pt.z, PERCH_SPEED, dt, 5, .85, .1, []);
+          stride = res.stride;
+          if (res.arrived) {
+            perchIdx = perchTarget;
+            perchWalksLeft = Math.max(0, perchWalksLeft - 1);
+            lying = Math.random() < .75;
+            pause = lying ? (6 + Math.random() * 5) : (1.5 + Math.random() * 2);
+          }
+        }
+        down = T.MathUtils.damp(down, lying ? 1 : 0, 5, dt);
+      }
+    } else {
+      // 'floor' state
+      p.y = FLOOR_Y;
+      shade.material.opacity = .23;
+      inAisle = portrait && p.x > 2.16 && p.z > .3;
+      const curCleanerDist = cleaners.length ? minCleanerDist(p.x, p.z, cleaners) : Infinity;
+
+      // 1. If a cleaner approaches near a free sofa or bed perch, leap straight onto it!
+      let jumped = false;
+      if (cleaners.length && curCleanerDist < 1.35) {
+        const escapePerch = nearbyFreePerch(players, 1);
+        if (escapePerch && startJumpUp(escapePerch, players)) {
+          jumpArcSin = advanceJump(dt, players, cleaners);
+          jumped = true;
         }
       }
+
+      if (!jumped) {
+        // 2. If currently sheltering in an open-floor side alcove (dead-end / 2-cleaner pinch escape)
+        if (activeAlcove) {
+          evading = curCleanerDist < 1.6;
+          lying = false;
+          const wp = route[activeAlcove.wp];
+          const exitClear = !cleaners.length || minCleanerDist(wp[0], wp[1], cleaners) >= 1.65;
+          if (!exitClear) {
+            const dAlcove = Math.hypot(activeAlcove.pos[0] - p.x, activeAlcove.pos[1] - p.z);
+            if (dAlcove > .04) {
+              const res = stepToward(activeAlcove.pos[0], activeAlcove.pos[1], URGENT_EVADE_SPEED, dt, 16, .35, .5, cleaners, true);
+              stride = res.stride;
+            } else {
+              const angle = Math.atan2(Math.sin(-.26 - yaw), Math.cos(-.26 - yaw));
+              yaw += T.MathUtils.clamp(angle, -dt * 5, dt * 5);
+            }
+          } else {
+            const res = stepToward(wp[0], wp[1], FLOOR_SPEED, dt, 6, .8, .15, cleaners);
+            stride = res.stride;
+            if (res.arrived) {
+              at = movingTo = activeAlcove.wp;
+              activeAlcove = null;
+              destination = chooseFloorDestination(cleaners);
+            }
+          }
+        } else if (cleaners.length && curCleanerDist < 1.75) {
+          // 3. Active cleaner evasion along route (with 2-cleaner pinch detection)
+          evading = true;
+          lying = false;
+          const speed = curCleanerDist < 1.15 ? URGENT_EVADE_SPEED : EVADE_SPEED;
+
+          const cands = new Set();
+          if (movingTo !== at) {
+            cands.add(at);
+            cands.add(movingTo);
+            if (Math.hypot(route[at][0] - p.x, route[at][1] - p.z) < .2) {
+              if (at > 0) cands.add(at - 1);
+              if (at < route.length - 1) cands.add(at + 1);
+            }
+            if (Math.hypot(route[movingTo][0] - p.x, route[movingTo][1] - p.z) < .2) {
+              if (movingTo > 0) cands.add(movingTo - 1);
+              if (movingTo < route.length - 1) cands.add(movingTo + 1);
+            }
+          } else {
+            if (at > 0) cands.add(at - 1);
+            if (at < route.length - 1) cands.add(at + 1);
+          }
+
+          let bestCand = -1;
+          let bestScore = -Infinity;
+          let bestAheadMin = 0;
+          for (const idx of cands) {
+            const [cx, cz] = route[idx];
+            const dx = cx - p.x;
+            const dz = cz - p.z;
+            const len = Math.hypot(dx, dz);
+            if (len < 1e-4) continue;
+            const p1 = Math.min(len, .35);
+            const p2 = Math.min(len, 1.1);
+            const d1 = minCleanerDist(p.x + dx * p1 / len, p.z + dz * p1 / len, cleaners);
+            const d2 = minCleanerDist(p.x + dx * p2 / len, p.z + dz * p2 / len, cleaners);
+            const wpDist = minCleanerDist(cx, cz, cleaners);
+            const delta = d1 - curCleanerDist;
+            if (d1 < MIN_CLEANER_CLEARANCE && delta <= 0) continue;
+            const aheadMin = Math.min(d1, d2, wpDist);
+            const score = delta * 4.0 + Math.min(aheadMin, 2.5) * .9;
+            if (score > bestScore) {
+              bestScore = score;
+              bestCand = idx;
+              bestAheadMin = aheadMin;
+            }
+          }
+
+          // Detect dead-end or 2-cleaner pinch (no route neighbor stays comfortably clear)
+          const pinched = bestCand === -1 || (cleaners.length >= 2 && bestAheadMin < 1.45) || (bestScore < .25 && curCleanerDist < 1.45);
+          const escapeAlcove = pinched ? nearbyAlcove(2.1) : null;
+          if (escapeAlcove) {
+            activeAlcove = escapeAlcove;
+            const res = stepToward(escapeAlcove.pos[0], escapeAlcove.pos[1], URGENT_EVADE_SPEED, dt, 16, .35, .5, cleaners, true);
+            stride = res.stride;
+          } else if (bestCand !== -1) {
+            if (movingTo !== at && bestCand === at) {
+              const prev = at;
+              at = movingTo;
+              movingTo = prev;
+            } else {
+              if (movingTo !== at && bestCand !== movingTo) {
+                // Stepping onward from a nearby endpoint
+                at = Math.abs(bestCand - movingTo) === 1 ? movingTo : at;
+              }
+              movingTo = bestCand;
+            }
+            destination = movingTo;
+            const [tx, tz] = route[movingTo];
+            const res = stepToward(tx, tz, speed, dt, 15, .35, .5, cleaners);
+            stride = res.stride;
+            if (res.arrived) {
+              at = movingTo;
+              const newDist = minCleanerDist(p.x, p.z, cleaners);
+              if (newDist >= 1.75) {
+                destination = at;
+                pause = 1.4 + Math.random() * 2;
+              }
+            }
+          }
+        } else {
+          // 4. Normal floor roaming + voluntary perch hops
+          if (at === destination && movingTo === at) {
+            if ((pause -= dt) <= 0) {
+              const localPerch = perchCooldown <= 0 ? nearbyFreePerch(players, 0) : null;
+              const hopChance = cleaners.length ? .75 : .55;
+              if (localPerch && Math.random() < hopChance && startJumpUp(localPerch, players)) {
+                jumpArcSin = advanceJump(dt, players, cleaners);
+                jumped = true;
+              } else {
+                destination = chooseFloorDestination(cleaners);
+                lying = false;
+              }
+            }
+          }
+
+          if (!jumped) {
+            if (movingTo === at && at !== destination) {
+              const next = at + Math.sign(destination - at);
+              if (cleaners.length && minCleanerDist(route[next][0], route[next][1], cleaners) < 1.35) {
+                const escapePerch = nearbyFreePerch(players, 0);
+                if (escapePerch && perchCooldown <= 0 && startJumpUp(escapePerch, players)) {
+                  jumpArcSin = advanceJump(dt, players, cleaners);
+                  jumped = true;
+                } else {
+                  destination = chooseFloorDestination(cleaners);
+                  if (destination === at || Math.sign(destination - at) === Math.sign(next - at)) {
+                    destination = at;
+                    pause = 1.2;
+                  }
+                }
+              } else {
+                movingTo = next;
+              }
+            }
+
+            if (!jumped) {
+              if (movingTo !== at) {
+                const [tx, tz] = route[movingTo];
+                const res = stepToward(tx, tz, FLOOR_SPEED, dt, 5, .85, .1, cleaners);
+                stride = res.stride;
+                if (res.blocked) {
+                  const prev = at;
+                  at = movingTo;
+                  movingTo = prev;
+                  destination = movingTo;
+                } else if (res.arrived) {
+                  at = movingTo;
+                  if (at === destination) {
+                    const localPerch = perchCooldown <= 0 ? nearbyFreePerch(players, 0) : null;
+                    if (localPerch && Math.random() < .5 && startJumpUp(localPerch, players)) {
+                      jumpArcSin = advanceJump(dt, players, cleaners);
+                      jumped = true;
+                    } else {
+                      lying = Math.random() < .43;
+                      pause = (lying ? 6 : 2) + Math.random() * 4;
+                    }
+                  }
+                }
+              } else {
+                targetYaw = inAisle ? 0 : -.26;
+                const angle = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+                yaw += T.MathUtils.clamp(angle, -dt * 5, dt * 5);
+              }
+            }
+          }
+        }
+      }
+      if (!jumped) {
+        down = T.MathUtils.damp(down, lying ? 1 : 0, evading ? 16 : 5, dt);
+      }
     }
-    const angle = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
-    yaw += T.MathUtils.clamp(angle, -dt * 5, dt * 5);
+
     cofi.rotation.y = yaw;
-    down = T.MathUtils.damp(down, lying ? 1 : 0, 5, dt);
-    chest.position.y = .34 - down * .127 + Math.sin(t * 3.2) * .009 + Math.abs(Math.sin(phase)) * .028 * stride;
+    chest.position.y = .34 - down * .127 + Math.sin(t * 3.2) * .009 + Math.abs(Math.sin(phase)) * .028 * stride + jumpArcSin * .035;
     head.position.y = .219 - .126 * down;
-    head.rotation.x = -.46 + .26 * down + Math.cos(phase * 2) * stride * .048;
-    head.rotation.y = Math.sin(t * 1.65) * (stride ? .08 : inAisle ? .12 : .31);
+    head.rotation.x = -.46 + .26 * down + Math.cos(phase * 2) * stride * .048 - jumpArcSin * .22;
+    head.rotation.y = Math.sin(t * 1.65) * (stride || jumpArcSin ? .08 : inAisle ? .12 : .31);
     head.rotation.z = Math.sin(t * 1.93) * .092 + .18 * down;
     // Tuck the neck and tail while turning in the narrow passage.
     const tuck = inAisle ? Math.abs(Math.sin(yaw)) : 0;
@@ -169,8 +664,8 @@ export function createCofi(portrait = false) {
     ears[1].rotation.z = -.285 - .11 * twitch;
     for (const eye of eyes) eye.scale.y = Math.max(.09, Math.min(1 - down, (1 + Math.cos(t * 1.93)) * 18));
     for (const { paw, phase: sign, f } of paws) {
-      paw.position.z = .215 * f - .05 + Math.sin(phase) * sign * stride * .099 + f * down * .061;
-      paw.position.y = Math.max(0, Math.cos(phase) * sign) * stride * .081;
+      paw.position.z = .215 * f - .05 + Math.sin(phase) * sign * stride * .099 + f * down * .061 + f * jumpArcSin * .13;
+      paw.position.y = Math.max(0, Math.cos(phase) * sign) * stride * .081 + jumpArcSin * .06;
       paw.scale.y = 1 - .4 * down;
     }
   }

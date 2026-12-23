@@ -486,6 +486,7 @@ function changed() {
   if (!busy && modal.open) {
     if (menu === 'switch') profilePanel();
     if (menu === 'actions') activityPanel(currentArea);
+    if (menu === 'chat') drawLabels();
   }
 }
 function switchZone(key) {

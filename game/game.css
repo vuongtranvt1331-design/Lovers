@@ -227,23 +227,6 @@ svg {
   pointer-events: none;
   translate: 0 18px;
 }
-.actor[data-unread='true']::after {
-  content: '!';
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #e53935;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 950;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--milk);
-}
 .actor[data-compact='true'] {
   padding: 3px 8px;
   min-width: 0;

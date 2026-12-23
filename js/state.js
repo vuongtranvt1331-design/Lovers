@@ -232,6 +232,12 @@ export const FocusState = (() => {
       ? raw.lastEvaluationDate : null;
     const lastEvaluationDate = storedDate && !Object.hasOwn(raw, 'lastEvaluationDate')
       ? offsetDay(storedDate, -1) : evaluatedDate;
+    const chatRead = raw?.chatRead && typeof raw.chatRead === 'object' && !Array.isArray(raw.chatRead)
+      ? {
+          ppa: typeof raw.chatRead.ppa === 'string' && raw.chatRead.ppa.trim() ? raw.chatRead.ppa.trim() : null,
+          tbv: typeof raw.chatRead.tbv === 'string' && raw.chatRead.tbv.trim() ? raw.chatRead.tbv.trim() : null,
+        }
+      : null;
     return {
       id: 'bonsai',
       currentStage,
@@ -266,6 +272,7 @@ export const FocusState = (() => {
       date,
       dropsToday: bounded(raw?.dropsToday, 0),
       targetDrops: legacyTargetDate ? raw.targetDrops : stageTarget(currentStage, stageGrowthDays),
+      ...(chatRead ? { chatRead } : {}),
     };
   }
 
@@ -787,6 +794,7 @@ export const FocusState = (() => {
           .map(([day, totals]) => [day, { ppa: { ...totals.ppa }, tbv: { ...totals.tbv } }])),
         dailyQuests: Object.fromEntries(Object.entries(current.plant.dailyQuests)
           .map(([day, claims]) => [day, { ...claims }])),
+        ...(current.plant.chatRead ? { chatRead: { ...current.plant.chatRead } } : {}),
       },
       messages: current.messages.map(message => ({ ...message })),
     };
@@ -1024,6 +1032,18 @@ export const FocusState = (() => {
         draft.messages = readMessages([...draft.messages, message]);
         return { ...message };
       }, { actor: sender, action: 'send', guard: () => true });
+    },
+
+    setChatRead(reader, messageId = null, now = Date.now()) {
+      const key = userKey(reader);
+      if (!key) return Promise.resolve(false);
+      const next = typeof messageId === 'string' && messageId.trim() ? messageId.trim() : null;
+      return write(time(now), draft => {
+        const prev = draft.plant.chatRead ?? { ppa: null, tbv: null };
+        if (draft.plant.chatRead && (prev[key] ?? null) === next) return false;
+        draft.plant.chatRead = { ppa: prev.ppa ?? null, tbv: prev.tbv ?? null, [key]: next };
+        return true;
+      }, { actor: key, action: 'chatRead', guard: () => true });
     },
 
     historySnapshot,

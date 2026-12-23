@@ -65,6 +65,31 @@
   font-size: .73em;
   margin: 3px 4px;
 }
+#chatReadToggle {
+  justify-self: end;
+  padding: 4px 12px;
+  min-height: 28px;
+  font-size: .8em;
+  font-weight: 800;
+  color: #495b73;
+  background: #f2ead6;
+  border: 1.5px solid #d4c9ac;
+  border-radius: 999px;
+  transition: background .15s ease, border-color .15s ease, transform .1s ease;
+}
+#chatReadToggle[data-unread="true"] {
+  background: #fff1c4;
+  border-color: #dfa522;
+  color: #5a3d08;
+}
+@media (hover: hover) {
+  #chatReadToggle:not(:disabled):hover {
+    filter: brightness(.97);
+  }
+}
+#chatReadToggle:not(:disabled):active {
+  transform: translateY(1px);
+}
 #chatForm {
   display: flex;
   gap: 6px;

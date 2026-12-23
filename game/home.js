@@ -557,7 +557,28 @@ export function buildHome(portrait = false) {
   const bench = makeWeldingBench(portrait);
   root.add(bench.root);
   spots.push(bench.spot);
-  const { cofi, update: roam } = createCofi(portrait);
+  const perches = {
+    sofa: {
+      entryIdx: portrait ? 10 : 4,
+      y: 0.49,
+      yaw: portrait ? halfPi : 0,
+      points: [
+        layout.point('sofa', new THREE.Vector3(-1.18, 0, 1.22)),
+        layout.point('sofa', new THREE.Vector3(-0.54, 0, 1.22)),
+        layout.point('sofa', new THREE.Vector3(0.10, 0, 1.22)),
+      ],
+    },
+    bed: {
+      entryIdx: 14,
+      y: 0.568,
+      yaw: portrait ? halfPi : 0,
+      points: [
+        layout.point('bed', new THREE.Vector3(-6.85, 0, -2.90)),
+        layout.point('bed', new THREE.Vector3(-5.45, 0, -2.90)),
+      ],
+    },
+  };
+  const { cofi, update: roam } = createCofi(portrait, perches);
   root.add(cofi);
   // Small floor dust/paper clusters placed at the 4 cleaning stops, swept clean as cleaners pass.
   const cleanPlan = CLEAN_PLANS[portrait ? 'portrait' : 'landscape'];
@@ -592,11 +613,11 @@ export function buildHome(portrait = false) {
   function update(t, players) {
     effects.update(t, players);
     bench.update(t, players);
-    roam(t, players);
     const cleaners = [];
     if (players?.ppa?.action === 'clean') cleaners.push(0);
     if (players?.tbv?.action === 'clean') cleaners.push(1);
     const states = cleaners.map((i) => ({ i, state: cleanState(portrait, t, i) }));
+    roam(t, players, states.map(({ state }) => ({ x: state.x, z: state.z })));
     for (let s = 0; s < trash.length; s++) {
       if (!states.length) {
         trash[s].visible = false;

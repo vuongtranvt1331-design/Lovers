@@ -22,14 +22,36 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
   let log = [], view;
   const last = {ppa: '', tbv: ''};
   const lastId = {ppa: '', tbv: ''};
+  const pendingRead = {};
+  const readSeq = {ppa: 0, tbv: 0};
   const readKey = id => 'pocket-chat-read-' + id;
   function getRead(owner) {
+    if (Object.hasOwn(pendingRead, owner)) return pendingRead[owner] || '';
+    const dbRead = FocusState.data?.plant?.chatRead;
+    if (dbRead && typeof dbRead === 'object') return dbRead[owner] || '';
     try { return localStorage.getItem(readKey(owner)) || ''; } catch { return ''; }
   }
-  function markRead(owner) {
-    const id = lastId[other(owner)];
-    if (!id) return;
-    try { localStorage.setItem(readKey(owner), id); } catch {}
+  function isUnread(senderId) {
+    return Boolean(lastId[senderId] && lastId[senderId] !== getRead(other(senderId)));
+  }
+  function setRead(owner, markAsRead) {
+    const targetId = markAsRead ? (lastId[other(owner)] || null) : null;
+    try {
+      if (targetId) localStorage.setItem(readKey(owner), targetId);
+      else localStorage.removeItem(readKey(owner));
+    } catch {}
+    if (online()) {
+      const seq = ++readSeq[owner];
+      pendingRead[owner] = targetId;
+      void FocusState.setChatRead(owner, targetId)
+        .catch(() => { recordError?.('sync'); })
+        .finally(() => {
+          if (readSeq[owner] !== seq) return;
+          delete pendingRead[owner];
+          changed();
+        });
+    }
+    changed();
   }
 
   function fit() {
@@ -46,10 +68,24 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
   }
 
   function controls() {
-    const {owner, input, submit, status, error} = view;
+    const {owner, input, submit, toggle, status, error} = view;
     const ready = online();
     const busy = sending.has(owner);
     submit.disabled = busy || !ready || !input.value.trim();
+    const partnerId = other(owner);
+    const hasPartnerMsg = Boolean(lastId[partnerId]);
+    toggle.hidden = !hasPartnerMsg;
+    if (hasPartnerMsg) {
+      const unreadNow = isUnread(partnerId);
+      toggle.textContent = unreadNow ? 'Đánh dấu đã đọc' : 'Đánh dấu chưa đọc';
+      toggle.dataset.unread = String(unreadNow);
+      toggle.disabled = !ready;
+      toggle.title = !ready
+        ? 'Đang chờ kết nối để đồng bộ trạng thái đọc'
+        : unreadNow
+          ? 'Đánh dấu tin nhắn là đã đọc trên mọi thiết bị'
+          : 'Đánh dấu tin nhắn là chưa đọc trên mọi thiết bị';
+    }
     status.textContent = !ready ? 'Đang chờ kết nối. Tin nhắn vẫn ở đây.' : busy ? 'Đang gửi…' : error;
     status.hidden = !status.textContent;
   }
@@ -80,6 +116,7 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
   }
 
   function refresh() {
+    const prevLastId = {...lastId};
     const messages = chatMessages(FocusState.data?.messages ?? []);
     const updated = messages.length !== log.length || messages.some((msg, i) =>
       msg.id !== log[i].id || msg.text !== log[i].text);
@@ -91,10 +128,14 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
         lastId[id] = msg ? (msg.id || String(msg.at ?? msg.text)) : '';
       }
     }
-    if (view && panel.open && panel.dataset.menu === 'chat') markRead(view.owner);
     if (!view || !panel.open || panel.dataset.menu !== 'chat') return;
-    controls();
     if (updated || !view.history.childElementCount) draw();
+    const partnerId = other(view.owner);
+    if (updated && lastId[partnerId] && lastId[partnerId] !== prevLastId[partnerId] && isUnread(partnerId)) {
+      setRead(view.owner, true);
+      return;
+    }
+    controls();
   }
 
   async function send() {
@@ -140,6 +181,7 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
     showMenu('Trò chuyện với ' + name, 'chat');
     choices.innerHTML = `
       <div id="chatHistory" role="log" aria-label="Tin nhắn gần đây" tabindex="0"></div>
+      <button id="chatReadToggle" type="button" hidden></button>
       <form id="chatForm">
         <input id="chatInput" placeholder="Nhắn cho ${name}…" aria-label="Nhắn cho ${name}" maxlength="49" autocomplete="off" enterkeyhint="send">
         <button id="chatSend" type="submit">Gửi</button>
@@ -147,13 +189,19 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
       <div id="chatStatus" role="status" hidden></div>`;
     const history = choices.querySelector('#chatHistory');
     const input = choices.querySelector('#chatInput');
+    const toggle = choices.querySelector('#chatReadToggle');
     view = {owner, history, input, submit: choices.querySelector('#chatSend'),
-      status: choices.querySelector('#chatStatus'), error: '', atEnd: true};
+      toggle, status: choices.querySelector('#chatStatus'), error: '', atEnd: true};
     input.value = drafts[owner];
     input.oninput = () => {
       drafts[owner] = input.value;
       view.error = '';
       controls();
+    };
+    toggle.onclick = () => {
+      if (!online() || !lastId[other(owner)]) return;
+      setRead(owner, isUnread(other(owner)));
+      play?.('pop');
     };
     choices.querySelector('form').onsubmit = e => {
       e.preventDefault();
@@ -173,15 +221,14 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
     }, {once:true});
     fit();
     refresh();
-    markRead(owner);
-    changed();
+    if (isUnread(other(owner))) setRead(owner, true);
   }
 
   refresh();
   return {
     open,
     latest: id => last[id] || '',
-    unread: id => Boolean(lastId[id] && lastId[id] !== getRead(other(id))),
+    unread: isUnread,
     refresh
   };
 }
