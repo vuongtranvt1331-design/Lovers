@@ -366,8 +366,10 @@ export function createWorld(canvas) {
   }
   function select(x, y) {
     const ground = groundAt(x, y);
-    if (place === 'garden')
+    if (place === 'garden') {
+      if (ground.x > 3.2 && ground.x < 6.6 && ground.z > -1.4 && ground.z < 1.6) return { id: 'trophy' };
       return Math.abs(ground.x) < 3.5 && ground.z < 2.5 && ground.z > -7 ? { id: 'tree' } : null;
+    }
     if (Math.abs(ground.x) > 9.2 || ground.z > 5.17 || ground.z < -7.5) return null;
     if (place === 'park') {
       const id = parkSpotAt(ground.x, ground.z, height > width);
@@ -418,9 +420,22 @@ export function createWorld(canvas) {
       let [x, z, yaw] = actorSeat(spot, state.action, together ? sibling.action : null, i);
       let y = 0,
         action = state.action;
+      if (together && spot.seats.length >= 2) {
+        const [ox, oz] = actorSeat(spot, sibling.action, state.action, 1 - i);
+        const pull =
+          action === 'sleep' && sibling.action === 'sleep' ? 0.34
+          : (spot.id === 'sofa' || spot.id === 'bench' || spot.id === 'pond') ? 0.26
+          : action === 'shower' && sibling.action === 'shower' ? 0.24 : 0;
+        if (pull) {
+          x += (ox - x) * pull;
+          z += (oz - z) * pull;
+        }
+      }
       if (spot.id === 'track') {
+        const racing = action === 'run' && together && sibling.action === 'run';
         const speed = action === 'run' ? 2.48 : 1.18;
-        const runner = routeAt(t * speed + (i - 0.5) * 1.05, i);
+        const surge = racing ? 0.55 * Math.sin(t * 0.65 + i * 2.1) + 0.32 * Math.cos(t * 1.13 + i * 3.7) : 0;
+        const runner = routeAt(t * speed + (i - 0.5) * 1.05 + surge, i);
         x = runner.x;
         z = runner.z;
         yaw = runner.yaw;
@@ -440,11 +455,43 @@ export function createWorld(canvas) {
       }
       if (spot.id === 'pond') y = 0.073;
       if (spot.id === 'gym') y = 0.063;
+      if (state.action === 'cook' && spot.seats.length >= 2) {
+        const [s0x, s0z] = spot.seats[0], [s1x, s1z] = spot.seats[1];
+        const boardX = (s0x + s1x) / 2, boardZ = (s0z + s1z) / 2;
+        const cycle = (t + i * 6) % 12;
+        if (cycle < 4.5) {
+          x = boardX;
+          z = boardZ;
+          action = 'chop';
+        } else if (cycle < 6) {
+          const u = (cycle - 4.5) / 1.5;
+          x = boardX + (x - boardX) * u;
+          z = boardZ + (z - boardZ) * u;
+          yaw = Math.atan2(x - boardX, z - boardZ);
+          action = 'walk';
+        } else if (cycle >= 10.5) {
+          const u = (cycle - 10.5) / 1.5;
+          const sx = x, sz = z;
+          x = sx + (boardX - sx) * u;
+          z = sz + (boardZ - sz) * u;
+          yaw = Math.atan2(boardX - sx, boardZ - sz);
+          action = 'walk';
+        }
+      }
       if (state.action === 'clean') {
-        x = height > width ? 4.49 : i === 0 ? 1.26 : 5.08;
-        x += .17 * Math.sin(t);
-        z = height > width ? i === 0 ? -1.46 : -3.12 : -1.94;
-        yaw += 0.23 * Math.cos(t);
+        const path = height > width
+          ? [[3.8, -2.5], [3.5, 0.2], [0.8, 0.5], [-2.5, 0.4], [-3.8, -1.8], [0.5, -1.9]]
+          : [[3.2, -0.9], [0.2, 0.2], [-2.8, 0.3], [-4.2, -1.2], [-0.5, -0.8], [4.5, -0.7]];
+        const total = path.length;
+        const pos = ((t * 0.22 + i * 0.5) % 1) * total;
+        const idx = Math.floor(pos);
+        const frac = pos - idx;
+        const [ax, az] = path[idx];
+        const [bx, bz] = path[(idx + 1) % total];
+        x = ax + (bx - ax) * frac;
+        z = az + (bz - az) * frac;
+        yaw = Math.atan2(bx - ax, bz - az);
+        action = i === 1 ? 'cleanVac' : (Math.floor(t / 10) % 2 ? 'cleanVac' : 'clean');
       }
       const arrival = clamp((performance.now() - state.entered) / 460, 0, 1);
       const pop = spot.id === 'car' ? 0 : Math.sin(Math.PI * arrival);

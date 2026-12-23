@@ -21,6 +21,16 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
   const sending = new Set();
   let log = [], view;
   const last = {ppa: '', tbv: ''};
+  const lastId = {ppa: '', tbv: ''};
+  const readKey = id => 'pocket-chat-read-' + id;
+  function getRead(owner) {
+    try { return localStorage.getItem(readKey(owner)) || ''; } catch { return ''; }
+  }
+  function markRead(owner) {
+    const id = lastId[other(owner)];
+    if (!id) return;
+    try { localStorage.setItem(readKey(owner), id); } catch {}
+  }
 
   function fit() {
     if (!view || !panel.open || panel.dataset.menu !== 'chat') return;
@@ -78,8 +88,10 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
       for (const id of ['ppa','tbv']) {
         const msg = log.findLast(m => m.from === id);
         last[id] = msg?.text || '';
+        lastId[id] = msg?.id || '';
       }
     }
+    if (view && panel.open && panel.dataset.menu === 'chat') markRead(view.owner);
     if (!view || !panel.open || panel.dataset.menu !== 'chat') return;
     controls();
     if (updated || !view.history.childElementCount) draw();
@@ -160,9 +172,16 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
       window.visualViewport?.removeEventListener('scroll', fit);
     }, {once:true});
     fit();
+    markRead(owner);
     refresh();
+    changed();
   }
 
   refresh();
-  return {open, latest: id => last[id] || '', refresh};
+  return {
+    open,
+    latest: id => last[id] || '',
+    unread: id => Boolean(lastId[id] && lastId[id] !== getRead(other(id))),
+    refresh
+  };
 }

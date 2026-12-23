@@ -499,6 +499,16 @@ function accessories(body, ppa) {
     box(0x368e83, 0, -.76, .15, .398, .068, .109);
     box(0xffdd83, 0, -.819, .15, .401, .095, .125);
   });
+  const vacuum = part(body, ({line, box, add}) => {
+    line(0x4b5c73, .022, [[0, .34, -.04], [0, -.72, .22]]);
+    add(new THREE.CylinderGeometry(.095, .085, .26, 12), 0x4db6c7, 0, .06, .02, 1, 1, 1, .28);
+    box(0x2d3f54, 0, -.76, .24, .34, .07, .16);
+    box(0xff8a65, 0, -.72, .24, .28, .035, .11);
+  });
+  const knife = part(body, ({box}) => {
+    box(0x6e4128, 0, 0, -.04, .032, .036, .12);
+    box(0xdbe6ee, 0, .005, .11, .012, .052, .22);
+  });
   const pad = part(body, ({ball, box}) => {
     box(0x37394e, 0, 0, 0, .346, .078, .148);
     ball(0x49cdcd, -.101, .044, 0, .04, .017, .038);
@@ -535,8 +545,8 @@ function accessories(body, ppa) {
     line(0x273955, .013, [[-.12, 0, 0], [.131, 0, 0]]);
     ball(0xf0bb6c, -.125, 0, 0, .022, .013, .013);
   });
-  return {read: [book], cook: [pan], eat: [spoon, bowl], teach: [pointer], wash: [brush],
-    clean: [broom], play: [pad], exercise: weights, water: [can, ...drops],
+  return {read: [book], cook: [pan], chop: [knife], eat: [spoon, bowl], teach: [pointer], wash: [brush],
+    clean: [broom], cleanVac: [vacuum], play: [pad], exercise: weights, water: [can, ...drops],
     phone: [phone], coffee: [coffee], bored: [pen], cofi: makeCofi(body)};
 }
 
@@ -559,6 +569,15 @@ export function createCharacter(id) {
   const {face, eyes, lids} = makeHead(body, ppa, skin);
   const [left, right] = sides.map(s => limbs(body, hips, ppa, jacket, skin, denim, s));
   const items = accessories(body, ppa);
+  const chefHat = part(face, ({add, ball}) => {
+    add(new THREE.CylinderGeometry(.25, .27, .16, 14), 0xffffff, 0, .43, -.01);
+    ball(0xffffff, 0, .59, -.01, .29, .17, .27);
+    for (let i = 0; i < 4; i++) {
+      const a = i * PI / 2 + .4;
+      ball(0xf7f9fc, cos(a) * .17, .58, sin(a) * .16 - .01, .16, .14, .16);
+    }
+  });
+  chefHat.visible = false;
   const bath = showerGear(hips, body, face, skin);
   items.shower = bath.props;
   if (!ppa) items.weld = weldingGear(root, body, face, left, right);
@@ -606,6 +625,7 @@ export function createCharacter(id) {
     if (previous !== action) {
       left.bathing(action === 'shower');
       right.bathing(action === 'shower');
+      chefHat.visible = action === 'cook' || action === 'chop';
       for (const [key, props] of Object.entries(items)) {
         for (const prop of props) prop.visible = key === action || (action === 'relax' && key === 'coffee');
       }
@@ -617,7 +637,7 @@ export function createCharacter(id) {
     const sleeping = action === 'sleep';
     const seated = seatedActions.has(action);
     const running = action === 'run';
-    const moving = running || action === 'walk';
+    const moving = running || action === 'walk' || action === 'clean' || action === 'cleanVac';
     const cheering = action === 'football' && !ppa;
     const sport = (running || cheering) && !ppa;
     const stride = phase * (running ? 10 : 7.1);
@@ -651,7 +671,9 @@ export function createCharacter(id) {
     if (action === 'shower') {
       face.position.y = .721;
       face.scale.setScalar(.865);
-      face.rotation.set((portrait ? -.32 : -.23) + .062 * nod, .082 * breath, .065 * sin(phase * 3.2));
+      body.rotation.y = paired ? (ppa ? .28 : -.28) : 0;
+      body.rotation.z = paired ? (ppa ? -.08 : .08) : 0;
+      face.rotation.set((portrait ? -.32 : -.23) + .062 * nod, .082 * breath + (paired ? (ppa ? .2 : -.2) : 0), .065 * sin(phase * 3.2));
       lids.visible = breath > -.51;
       eyes.visible = !lids.visible;
       left.scrub(face, phase);
@@ -680,8 +702,22 @@ export function createCharacter(id) {
 
     switch (action) {
       case 'sleep':
-        left.arm(-.089, .144, .215);
-        right.arm(.068, .131, .228);
+        if (paired) {
+          hips.rotation.y = ppa ? -.42 : .42;
+          body.rotation.z = ppa ? -.18 : .18;
+          face.rotation.set(.05, ppa ? -.28 : .35, ppa ? -.14 : .12);
+          if (ppa) {
+            left.arm(-.16, .16, .22);
+            right.arm(.05, .14, .24);
+          } else {
+            left.arm(-.34, .22, .36);
+            right.arm(.08, .15, .24);
+          }
+        } else {
+          hips.rotation.y = 0;
+          left.arm(-.089, .144, .215);
+          right.arm(.068, .131, .228);
+        }
         break;
       case 'read': {
         const y = .306 + .015 * breath;
@@ -700,6 +736,15 @@ export function createCharacter(id) {
         right.arm(.235, .331, .401);
         items.cook[0].position.copy(left.hand);
         items.cook[0].rotation.y = .23 * cos(stir);
+        break;
+      }
+      case 'chop': {
+        const chop = Math.abs(sin(phase * 9.5));
+        face.rotation.x = .18;
+        left.arm(-.16, .26, .39);
+        right.arm(.13, .27 + .12 * chop, .39);
+        items.chop[0].position.copy(right.hand);
+        items.chop[0].rotation.x = .32 - .45 * chop;
         break;
       }
       case 'eat': {
@@ -751,6 +796,12 @@ export function createCharacter(id) {
         left.arm(-.138 + .23 * nod, .168, .401);
         right.arm(-.138 + .23 * nod, .316, .381);
         items.clean[0].position.set(right.hand.x, .316, .38);
+        break;
+      case 'cleanVac':
+        left.arm(-.22, .08, .12);
+        right.arm(.14 + .16 * nod, .24, .34);
+        items.cleanVac[0].position.set(right.hand.x, .24, .34);
+        items.cleanVac[0].rotation.y = .22 * nod;
         break;
       case 'chat':
         right.arm(.347, .387 + .148 * nod, .215);
@@ -842,6 +893,12 @@ export function createCharacter(id) {
       case 'idle':
         if (look > 0) right.arm(.28 + .128 * look, .018 + .537 * look, .087 + .109 * look);
         break;
+    }
+    if (action !== 'sleep') hips.rotation.y = 0;
+    if (paired && (action === 'sit' || action === 'relax' || action === 'phone' || action === 'chat')) {
+      body.rotation.z += ppa ? -.13 : .06;
+      face.rotation.z += ppa ? -.15 : .08;
+      face.rotation.y += ppa ? .18 : -.16;
     }
     // A slight chin lift compensates for the higher portrait camera. Keep
     // reading, typing and laundry focused on the prop in front of the actor.

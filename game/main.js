@@ -33,9 +33,15 @@ let profile = getProfile(),
   menu = '',
   toastTimer;
 let lastTick = 0,
+  lastHudSec = 0,
   time = 0,
   request = 0,
-  currentArea;
+  currentArea,
+  dockTimer;
+function setDockHidden(hidden) {
+  clearTimeout(dockTimer);
+  el('world').classList.toggle('dock-hidden', hidden || modal.open || notebook.open);
+}
 let chat, atmosphere,
   tree,
   weather = weatherAt(),
@@ -113,6 +119,7 @@ function showMenu(title, kind) {
   menu = kind;
   modal.dataset.menu = kind;
   if (!modal.open) modal.showModal();
+  setDockHidden(true);
   updateAmbience();
   modal.scrollTop = 0;
   schedule();
@@ -394,17 +401,45 @@ async function selectAction(item) {
 function updateHud() {
   const id = profile === 'ppa' ? 'tbv' : 'ppa';
   const player = players[id];
-  if (!player || !view) return;
+  const me = players[profile];
+  if (!player || !me || !view) return;
   const chip = el('partner');
+  const partnerImg = chip.querySelector('img');
   if (chip.dataset.id !== id) {
     chip.dataset.id = id;
-    chip.querySelector('img').src = view.faces[id];
+    partnerImg.src = view.faces[id];
   }
-  const minutes = Math.max(0, Math.floor((Date.now() - player.start) / 60000));
-  const time = minutes < 60 ? minutes + ' phút' : Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'p';
-  chip.querySelector('b').textContent = player.title;
-  chip.querySelector('small').textContent = time;
-  chip.title = player.title + ' · ' + time;
+  let meImg = chip.querySelector('.me-avatar');
+  if (!meImg) {
+    meImg = document.createElement('img');
+    meImg.className = 'me-avatar';
+    meImg.alt = '';
+    chip.append(meImg);
+  }
+  const together = me.zone === player.zone && me.id === player.id;
+  chip.classList.toggle('together', together);
+  meImg.hidden = !together;
+  if (together) {
+    if (meImg.dataset.id !== profile) {
+      meImg.dataset.id = profile;
+      meImg.src = view.faces[profile];
+    }
+    const sec = Math.max(0, Math.floor((Date.now() - Math.max(me.start, player.start)) / 1000));
+    const min = Math.floor(sec / 60);
+    const sharedTime = me.id === 'out_running'
+      ? String(min).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0')
+      : min < 1 ? '00:' + String(sec).padStart(2, '0')
+      : min < 60 ? min + ' phút' : Math.floor(min / 60) + 'h ' + min % 60 + 'p';
+    chip.querySelector('b').textContent = '';
+    chip.querySelector('small').textContent = sharedTime;
+    chip.title = 'Cùng nhau · ' + player.title + ' · ' + sharedTime;
+  } else {
+    const minutes = Math.max(0, Math.floor((Date.now() - player.start) / 60000));
+    const time = minutes < 60 ? minutes + ' phút' : Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'p';
+    chip.querySelector('b').textContent = player.title;
+    chip.querySelector('small').textContent = time;
+    chip.title = player.title + ' · ' + time;
+  }
   chip.setAttribute('aria-label', 'Nhắn tin · ' + id.toUpperCase() + ' · ' + chip.title);
 }
 function changed() {
@@ -428,9 +463,15 @@ function changed() {
   for (const id of profiles) {
     const label = labels.get(id);
     label.dataset.me = id === profile;
-    const text = chat.latest(id) || '';
+    const raw = chat.latest(id) || '';
+    const isPartner = id !== profile;
+    const isUnread = isPartner && chat.unread(id);
+    const compact = isPartner && Boolean(raw) && !isUnread;
+    const text = compact ? '💬' : raw;
+    label.dataset.unread = String(isUnread);
+    label.dataset.compact = String(compact);
     if (label.firstChild.textContent !== text) label.firstChild.textContent = text;
-    label.setAttribute('aria-label', id.toUpperCase() + ' · ' + text);
+    label.setAttribute('aria-label', id.toUpperCase() + (raw ? ' · ' + (compact ? 'Mở tin nhắn' : raw) : ''));
     hitAreas.get(id).setAttribute('aria-label', (id === profile ? 'Chọn nhanh cho ' : 'Nhắn tin với ') + id.toUpperCase());
   }
   if (!busy && modal.open) {
@@ -556,6 +597,11 @@ function frame(now) {
     view.frame(time, players);
     atmosphere.draw(now, effects ? weather : {}, zone, view.project);
     drawLabels();
+    const sec = Math.floor(now / 1000);
+    if (sec !== lastHudSec) {
+      lastHudSec = sec;
+      if (players.ppa?.id === players.tbv?.id) updateHud();
+    }
   }
   if (!modal.open || menu === 'actions') schedule();
 }
@@ -579,25 +625,40 @@ function bindInput() {
     if (!p) return;
     const { x, y } = scenePoint(e);
     if (pointers.size === 2) {
+      setDockHidden(true);
       const before = distance();
       Object.assign(p, { x, y });
       const [a, b] = [...pointers.values()];
       if (before > 3) view.scale(distance() / before, (a.x + b.x) / 2, (a.y + b.y) / 2);
-    } else if (p.drag || Math.hypot(x - p.x, y - p.y) > 5) {
+    } else if (p.drag || Math.hypot(x - p.x, y - p.y) > 8) {
       p.drag = true;
+      setDockHidden(true);
       view.pan(p.x, p.y, x, y);
       Object.assign(p, { x, y });
     }
   };
-  canvas.onlostpointercapture = canvas.onpointercancel = (e) => pointers.delete(e.pointerId);
+  canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
+    pointers.delete(e.pointerId);
+    if (!pointers.size) dockTimer = setTimeout(() => setDockHidden(false), 450);
+  };
   canvas.onpointerup = (e) => {
     const p = pointers.get(e.pointerId);
     pointers.delete(e.pointerId);
-    if (!p || p.drag) return;
+    if (p?.drag) {
+      if (!pointers.size) dockTimer = setTimeout(() => setDockHidden(false), 450);
+      return;
+    }
+    if (!p) return;
     const { x, y } = scenePoint(e);
     const s = view.select(x, y);
     play();
     if (zone === 'garden' && s) {
+      if (s.id === 'trophy') {
+        const target = new Date('2027-01-01T00:00:00+07:00').getTime();
+        const daysLeft = Math.max(0, Math.ceil((target - Date.now()) / 86400000));
+        notify(daysLeft > 0 ? '🏆 365 ngày yêu nhau (còn ' + daysLeft + ' ngày)' : '🏆 365 ngày yêu nhau');
+        return;
+      }
       tree.open();
       return;
     }
@@ -661,9 +722,12 @@ function setup() {
   };
   modal.onclose = () => {
     menu = '';
+    setDockHidden(false);
     updateAmbience();
     schedule();
   };
+  el('notesOpen').addEventListener('click', () => setDockHidden(true));
+  notebook.addEventListener('close', () => setDockHidden(false));
   modal.onpointerdown = (e) => {
     if (e.target !== modal) return;
     const rect = modal.getBoundingClientRect();

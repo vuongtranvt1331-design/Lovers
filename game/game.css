@@ -211,6 +211,64 @@ svg {
   gap: 0.18em;
   height: var(--dock-height);
   border-radius: 1.4em;
+  background: rgba(33, 56, 86, 0.44);
+  border-color: rgba(255, 253, 243, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px #13263f2e;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.camera-tools {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+#world.dock-hidden #zones {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(18px);
+}
+#world.dock-hidden .camera-tools {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(18px);
+}
+.player-chip.together {
+  gap: 0.55em;
+  padding: 0 0.45em;
+}
+.player-chip.together b {
+  display: none;
+}
+.player-chip.together small {
+  font-size: 1.08em;
+  font-weight: 950;
+  color: #ffdd83;
+}
+.player-chip .me-avatar {
+  width: calc(var(--size) * 0.72);
+  height: calc(var(--size) * 0.72);
+  border-radius: 50%;
+  border: 2px solid var(--milk);
+  object-fit: cover;
+}
+.actor[data-unread='true']::after {
+  content: '!';
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e53935;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 950;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--milk);
+}
+.actor[data-compact='true'] {
+  padding: 3px 8px;
+  min-width: 0;
 }
 #zones button {
   gap: 0.46em;

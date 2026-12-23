@@ -455,10 +455,32 @@ export function buildHome(portrait = false) {
   spots.push(bench.spot);
   const { cofi, update: roam } = createCofi(portrait);
   root.add(cofi);
+  // Small floor dust/paper bits that appear when someone is cleaning and vanish as they pass.
+  const trashPoints = portrait
+    ? [[3.8, -2.5], [3.5, 0.2], [0.8, 0.5], [-2.5, 0.4], [-3.8, -1.8], [0.5, -1.9]]
+    : [[3.2, -0.9], [0.2, 0.2], [-2.8, 0.3], [-4.2, -1.2], [-0.5, -0.8], [4.5, -0.7]];
+  const trash = trashPoints.map(([tx, tz], idx) => {
+    const m = new THREE.Mesh(cube, new THREE.MeshLambertMaterial({ color: idx % 2 ? 0xfff3d6 : 0xc8b8a6 }));
+    m.position.set(tx, 0.03, tz);
+    m.scale.set(0.14, 0.05, 0.12);
+    m.rotation.y = idx * 1.1;
+    m.userData.dynamic = true;
+    m.visible = false;
+    root.add(m);
+    return m;
+  });
   function update(t, players) {
     effects.update(t, players);
     bench.update(t, players);
     roam(t, players);
+    const cleaning = players?.ppa?.action === 'clean' || players?.tbv?.action === 'clean';
+    for (let i = 0; i < trash.length; i++) {
+      if (!cleaning) { trash[i].visible = false; continue; }
+      const cycle = (t * 0.12 + i / trash.length) % 1;
+      trash[i].visible = cycle > 0.18;
+      const s = Math.min(1, (cycle - 0.18) * 6);
+      trash[i].scale.set(0.14 * s, 0.05 * s, 0.12 * s);
+    }
   }
   return { root, spots, cofi, update };
 }

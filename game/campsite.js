@@ -349,6 +349,36 @@ export function buildCamp() {
     }
     sparks.instanceMatrix.needsUpdate = true;
   }
+  // Trophy pedestals (Bronze: 365 days, Silver, Gold) on the right clearing.
+  const unlocked365 = Date.now() >= new Date('2027-01-01T00:00:00+07:00').getTime();
+  const pedestals = [
+    { x: 4.1, z: 0.35, h: 0.56, color: 0xcd7f32, unlocked: unlocked365 },
+    { x: 4.95, z: -0.15, h: 0.72, color: 0xd9e2ec, unlocked: false },
+    { x: 5.75, z: 0.45, h: 0.62, color: 0xffd24c, unlocked: false },
+  ];
+  for (const p of pedestals) {
+    box(0x8c7b6b, p.x, p.h / 2, p.z, 0.62, p.h, 0.62);
+    box(0xe8dcc8, p.x, p.h + 0.04, p.z, 0.68, 0.08, 0.68);
+    const mat = new THREE.MeshLambertMaterial({
+      color: p.color,
+      transparent: !p.unlocked,
+      opacity: p.unlocked ? 1 : 0.42
+    });
+    const cup = new THREE.Group();
+    cup.position.set(p.x, p.h + 0.08, p.z);
+    const stem = new THREE.Mesh(round, mat);
+    stem.position.y = 0.1;
+    stem.scale.set(0.08, 0.18, 0.08);
+    const bowl = new THREE.Mesh(round, mat);
+    bowl.position.y = 0.28;
+    bowl.scale.set(0.18, 0.22, 0.18);
+    const base = new THREE.Mesh(round, mat);
+    base.position.y = 0.02;
+    base.scale.set(0.16, 0.04, 0.16);
+    cup.add(base, stem, bowl);
+    cup.traverse(m => { m.userData.dynamic = true; m.castShadow = p.unlocked; });
+    root.add(cup);
+  }
   setNight(false);
   update(0);
   return {root, setNight, update};
