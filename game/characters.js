@@ -621,13 +621,17 @@ export function createCharacter(id) {
     }
   }
 
-  function pose(action, t, paired = false, yaw = root.rotation.y, portrait = false) {
+  function pose(action, t, paired = false, yaw = root.rotation.y, portrait = false, kiss = 0) {
     if (previous !== action) {
       left.bathing(action === 'shower');
       right.bathing(action === 'shower');
-      chefHat.visible = action === 'cook' || action === 'chop';
+      chefHat.visible = action === 'cook' || action === 'chop' || action === 'cookWalk';
       for (const [key, props] of Object.entries(items)) {
-        for (const prop of props) prop.visible = key === action || (action === 'relax' && key === 'coffee');
+        const visible = key === action
+          || (action === 'relax' && key === 'coffee')
+          || ((action === 'cleanSweep' || action === 'cleanWalk') && key === 'clean')
+          || ((action === 'cleanVacSweep' || action === 'cleanVacWalk') && key === 'cleanVac');
+        for (const prop of props) prop.visible = visible;
       }
       previous = action;
     }
@@ -637,12 +641,13 @@ export function createCharacter(id) {
     const sleeping = action === 'sleep';
     const seated = seatedActions.has(action);
     const running = action === 'run';
-    const moving = running || action === 'walk' || action === 'clean' || action === 'cleanVac';
+    const slowWalk = action === 'cleanWalk' || action === 'cleanVacWalk';
+    const moving = running || action === 'walk' || action === 'cookWalk' || slowWalk;
     const cheering = action === 'football' && !ppa;
     const sport = (running || cheering) && !ppa;
-    const stride = phase * (running ? 10 : 7.1);
+    const stride = phase * (running ? 10 : slowWalk ? 5.2 : 7.1);
     const swing = sin(stride);
-    const strideAngle = swing * (running ? .81 : .54);
+    const strideAngle = swing * (running ? .81 : slowWalk ? .4 : .54);
     // Match hip height to the planted foot while walking. Running adds a flight phase.
     const strideHeight = running ? .538 + .046 * swing * swing : .111 + .44 * cos(strideAngle);
     const look = paired ? Math.pow(Math.max(0, sin(t * 1.37)), 3) : 0;
@@ -652,7 +657,7 @@ export function createCharacter(id) {
       kit.visible = running;
       jersey.visible = cheering;
     }
-    hips.rotation.x = sleeping ? -PI / 2 : 0;
+    hips.rotation.set(sleeping ? -PI / 2 : 0, 0, 0);
     hips.position.set(0, sleeping ? .98 : seated ? .57 : moving ? strideHeight : .551, sleeping ? .337 : 0);
     body.position.y = .009 * breath;
     body.rotation.set(running ? .178 : action === 'type' ? .078 : 0, moving ? .13 * swing : 0,
@@ -671,9 +676,9 @@ export function createCharacter(id) {
     if (action === 'shower') {
       face.position.y = .721;
       face.scale.setScalar(.865);
-      body.rotation.y = paired ? (ppa ? .28 : -.28) : 0;
-      body.rotation.z = paired ? (ppa ? -.08 : .08) : 0;
-      face.rotation.set((portrait ? -.32 : -.23) + .062 * nod, .082 * breath + (paired ? (ppa ? .2 : -.2) : 0), .065 * sin(phase * 3.2));
+      body.rotation.y = paired ? (ppa ? .16 : -.16) : 0;
+      body.rotation.z = 0;
+      face.rotation.set((portrait ? -.32 : -.23) + .062 * nod, .082 * breath + (paired ? (ppa ? .14 : -.14) : 0), .065 * sin(phase * 3.2));
       lids.visible = breath > -.51;
       eyes.visible = !lids.visible;
       left.scrub(face, phase);
@@ -703,18 +708,18 @@ export function createCharacter(id) {
     switch (action) {
       case 'sleep':
         if (paired) {
-          hips.rotation.y = ppa ? -.42 : .42;
-          body.rotation.z = ppa ? -.18 : .18;
-          face.rotation.set(.05, ppa ? -.28 : .35, ppa ? -.14 : .12);
+          body.rotation.y = ppa ? -.45 : -.48;
+          body.rotation.z = 0;
+          face.rotation.set(.05, ppa ? -.22 : -.26, 0);
           if (ppa) {
-            left.arm(-.16, .16, .22);
-            right.arm(.05, .14, .24);
+            left.arm(-.14, .17, .22);
+            right.arm(.02, .14, .25);
           } else {
-            left.arm(-.34, .22, .36);
-            right.arm(.08, .15, .24);
+            left.arm(-.28, .18, .3);
+            right.arm(.04, .14, .24);
           }
         } else {
-          hips.rotation.y = 0;
+          body.rotation.y = 0;
           left.arm(-.089, .144, .215);
           right.arm(.068, .131, .228);
         }
@@ -793,15 +798,42 @@ export function createCharacter(id) {
         break;
       }
       case 'clean':
-        left.arm(-.138 + .23 * nod, .168, .401);
-        right.arm(-.138 + .23 * nod, .316, .381);
+      case 'cleanSweep': {
+        const sweep = sin(phase * 3.8);
+        body.rotation.x = .08;
+        body.rotation.y = .14 * sweep;
+        body.rotation.z = .04 * sweep;
+        face.rotation.x = .12 + .02 * breath;
+        left.arm(-.06 + .24 * sweep, .168, .401);
+        right.arm(-.04 + .22 * sweep, .316, .381);
         items.clean[0].position.set(right.hand.x, .316, .38);
+        items.clean[0].rotation.set(0, 0, -.18 * sweep);
+        break;
+      }
+      case 'cleanWalk':
+        left.arm(-.11 + .04 * swing, .195, .385);
+        right.arm(.04 + .04 * swing, .34, .368);
+        items.clean[0].position.set(right.hand.x, .34, .37);
+        items.clean[0].rotation.set(0, 0, -.04 * swing);
         break;
       case 'cleanVac':
+      case 'cleanVacSweep': {
+        const vac = sin(phase * 3.6);
+        body.rotation.x = .09;
+        body.rotation.y = .12 * vac;
+        body.rotation.z = .035 * vac;
+        face.rotation.x = .12 + .02 * breath;
         left.arm(-.22, .08, .12);
-        right.arm(.14 + .16 * nod, .24, .34);
-        items.cleanVac[0].position.set(right.hand.x, .24, .34);
-        items.cleanVac[0].rotation.y = .22 * nod;
+        right.arm(.14 + .18 * vac, .24, .34 + .08 * cos(phase * 3.6));
+        items.cleanVac[0].position.set(right.hand.x, .24, right.hand.z);
+        items.cleanVac[0].rotation.set(0, .24 * vac, -.08 * vac);
+        break;
+      }
+      case 'cleanVacWalk':
+        left.arm(-.24, .04 + .04 * swing, .1 + .06 * swing);
+        right.arm(.16 + .04 * swing, .27, .34);
+        items.cleanVac[0].position.set(right.hand.x, .27, .34);
+        items.cleanVac[0].rotation.set(0, .06 * swing, 0);
         break;
       case 'chat':
         right.arm(.347, .387 + .148 * nod, .215);
@@ -831,7 +863,7 @@ export function createCharacter(id) {
       case 'relax':
       case 'coffee': {
         const rest = action === 'relax';
-        const sip = rest ? Math.max(0, sin(phase * .93)) ** 3 : Math.max(0, breath);
+        const sip = (rest ? Math.max(0, sin(phase * .93)) ** 3 : Math.max(0, breath)) * (paired ? 1 - kiss : 1);
         const mug = items.coffee[0];
         const low = rest ? .175 : .325;
         mug.position.set(.058 - sip * .038, low + sip * (.515 - low), .413 - .056 * sip);
@@ -894,11 +926,18 @@ export function createCharacter(id) {
         if (look > 0) right.arm(.28 + .128 * look, .018 + .537 * look, .087 + .109 * look);
         break;
     }
-    if (action !== 'sleep') hips.rotation.y = 0;
-    if (paired && (action === 'sit' || action === 'relax' || action === 'phone' || action === 'chat')) {
-      body.rotation.z += ppa ? -.13 : .06;
-      face.rotation.z += ppa ? -.15 : .08;
-      face.rotation.y += ppa ? .18 : -.16;
+    if (paired && kiss > .001) {
+      body.rotation.z += (ppa ? -.15 : .15) * kiss;
+      face.rotation.y = (ppa ? .92 : -.92) * kiss + face.rotation.y * (1 - kiss);
+      face.rotation.z += (ppa ? -.1 : .1) * kiss;
+      face.rotation.x = -.06 * kiss + face.rotation.x * (1 - kiss);
+      if (kiss > .65) {
+        lids.visible = true;
+        eyes.visible = false;
+      }
+    } else if (paired && (action === 'sit' || action === 'relax' || action === 'phone' || action === 'chat')) {
+      face.rotation.y += (ppa ? .12 : -.12) * look;
+      face.rotation.z += (ppa ? -.04 : .04) * look;
     }
     // A slight chin lift compensates for the higher portrait camera. Keep
     // reading, typing and laundry focused on the prop in front of the actor.

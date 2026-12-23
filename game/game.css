@@ -216,39 +216,16 @@ svg {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 4px 14px #13263f2e;
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: opacity 0.22s ease, translate 0.22s ease;
 }
 .camera-tools {
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: opacity 0.22s ease, translate 0.22s ease;
 }
-#world.dock-hidden #zones {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%) translateY(18px);
-}
+#world.dock-hidden #zones,
 #world.dock-hidden .camera-tools {
   opacity: 0;
   pointer-events: none;
-  transform: translateY(18px);
-}
-.player-chip.together {
-  gap: 0.55em;
-  padding: 0 0.45em;
-}
-.player-chip.together b {
-  display: none;
-}
-.player-chip.together small {
-  font-size: 1.08em;
-  font-weight: 950;
-  color: #ffdd83;
-}
-.player-chip .me-avatar {
-  width: calc(var(--size) * 0.72);
-  height: calc(var(--size) * 0.72);
-  border-radius: 50%;
-  border: 2px solid var(--milk);
-  object-fit: cover;
+  translate: 0 18px;
 }
 .actor[data-unread='true']::after {
   content: '!';
@@ -262,6 +239,7 @@ svg {
   color: #fff;
   font-size: 12px;
   font-weight: 950;
+  line-height: 1;
   display: grid;
   place-items: center;
   border: 2px solid var(--milk);
@@ -781,11 +759,11 @@ h2 {
     min-width: 44px;
   }
 }
-/* Give the two camera controls their own space even with a display cutout. */
+/* Give the camera control its own space even with a display cutout. */
 @media (orientation: landscape) and (max-width: 730px) {
   #zones {
     left: max(var(--edge), var(--safe-left));
-    right: calc(max(var(--edge), var(--safe-right)) + var(--camera-size) * 2 + 8px);
+    right: calc(max(var(--edge), var(--safe-right)) + var(--camera-size) + 8px);
     width: max-content;
     margin-inline: auto;
     transform: none;
@@ -1142,4 +1120,30 @@ h2 {
     border-width: .29em;
     border-top-width: .42em;
   }
+}
+
+.player-chip.together {
+  justify-content: space-between;
+  padding: 0 0.36em;
+  gap: 0.35em;
+}
+.player-chip.together span {
+  flex: 1;
+  text-align: center;
+}
+.player-chip.together b {
+  display: none;
+}
+.player-chip.together small {
+  font-size: 1.12em;
+  font-weight: 950;
+  color: #ffdd83;
+}
+.player-chip .me-avatar[data-id='ppa'] {
+  background: #ffb2ca;
+  border-color: #ffb2ca;
+}
+.player-chip .me-avatar[data-id='tbv'] {
+  background: #96d8ff;
+  border-color: #96d8ff;
 }

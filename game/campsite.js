@@ -349,12 +349,12 @@ export function buildCamp() {
     }
     sparks.instanceMatrix.needsUpdate = true;
   }
-  // Trophy pedestals (Bronze: 365 days, Silver, Gold) on the right clearing.
+  // Trophy pedestals (Bronze: 365 days, Silver, Gold) on the open clearing behind-right of the bonsai.
   const unlocked365 = Date.now() >= new Date('2027-01-01T00:00:00+07:00').getTime();
   const pedestals = [
-    { x: 4.1, z: 0.35, h: 0.56, color: 0xcd7f32, unlocked: unlocked365 },
-    { x: 4.95, z: -0.15, h: 0.72, color: 0xd9e2ec, unlocked: false },
-    { x: 5.75, z: 0.45, h: 0.62, color: 0xffd24c, unlocked: false },
+    { x: 2.15, z: -2.75, h: 0.56, color: 0xcd7f32, unlocked: unlocked365 },
+    { x: 2.9, z: -2.95, h: 0.72, color: 0xd9e2ec, unlocked: false },
+    { x: 3.65, z: -2.75, h: 0.62, color: 0xffd24c, unlocked: false },
   ];
   for (const p of pedestals) {
     box(0x8c7b6b, p.x, p.h / 2, p.z, 0.62, p.h, 0.62);

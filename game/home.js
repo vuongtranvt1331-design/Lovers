@@ -12,6 +12,39 @@ const sage = 0x68bb9f, fern = 0x327d71, sky = 0x8ed5e5, rose = 0xff9f9d;
 const sides = [-1, 1];
 const halfPi = Math.PI / 2;
 
+export const CLEAN_STEP = 10;
+export const CLEAN_SWEEP = 6.5;
+export const CLEAN_ROUTES = {
+  landscape: {
+    stops: [
+      { at: [2.5, -0.85], yaw: 0.25, sway: [1, 0] },
+      { at: [1.45, 3.55], yaw: -0.35, sway: [1, 0] },
+      { at: [-2.85, 2.02], yaw: 0.35, sway: [0, 1] },
+      { at: [-0.35, 2.02], yaw: 0, sway: [1, 0] },
+    ],
+    legs: [
+      [[2.5, -0.85], [2.55, 0.55], [2.0, 2.02], [1.45, 3.55]],
+      [[1.45, 3.55], [-2.55, 3.55], [-2.85, 2.02]],
+      [[-2.85, 2.02], [-0.35, 2.02]],
+      [[-0.35, 2.02], [2.0, 2.02], [2.55, 0.55], [2.5, -0.85]],
+    ],
+  },
+  portrait: {
+    stops: [
+      { at: [2.35, -0.95], yaw: halfPi, sway: [0, 1] },
+      { at: [0.81, 1.35], yaw: halfPi - 0.2, sway: [0, 1] },
+      { at: [-3.95, -0.45], yaw: halfPi + 0.15, sway: [0, 1] },
+      { at: [-0.35, 0.02], yaw: halfPi, sway: [1, 0] },
+    ],
+    legs: [
+      [[2.35, -0.95], [2.35, 0.02], [0.81, 0.02], [0.81, 1.35]],
+      [[0.81, 1.35], [0.81, 0.04], [-3.95, 0.04], [-3.95, -0.45]],
+      [[-3.95, -0.45], [-3.95, 0.02], [-0.35, 0.02]],
+      [[-0.35, 0.02], [-0.35, -0.06], [2.35, -0.06], [2.35, -0.95]],
+    ],
+  },
+};
+
 export function buildHome(portrait = false) {
   const root = new THREE.Group();
   root.name = 'Home';
@@ -455,31 +488,66 @@ export function buildHome(portrait = false) {
   spots.push(bench.spot);
   const { cofi, update: roam } = createCofi(portrait);
   root.add(cofi);
-  // Small floor dust/paper bits that appear when someone is cleaning and vanish as they pass.
-  const trashPoints = portrait
-    ? [[3.8, -2.5], [3.5, 0.2], [0.8, 0.5], [-2.5, 0.4], [-3.8, -1.8], [0.5, -1.9]]
-    : [[3.2, -0.9], [0.2, 0.2], [-2.8, 0.3], [-4.2, -1.2], [-0.5, -0.8], [4.5, -0.7]];
-  const trash = trashPoints.map(([tx, tz], idx) => {
-    const m = new THREE.Mesh(cube, new THREE.MeshLambertMaterial({ color: idx % 2 ? 0xfff3d6 : 0xc8b8a6 }));
-    m.position.set(tx, 0.03, tz);
-    m.scale.set(0.14, 0.05, 0.12);
-    m.rotation.y = idx * 1.1;
-    m.userData.dynamic = true;
-    m.visible = false;
-    root.add(m);
-    return m;
+  // Small floor dust/paper clusters placed at the 4 cleaning stops, swept clean as cleaners pass.
+  const cleanStops = CLEAN_ROUTES[portrait ? 'portrait' : 'landscape'].stops;
+  const crumbOffsets = [
+    [-0.14, 0.12, 0.13, 0.04, 0.11, 0.3],
+    [0.15, 0.18, 0.11, 0.038, 0.09, 1.4],
+    [0.02, -0.14, 0.12, 0.042, 0.1, 2.2],
+    [-0.18, -0.06, 0.09, 0.034, 0.08, 0.9],
+  ];
+  const trash = cleanStops.map((stop, idx) => {
+    const cluster = new THREE.Group();
+    cluster.position.set(stop.at[0], 0.025, stop.at[1]);
+    cluster.userData.dynamic = true;
+    cluster.visible = false;
+    crumbOffsets.forEach(([ox, oz, sx, sy, sz, ry], k) => {
+      const m = new THREE.Mesh(
+        cube,
+        new THREE.MeshLambertMaterial({ color: (idx + k) % 2 ? 0xfff3d6 : 0xc8b8a6 })
+      );
+      m.position.set(ox, sy * 0.5, oz);
+      m.scale.set(sx, sy, sz);
+      m.rotation.y = ry + idx * 0.7;
+      m.castShadow = false;
+      m.receiveShadow = true;
+      m.userData.dynamic = true;
+      cluster.add(m);
+    });
+    root.add(cluster);
+    return cluster;
   });
+  const totalCleanCycle = cleanStops.length * CLEAN_STEP;
   function update(t, players) {
     effects.update(t, players);
     bench.update(t, players);
     roam(t, players);
-    const cleaning = players?.ppa?.action === 'clean' || players?.tbv?.action === 'clean';
-    for (let i = 0; i < trash.length; i++) {
-      if (!cleaning) { trash[i].visible = false; continue; }
-      const cycle = (t * 0.12 + i / trash.length) % 1;
-      trash[i].visible = cycle > 0.18;
-      const s = Math.min(1, (cycle - 0.18) * 6);
-      trash[i].scale.set(0.14 * s, 0.05 * s, 0.12 * s);
+    const cleaners = [];
+    if (players?.ppa?.action === 'clean') cleaners.push(0);
+    if (players?.tbv?.action === 'clean') cleaners.push(1);
+    for (let s = 0; s < trash.length; s++) {
+      if (!cleaners.length) {
+        trash[s].visible = false;
+        continue;
+      }
+      let level = 1;
+      for (const i of cleaners) {
+        const cycle = ((t + i * 20) % totalCleanCycle + totalCleanCycle) % totalCleanCycle;
+        const age = ((cycle - s * CLEAN_STEP) % totalCleanCycle + totalCleanCycle) % totalCleanCycle;
+        let playerLevel;
+        if (age < CLEAN_SWEEP) {
+          playerLevel = Math.max(0, 1 - age / (CLEAN_SWEEP * 0.85));
+        } else if (age < 14) {
+          playerLevel = 0;
+        } else if (age < 19) {
+          playerLevel = (age - 14) / 5;
+        } else {
+          playerLevel = 1;
+        }
+        level = Math.min(level, playerLevel);
+      }
+      trash[s].visible = level > 0.02;
+      if (trash[s].visible) trash[s].scale.setScalar(level);
     }
   }
   return { root, spots, cofi, update };

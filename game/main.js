@@ -42,6 +42,10 @@ function setDockHidden(hidden) {
   clearTimeout(dockTimer);
   el('world').classList.toggle('dock-hidden', hidden || modal.open || notebook.open);
 }
+function showDockSoon() {
+  clearTimeout(dockTimer);
+  dockTimer = setTimeout(() => setDockHidden(false), 450);
+}
 let chat, atmosphere,
   tree,
   weather = weatherAt(),
@@ -404,7 +408,7 @@ function updateHud() {
   const me = players[profile];
   if (!player || !me || !view) return;
   const chip = el('partner');
-  const partnerImg = chip.querySelector('img');
+  const partnerImg = chip.querySelector('img:not(.me-avatar)');
   if (chip.dataset.id !== id) {
     chip.dataset.id = id;
     partnerImg.src = view.faces[id];
@@ -414,6 +418,8 @@ function updateHud() {
     meImg = document.createElement('img');
     meImg.className = 'me-avatar';
     meImg.alt = '';
+    chip.append(meImg);
+  } else if (meImg !== chip.lastElementChild) {
     chip.append(meImg);
   }
   const together = me.zone === player.zone && me.id === player.id;
@@ -447,7 +453,10 @@ function changed() {
   const me = players[profile];
   const other = profile === 'ppa' ? 'tbv' : 'ppa';
   const partner = players[other];
-  el('locate').title = profile.toUpperCase() + ' · ' + zones[me.zone] + ' · ' + me.title;
+  const locate = el('locate');
+  const locateLabel = view.zoomed && zone === me.zone ? 'Thu nhỏ toàn cảnh' : 'Về vị trí của tôi';
+  locate.title = locateLabel;
+  locate.setAttribute('aria-label', locateLabel);
   for (const tab of el('zones').querySelectorAll('[data-zone]')) {
     const key = tab.dataset.zone;
     const bubble = tab.querySelector('.presence');
@@ -516,13 +525,11 @@ function place(node, x, y) {
   node.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
 }
 function drawLabels() {
-  const magnifier = el('zoom');
-  const symbol = view.zoomed ? 'zoomOut' : 'zoomIn';
-  if (magnifier.dataset.icon !== symbol) {
-    magnifier.dataset.icon = symbol;
-    magnifier.innerHTML = icon(symbol);
-    magnifier.title = view.zoomed ? 'Xem toàn cảnh' : 'Phóng to';
-    magnifier.setAttribute('aria-label', magnifier.title);
+  const locate = el('locate');
+  const locateLabel = view.zoomed && zone === players[profile]?.zone ? 'Thu nhỏ toàn cảnh' : 'Về vị trí của tôi';
+  if (locate.title !== locateLabel) {
+    locate.title = locateLabel;
+    locate.setAttribute('aria-label', locateLabel);
   }
   const height = canvas.clientHeight;
   const cat = profile === 'ppa' && zone === 'home' && view.cofiPoint();
@@ -600,7 +607,7 @@ function frame(now) {
     const sec = Math.floor(now / 1000);
     if (sec !== lastHudSec) {
       lastHudSec = sec;
-      if (players.ppa?.id === players.tbv?.id) updateHud();
+      if (players.ppa?.zone === players.tbv?.zone && players.ppa?.id === players.tbv?.id) updateHud();
     }
   }
   if (!modal.open || menu === 'actions') schedule();
@@ -639,13 +646,13 @@ function bindInput() {
   };
   canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
     pointers.delete(e.pointerId);
-    if (!pointers.size) dockTimer = setTimeout(() => setDockHidden(false), 450);
+    if (!pointers.size) showDockSoon();
   };
   canvas.onpointerup = (e) => {
     const p = pointers.get(e.pointerId);
     pointers.delete(e.pointerId);
     if (p?.drag) {
-      if (!pointers.size) dockTimer = setTimeout(() => setDockHidden(false), 450);
+      if (!pointers.size) showDockSoon();
       return;
     }
     if (!p) return;
@@ -669,6 +676,8 @@ function bindInput() {
     'wheel',
     (e) => {
       e.preventDefault();
+      setDockHidden(true);
+      showDockSoon();
       const { x, y } = scenePoint(e);
       view.scale(Math.exp(-e.deltaY * 0.0016), x, y);
     },
@@ -734,17 +743,12 @@ function setup() {
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom)
       dismiss();
   };
-  el('zoom').onclick = () => {
+  el('locate').onclick = () => {
     initialCloudView = false;
-    if (view.zoomed) view.reset();
-    else if (zone === players[profile].zone) view.locate(profile);
-    else view.scale(2);
+    if (view.zoomed && zone === players[profile].zone) view.reset();
+    else follow(profile);
     play();
     schedule();
-  };
-  el('locate').onclick = () => {
-    follow(profile);
-    play();
   };
   try {
     sound = localStorage.getItem('pocket-3d-sound') !== 'off';

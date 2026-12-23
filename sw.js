@@ -5,9 +5,9 @@
  */
 'use strict';
 
-const VERSION = 'pocket-3d-10-c8c73c84dcc5';
-const BUNDLE = ["app/scene-c22d74dda121.bin","app/start-d9fddf5a8e0f.js","app/style-85618dcccd1c.css"];
-const BUNDLE_INTEGRITY = 'sha384-CG2vHTInS1I2Z/W4NQ8oPb7qQEC7h5fcvt4DAdPibZeqFiUj3sCpt/H3ZHGob1HH';
+const VERSION = 'pocket-3d-10-48107a9c3736';
+const BUNDLE = ["app/scene-16ea10f29265.bin","app/start-c7fad889671e.js","app/style-501ad1a7332d.css"];
+const BUNDLE_INTEGRITY = 'sha384-+Fr1Mvp5eqTHAkDkj69nPkkfvxnAFp1kaM0xi/ALlhA8oQJocc1pkiTO/f6150OV';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';

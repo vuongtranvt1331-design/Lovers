@@ -88,7 +88,7 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
       for (const id of ['ppa','tbv']) {
         const msg = log.findLast(m => m.from === id);
         last[id] = msg?.text || '';
-        lastId[id] = msg?.id || '';
+        lastId[id] = msg ? (msg.id || String(msg.at ?? msg.text)) : '';
       }
     }
     if (view && panel.open && panel.dataset.menu === 'chat') markRead(view.owner);
@@ -172,8 +172,8 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
       window.visualViewport?.removeEventListener('scroll', fit);
     }, {once:true});
     fit();
-    markRead(owner);
     refresh();
+    markRead(owner);
     changed();
   }
 
