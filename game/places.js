@@ -415,11 +415,99 @@ export function buildWork(portrait = false) {
   plant(portrait ? -8.06 : -8.277, 0, -4.003, 1.489);
   bookcase(-2.519, -4.226, 1.052, 2);
   plant(-2.482, 1.272, -4.2, .606, pink);
+  function studentCat(x, z, palette, index) {
+    const cat = new THREE.Group();
+    cat.position.set(x, .475, z);
+    cat.rotation.y = Math.PI;
+    const { fur, belly, collar, eye } = palette;
+    const earGeo = new THREE.ConeGeometry(1, 1, 5);
+    const makePart = (parent, geo, color, px, py, pz, sx, sy, sz) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+      m.position.set(px, py, pz);
+      m.scale.set(sx, sy, sz);
+      m.userData.dynamic = true;
+      m.castShadow = false;
+      parent.add(m);
+      return m;
+    };
+    const body = new THREE.Group();
+    cat.add(body);
+    // Seated upright body & cream chest
+    makePart(body, new THREE.SphereGeometry(1, 12, 9), fur, 0, .24, -.02, .23, .27, .22);
+    makePart(body, new THREE.SphereGeometry(1, 12, 9), belly, 0, .23, .11, .16, .2, .13);
+    // Collar + tiny bell
+    const ring = makePart(body, new THREE.TorusGeometry(.165, .026, 6, 16), collar, 0, .43, .01, 1, 1, 1);
+    ring.rotation.x = Math.PI / 2;
+    makePart(body, new THREE.SphereGeometry(1, 8, 6), gold, 0, .41, .18, .036, .036, .036);
+    // Seated hind paws tucked on chair
+    for (const s of [-1, 1]) {
+      makePart(body, new THREE.SphereGeometry(1, 10, 7), belly, s * .14, .06, .13, .082, .06, .11);
+    }
+    // Front paws (animated: writing / raising paw)
+    const leftPaw = new THREE.Group();
+    leftPaw.position.set(-.15, .32, .14);
+    body.add(leftPaw);
+    makePart(leftPaw, new THREE.SphereGeometry(1, 10, 7), fur, 0, -.04, .11, .068, .072, .13);
+    makePart(leftPaw, new THREE.SphereGeometry(1, 10, 7), belly, 0, -.05, .21, .07, .058, .072);
+    const rightPaw = new THREE.Group();
+    rightPaw.position.set(.15, .32, .14);
+    body.add(rightPaw);
+    makePart(rightPaw, new THREE.SphereGeometry(1, 10, 7), fur, 0, -.04, .11, .068, .072, .13);
+    makePart(rightPaw, new THREE.SphereGeometry(1, 10, 7), belly, 0, -.05, .21, .07, .058, .072);
+    // Tiny pencil in right paw
+    const pencil = makePart(rightPaw, new THREE.CylinderGeometry(.014, .014, .22, 6), gold, 0, -.01, .24, 1, 1, 1);
+    pencil.rotation.x = .65;
+    // Head + ears + face
+    const head = new THREE.Group();
+    head.position.set(0, .61, .03);
+    body.add(head);
+    const sph = new THREE.SphereGeometry(1, 14, 10);
+    makePart(head, sph, fur, 0, 0, 0, .275, .235, .245);
+    makePart(head, sph, belly, 0, -.068, .135, .205, .13, .115);
+    makePart(head, sph, 0xeb787b, 0, -.048, .248, .034, .024, .02);
+    const catEyes = [], catEars = [];
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Group();
+      ear.position.set(s * .175, .195, -.01);
+      ear.rotation.z = -s * .28;
+      head.add(ear);
+      makePart(ear, earGeo, fur, 0, 0, 0, .115, .21, .11);
+      makePart(ear, earGeo, pink, 0, .01, .042, .065, .135, .065);
+      catEars.push(ear);
+      const eyeGroup = new THREE.Group();
+      eyeGroup.position.set(s * .11, .012, .215);
+      head.add(eyeGroup);
+      makePart(eyeGroup, sph, eye, 0, 0, 0, .052, .064, .024);
+      makePart(eyeGroup, sph, 0x151321, 0, .005, .012, .036, .052, .022);
+      makePart(eyeGroup, sph, porcelain, -.014, .03, .034, .013, .015, .008);
+      catEyes.push(eyeGroup);
+      makePart(head, sph, pink, s * .162, -.058, .2, .038, .017, .012);
+    }
+    // Cute tail curving neatly out to the side on the chair cushion (clear of backrest)
+    const tail = new THREE.Group();
+    tail.position.set(.12, .11, -.12);
+    body.add(tail);
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0), new THREE.Vector3(.12, .05, -.04),
+      new THREE.Vector3(.22, .16, -.02), new THREE.Vector3(.25, .28, .03)
+    ]);
+    makePart(tail, new THREE.TubeGeometry(tailCurve, 8, .046, 6), fur, 0, 0, 0, 1, 1, 1);
+    cat.visible = false;
+    root.add(cat);
+    return { cat, head, leftPaw, rightPaw, tail, catEyes, catEars, index };
+  }
+  const studentPalettes = [
+    { fur: 0xe88a3e, belly: 0xfff3d8, collar: 0x4999ba, eye: 0x62b878 },
+    { fur: 0x2b1810, belly: 0xfff5dd, collar: 0xff8b9b, eye: 0xffd177 },
+    { fur: 0x8e9aa8, belly: 0xf4f7fa, collar: 0xffc548, eye: 0x69b8e8 },
+  ];
+  const studentCats = [];
   for (const [index, x] of [-7.389, -5.391, -3.39].entries()) {
     table(x, -.94, 1.595, .776, honey);
     seat(x, -.087, index === 1 ? 0xf48d51 : sea, -1);
     notebook(x - .134, .817, -.915, books[index]);
     if (index === 2) bookPile(x + .394, .795, -.983, 2);
+    studentCats.push(studentCat(x, -.18, studentPalettes[index], index));
   }
   layout.turn('classroom', classroom, -5.405, -2.05, -5.994, -2.05, .84);
   // Padded reading corner between two tall shelves.
@@ -548,6 +636,25 @@ export function buildWork(portrait = false) {
       for (const station of stations) station(t,players);
       const teaching = activeAt(players,'classroom');
       underline.visible = chalkTip.visible = chalkStick.visible = teaching;
+      for (const s of studentCats) {
+        s.cat.visible = teaching;
+        if (!teaching) continue;
+        const p = t + s.index * 1.9;
+        const lookBoard = .5 + .5 * Math.sin(p * .72);
+        s.head.rotation.x = -.16 * lookBoard + .22 * (1 - lookBoard) + .04 * Math.sin(p * 3.1);
+        s.head.rotation.y = .14 * Math.sin(p * .95) + (s.index - 1) * -.12;
+        s.head.rotation.z = .05 * Math.sin(p * 1.7);
+        const raise = s.index === 1 ? Math.pow(Math.max(0, Math.sin(t * .55)), 6) : 0;
+        s.rightPaw.rotation.x = -1.15 * raise + .14 * Math.sin(p * 7.5) * (1 - raise);
+        s.rightPaw.position.y = .32 + .18 * raise;
+        s.leftPaw.rotation.x = .05 * Math.sin(p * 2.4);
+        s.tail.rotation.z = .28 * Math.sin(p * 2.2);
+        const blink = Math.max(.08, Math.min(1, (1 + Math.cos(p * 1.85)) * 18));
+        for (const e of s.catEyes) e.scale.y = blink;
+        const twitch = Math.max(0, Math.cos(p * 1.4)) ** 28 * Math.sin(p * 24);
+        s.catEars[0].rotation.z = .28 + .18 * twitch;
+        s.catEars[1].rotation.z = -.28 - .1 * twitch;
+      }
       if(teaching) {
         const length = Math.min(1,(t % 5.7)/3.7) * 2.824;
         chalkStick.visible = chalkTip.visible = t%5.7 < 3.7;
