@@ -233,7 +233,7 @@ export function makeWeldingBench(portrait) {
 }
 
 export function buildWork(portrait = false) {
-  const {root, box, disk, rod, ball, plant, bookPile, legSet, seat, sofa} = workshop();
+  const {root, box, rounded, disk, rod, ball, plant, bookPile, legSet, seat, sofa} = workshop();
   const layout = roomLayout(root, portrait);
   const sea = 0x437d80, mint = 0x8cd0be, paper = 0xfffef6;
   const stations = [], meetingBars = [];
@@ -415,10 +415,23 @@ export function buildWork(portrait = false) {
   plant(portrait ? -8.06 : -8.277, 0, -4.003, 1.489);
   bookcase(-2.519, -4.226, 1.052, 2);
   plant(-2.482, 1.272, -4.2, .606, pink);
+  function studentDesk(x, z) {
+    const w = 1.08, d = .54;
+    legSet(x, .022, z, w - .2, d - .16, .52, walnut, .085);
+    box(oak, x, .52, z, w - .12, .1, d - .1);
+    box(honey, x, .595, z, w, .085, d);
+  }
+  function studentChair(x, z, color) {
+    legSet(x, 0, z, .48, .42, .38, walnut, .07);
+    rounded(color, x, .39, z, .66, .11, .58, .045);
+    rounded(color, x, .54, z + .26, .66, .24, .09, .04);
+    box(cream, x, .66, z + .26, .68, .045, .1);
+  }
   function studentCat(x, z, palette, index) {
     const cat = new THREE.Group();
-    cat.position.set(x, .475, z);
+    cat.position.set(x, .445, z);
     cat.rotation.y = Math.PI;
+    cat.scale.setScalar(1.26);
     const { fur, belly, collar, eye } = palette;
     const earGeo = new THREE.ConeGeometry(1, 1, 5);
     const makePart = (parent, geo, color, px, py, pz, sx, sy, sz) => {
@@ -436,9 +449,9 @@ export function buildWork(portrait = false) {
     makePart(body, new THREE.SphereGeometry(1, 12, 9), fur, 0, .24, -.02, .23, .27, .22);
     makePart(body, new THREE.SphereGeometry(1, 12, 9), belly, 0, .23, .11, .16, .2, .13);
     // Collar + tiny bell
-    const ring = makePart(body, new THREE.TorusGeometry(.165, .026, 6, 16), collar, 0, .43, .01, 1, 1, 1);
+    const ring = makePart(body, new THREE.TorusGeometry(.168, .03, 6, 16), collar, 0, .43, .01, 1, 1, 1);
     ring.rotation.x = Math.PI / 2;
-    makePart(body, new THREE.SphereGeometry(1, 8, 6), gold, 0, .41, .18, .036, .036, .036);
+    makePart(body, new THREE.SphereGeometry(1, 8, 6), gold, 0, .41, .185, .042, .042, .042);
     // Seated hind paws tucked on chair
     for (const s of [-1, 1]) {
       makePart(body, new THREE.SphereGeometry(1, 10, 7), belly, s * .14, .06, .13, .082, .06, .11);
@@ -455,33 +468,33 @@ export function buildWork(portrait = false) {
     makePart(rightPaw, new THREE.SphereGeometry(1, 10, 7), fur, 0, -.04, .11, .068, .072, .13);
     makePart(rightPaw, new THREE.SphereGeometry(1, 10, 7), belly, 0, -.05, .21, .07, .058, .072);
     // Tiny pencil in right paw
-    const pencil = makePart(rightPaw, new THREE.CylinderGeometry(.014, .014, .22, 6), gold, 0, -.01, .24, 1, 1, 1);
+    const pencil = makePart(rightPaw, new THREE.CylinderGeometry(.016, .016, .24, 6), gold, 0, -.01, .24, 1, 1, 1);
     pencil.rotation.x = .65;
     // Head + ears + face
     const head = new THREE.Group();
     head.position.set(0, .61, .03);
     body.add(head);
     const sph = new THREE.SphereGeometry(1, 14, 10);
-    makePart(head, sph, fur, 0, 0, 0, .275, .235, .245);
-    makePart(head, sph, belly, 0, -.068, .135, .205, .13, .115);
-    makePart(head, sph, 0xeb787b, 0, -.048, .248, .034, .024, .02);
+    makePart(head, sph, fur, 0, 0, 0, .285, .245, .255);
+    makePart(head, sph, belly, 0, -.068, .14, .21, .135, .12);
+    makePart(head, sph, 0xeb787b, 0, -.048, .258, .036, .026, .02);
     const catEyes = [], catEars = [];
     for (const s of [-1, 1]) {
       const ear = new THREE.Group();
-      ear.position.set(s * .175, .195, -.01);
+      ear.position.set(s * .182, .205, -.01);
       ear.rotation.z = -s * .28;
       head.add(ear);
-      makePart(ear, earGeo, fur, 0, 0, 0, .115, .21, .11);
-      makePart(ear, earGeo, pink, 0, .01, .042, .065, .135, .065);
+      makePart(ear, earGeo, fur, 0, 0, 0, .125, .225, .115);
+      makePart(ear, earGeo, pink, 0, .01, .044, .072, .145, .07);
       catEars.push(ear);
       const eyeGroup = new THREE.Group();
-      eyeGroup.position.set(s * .11, .012, .215);
+      eyeGroup.position.set(s * .114, .014, .225);
       head.add(eyeGroup);
-      makePart(eyeGroup, sph, eye, 0, 0, 0, .052, .064, .024);
-      makePart(eyeGroup, sph, 0x151321, 0, .005, .012, .036, .052, .022);
-      makePart(eyeGroup, sph, porcelain, -.014, .03, .034, .013, .015, .008);
+      makePart(eyeGroup, sph, eye, 0, 0, 0, .055, .068, .025);
+      makePart(eyeGroup, sph, 0x151321, 0, .005, .012, .038, .054, .023);
+      makePart(eyeGroup, sph, porcelain, -.015, .032, .035, .014, .016, .009);
       catEyes.push(eyeGroup);
-      makePart(head, sph, pink, s * .162, -.058, .2, .038, .017, .012);
+      makePart(head, sph, pink, s * .168, -.058, .208, .04, .018, .012);
     }
     // Cute tail curving neatly out to the side on the chair cushion (clear of backrest)
     const tail = new THREE.Group();
@@ -491,23 +504,23 @@ export function buildWork(portrait = false) {
       new THREE.Vector3(0, 0, 0), new THREE.Vector3(.12, .05, -.04),
       new THREE.Vector3(.22, .16, -.02), new THREE.Vector3(.25, .28, .03)
     ]);
-    makePart(tail, new THREE.TubeGeometry(tailCurve, 8, .046, 6), fur, 0, 0, 0, 1, 1, 1);
+    makePart(tail, new THREE.TubeGeometry(tailCurve, 8, .048, 6), fur, 0, 0, 0, 1, 1, 1);
     cat.visible = false;
     root.add(cat);
     return { cat, head, leftPaw, rightPaw, tail, catEyes, catEars, index };
   }
   const studentPalettes = [
-    { fur: 0xe88a3e, belly: 0xfff3d8, collar: 0x4999ba, eye: 0x62b878 },
-    { fur: 0x2b1810, belly: 0xfff5dd, collar: 0xff8b9b, eye: 0xffd177 },
-    { fur: 0x8e9aa8, belly: 0xf4f7fa, collar: 0xffc548, eye: 0x69b8e8 },
+    { fur: 0xf59238, belly: 0xfff5dc, collar: 0x42a5f5, eye: 0x62c778 },
+    { fur: 0x361d12, belly: 0xfff7e2, collar: 0xff6f91, eye: 0xffd564 },
+    { fur: 0x9fb2c4, belly: 0xf8fbff, collar: 0xffca28, eye: 0x64b5f6 },
   ];
   const studentCats = [];
   for (const [index, x] of [-7.389, -5.391, -3.39].entries()) {
-    table(x, -.94, 1.595, .776, honey);
-    seat(x, -.087, index === 1 ? 0xf48d51 : sea, -1);
-    notebook(x - .134, .817, -.915, books[index]);
-    if (index === 2) bookPile(x + .394, .795, -.983, 2);
-    studentCats.push(studentCat(x, -.18, studentPalettes[index], index));
+    studentDesk(x, -.98);
+    studentChair(x, -.14, index === 1 ? 0xf48d51 : sea);
+    notebook(x - .08, .66, -.96, books[index]);
+    if (index === 2) bookPile(x + .32, .64, -.99, 2);
+    studentCats.push(studentCat(x, -.16, studentPalettes[index], index));
   }
   layout.turn('classroom', classroom, -5.405, -2.05, -5.994, -2.05, .84);
   // Padded reading corner between two tall shelves.
