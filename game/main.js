@@ -264,7 +264,8 @@ function pause() {
     });
   }
   choice('Cách chơi', null, help);
-  const release = document.querySelector('meta[name="pocket-release"]')?.content || 'dev';
+  const release = document.querySelector('meta[name="pocket-version"]')?.content
+    || document.querySelector('meta[name="pocket-release"]')?.content || 'dev';
   const ver = document.createElement('p');
   ver.className = 'pause-version';
   ver.textContent = 'Phiên bản · ' + release;

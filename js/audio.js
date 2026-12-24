@@ -16,7 +16,7 @@ export const AudioEngine = (() => {
       gardenTrack.loop = true;
       gardenTrack.preload = "none";
     }
-    gardenTrack.volume = Math.max(0, Math.min(1, level * 0.45));
+    gardenTrack.volume = Math.max(0, Math.min(1, level * 0.225));
     if (gardenTrack.paused) {
       gardenTrack.play().catch(() => {});
     }

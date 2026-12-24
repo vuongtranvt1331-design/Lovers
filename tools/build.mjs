@@ -6,8 +6,11 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, unlinkSync} from 'node:fs';
 import {basename} from 'node:path';
+import {formatVersion, parseVersion} from './version.mjs';
 
 const read = path => readFileSync(path, 'utf8').replace(/\r\n?/g, '\n');
+const pkg = JSON.parse(read('package.json'));
+const appVersion = formatVersion(parseVersion(pkg.version || '0.0.0'));
 const hash = data => createHash('sha256').update(data).digest('hex').slice(0, 12);
 const quote = JSON.stringify;
 const check = process.argv.includes('--check');
@@ -31,6 +34,7 @@ const bundle = {[scene]:binary, [start]:loader.contents, [styles]:css.contents};
 const common = ['manifest.webmanifest', 'game/nunito.woff2', 'assets/icons/icon.svg',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/apple-touch-icon.png'];
 const html = read('index.html')
+  .replace(/name="pocket-version" content="[^"]+"/, 'name="pocket-version" content="' + appVersion + '"')
   .replace(/name="pocket-release" content="[^"]+"/,'name="pocket-release" content="@VERSION@"')
   .replace(/href="\.\/app\/style[^"]*\.css"/, 'href="./' + styles + '"')
   .replace(/src="\.\/app\/start[^"]*\.js"/, 'src="./' + start + '"');
@@ -38,10 +42,10 @@ const worker = read('sw.js')
   .replace(/^const VERSION = .*;$/m, "const VERSION = '@VERSION@';")
   .replace(/^const BUNDLE = .*;$/m, 'const BUNDLE = ' + quote(Object.keys(bundle)) + ';')
   .replace(/^const BUNDLE_INTEGRITY = .*;$/m, "const BUNDLE_INTEGRITY = '" + integrity + "';");
-if (![html,worker].every(t => t.includes('@VERSION@')) || !html.includes(start) || !html.includes(styles)
+if (![html,worker].every(t => t.includes('@VERSION@')) || !html.includes(appVersion) || !html.includes(start) || !html.includes(styles)
   || !worker.includes(scene) || !worker.includes(integrity)) throw Error('Missing release references');
 const files = Object.fromEntries(common.map(path => [path,readFileSync(path)]));
-const version = 'pocket-3d-10-' + hash(Buffer.concat([Buffer.from(html + worker), ...Object.values(files)]));
+const version = appVersion + '-' + hash(Buffer.concat([Buffer.from(html + worker), ...Object.values(files)]));
 Object.assign(files, bundle, {
   'index.html': Buffer.from(html.replace('@VERSION@',version)),
   'sw.js': Buffer.from(worker.replace('@VERSION@',version))

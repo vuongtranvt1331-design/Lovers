@@ -1,11 +1,13 @@
 {
   "name": "pocket-space",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
     "test": "node --test",
-    "pack": "node tools/build.mjs --zip"
+    "pack": "node tools/build.mjs --zip",
+    "version:bump": "node tools/version.mjs"
   },
   "engines": {
     "node": ">=22"
