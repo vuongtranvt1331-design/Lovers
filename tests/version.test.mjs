@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyFiles, formatVersion, nextVersion, parseVersion } from '../tools/version.mjs';
+import { classifyFiles, formatVersion, formatVersionLabel, formatVersionStamp, nextVersion, parseVersion } from '../tools/version.mjs';
+
+test('formatVersionStamp renders Vietnam time with abbreviated uppercase month and 2-digit year', () => {
+  assert.equal(formatVersionStamp('2026-12-24T19:38:12+07:00'), '19:38 24 DEC 26');
+  assert.equal(formatVersionStamp('2027-01-01T00:05:00+07:00'), '00:05 01 JAN 27');
+  assert.equal(formatVersionLabel('0.0.2', '2026-12-24T19:38:12+07:00'), 'PPA0.0.2 · 19:38 24 DEC 26');
+});
 
 test('PPAx1.x2.x3 keeps x1 at 0 through Dec 31 2026 and increments x1 after Dec 31', () => {
   const beforeNewYear = Date.parse('2026-12-31T23:59:59+07:00');

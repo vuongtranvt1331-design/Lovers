@@ -10,6 +10,8 @@ const dayShort = new Intl.DateTimeFormat('vi-VN', {
 const dayFull = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit', month: '2-digit', year: 'numeric'
 });
+const SENT_ICON = '<svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7.4 7.7 10.6 14.3 3.6"/></svg>';
+const READ_ICON = '<svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.6 7.4 4.8 10.6 11.4 3.6"/><path d="M6.4 7.4 9.6 10.6 16.2 3.6"/></svg>';
 
 function dayKey(ts) {
   const d = new Date(ts);
@@ -24,6 +26,15 @@ function dayLabel(ts, now = Date.now()) {
   if (diffDays === 0) return 'Hôm nay';
   if (diffDays === 1) return 'Hôm qua';
   return d.getFullYear() === today.getFullYear() ? dayShort.format(d) : dayFull.format(d);
+}
+
+export function messageKey(msg) {
+  return msg ? (msg.id || String(msg.at ?? msg.text)) : '';
+}
+
+export function seenCutoffIndex(messages, readMessageId) {
+  if (!readMessageId) return -1;
+  return messages.findIndex(msg => messageKey(msg) === readMessageId);
 }
 
 // Filter only the view. Old interactions stay in the shared room, and emoji
@@ -46,6 +57,10 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
   const pendingRead = {};
   const readSeq = {ppa: 0, tbv: 0};
   const readKey = id => 'pocket-chat-read-' + id;
+  function getDbRead(owner) {
+    const dbRead = FocusState.data?.plant?.chatRead;
+    return dbRead && typeof dbRead === 'object' ? (dbRead[owner] || '') : '';
+  }
   function getRead(owner) {
     if (Object.hasOwn(pendingRead, owner)) return pendingRead[owner] || '';
     const dbRead = FocusState.data?.plant?.chatRead;
@@ -55,13 +70,11 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
   function isUnread(senderId) {
     return Boolean(lastId[senderId] && lastId[senderId] !== getRead(other(senderId)));
   }
-  function setRead(owner, markAsRead) {
-    const targetId = markAsRead ? (lastId[other(owner)] || null) : null;
-    try {
-      if (targetId) localStorage.setItem(readKey(owner), targetId);
-      else localStorage.removeItem(readKey(owner));
-    } catch {}
-    if (online()) {
+  function markRead(owner) {
+    const targetId = lastId[other(owner)] || '';
+    if (!targetId) return;
+    try { localStorage.setItem(readKey(owner), targetId); } catch {}
+    if (online() && getDbRead(owner) !== targetId && pendingRead[owner] !== targetId) {
       const seq = ++readSeq[owner];
       pendingRead[owner] = targetId;
       void FocusState.setChatRead(owner, targetId)
@@ -89,24 +102,10 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
   }
 
   function controls() {
-    const {owner, input, submit, toggle, status, error} = view;
+    const {owner, input, submit, status, error} = view;
     const ready = online();
     const busy = sending.has(owner);
     submit.disabled = busy || !ready || !input.value.trim();
-    const partnerId = other(owner);
-    const hasPartnerMsg = Boolean(lastId[partnerId]);
-    toggle.hidden = !hasPartnerMsg;
-    if (hasPartnerMsg) {
-      const unreadNow = isUnread(partnerId);
-      toggle.textContent = unreadNow ? 'Đánh dấu đã đọc' : 'Đánh dấu chưa đọc';
-      toggle.dataset.unread = String(unreadNow);
-      toggle.disabled = !ready;
-      toggle.title = !ready
-        ? 'Đang chờ kết nối để đồng bộ trạng thái đọc'
-        : unreadNow
-          ? 'Đánh dấu tin nhắn là đã đọc trên mọi thiết bị'
-          : 'Đánh dấu tin nhắn là chưa đọc trên mọi thiết bị';
-    }
     status.textContent = !ready ? 'Đang chờ kết nối. Tin nhắn vẫn ở đây.' : busy ? 'Đang gửi…' : error;
     status.hidden = !status.textContent;
   }
@@ -114,6 +113,9 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
   function draw() {
     const {history, owner} = view;
     const previous = history.scrollTop;
+    const partnerReadId = getRead(other(owner));
+    view.partnerRead = partnerReadId;
+    const seenCutoff = seenCutoffIndex(log, partnerReadId);
     const rows = document.createDocumentFragment();
     if (!log.length) {
       const empty = document.createElement('div');
@@ -123,7 +125,8 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
     }
     const now = Date.now();
     let lastDay = '';
-    for (const msg of log) {
+    for (let i = 0; i < log.length; i++) {
+      const msg = log[i];
       const key = dayKey(msg.at);
       if (key !== lastDay) {
         lastDay = key;
@@ -134,9 +137,19 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
         divider.append(badge);
         rows.append(divider);
       }
+      const mine = owner === msg.from;
       const line = document.createElement('div');
       line.className = 'chat-message ' + msg.from;
-      line.dataset.mine = String(owner === msg.from);
+      line.dataset.mine = String(mine);
+      if (mine) {
+        const seen = seenCutoff >= 0 && i <= seenCutoff;
+        const receipt = document.createElement('span');
+        receipt.className = 'chat-receipt ' + (seen ? 'read' : 'sent');
+        receipt.title = seen ? 'Đã đọc' : 'Đã gửi';
+        receipt.setAttribute('aria-label', seen ? 'Đã đọc' : 'Đã gửi');
+        receipt.innerHTML = seen ? READ_ICON : SENT_ICON;
+        line.append(receipt);
+      }
       const bubble = document.createElement('span');
       bubble.className = 'chat-bubble';
       const text = document.createElement('span');
@@ -154,7 +167,6 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
   }
 
   function refresh() {
-    const prevLastId = {...lastId};
     const messages = chatMessages(FocusState.data?.messages ?? []);
     const updated = messages.length !== log.length || messages.some((msg, i) =>
       msg.id !== log[i].id || msg.text !== log[i].text);
@@ -163,14 +175,17 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
       for (const id of ['ppa','tbv']) {
         const msg = log.findLast(m => m.from === id);
         last[id] = msg?.text || '';
-        lastId[id] = msg ? (msg.id || String(msg.at ?? msg.text)) : '';
+        lastId[id] = messageKey(msg);
       }
     }
     if (!view || !panel.open || panel.dataset.menu !== 'chat') return;
-    if (updated || !view.history.childElementCount) draw();
     const partnerId = other(view.owner);
-    if (updated && lastId[partnerId] && lastId[partnerId] !== prevLastId[partnerId] && isUnread(partnerId)) {
-      setRead(view.owner, true);
+    const partnerRead = getRead(partnerId);
+    if (updated || partnerRead !== view.partnerRead || !view.history.childElementCount) draw();
+    const latestFromPartner = lastId[partnerId];
+    if (latestFromPartner && online() && getDbRead(view.owner) !== latestFromPartner && view.syncedRead !== latestFromPartner) {
+      view.syncedRead = latestFromPartner;
+      markRead(view.owner);
       return;
     }
     controls();
@@ -219,7 +234,6 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
     showMenu('Trò chuyện với ' + name, 'chat');
     choices.innerHTML = `
       <div id="chatHistory" role="log" aria-label="Tin nhắn gần đây" tabindex="0"></div>
-      <button id="chatReadToggle" type="button" hidden></button>
       <form id="chatForm">
         <input id="chatInput" placeholder="Nhắn cho ${name}…" aria-label="Nhắn cho ${name}" maxlength="49" autocomplete="off" enterkeyhint="send">
         <button id="chatSend" type="submit">Gửi</button>
@@ -227,19 +241,14 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
       <div id="chatStatus" role="status" hidden></div>`;
     const history = choices.querySelector('#chatHistory');
     const input = choices.querySelector('#chatInput');
-    const toggle = choices.querySelector('#chatReadToggle');
     view = {owner, history, input, submit: choices.querySelector('#chatSend'),
-      toggle, status: choices.querySelector('#chatStatus'), error: '', atEnd: true};
+      status: choices.querySelector('#chatStatus'), error: '', atEnd: true,
+      partnerRead: null, syncedRead: ''};
     input.value = drafts[owner];
     input.oninput = () => {
       drafts[owner] = input.value;
       view.error = '';
       controls();
-    };
-    toggle.onclick = () => {
-      if (!online() || !lastId[other(owner)]) return;
-      setRead(owner, isUnread(other(owner)));
-      play?.('pop');
     };
     choices.querySelector('form').onsubmit = e => {
       e.preventDefault();
@@ -259,7 +268,11 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
     }, {once:true});
     fit();
     refresh();
-    if (isUnread(other(owner))) setRead(owner, true);
+    const latestFromPartner = lastId[other(owner)];
+    if (latestFromPartner && (isUnread(other(owner)) || (online() && getDbRead(owner) !== latestFromPartner))) {
+      view.syncedRead = latestFromPartner;
+      markRead(owner);
+    }
   }
 
   refresh();
