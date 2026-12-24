@@ -34,6 +34,7 @@ let profile = getProfile(),
   toastTimer;
 let lastTick = 0,
   lastHudSec = 0,
+  lastNoteSlot = -1,
   time = 0,
   request = 0,
   currentArea,
@@ -590,8 +591,21 @@ function updateHud() {
   }
   chip.setAttribute('aria-label', 'Nhắn tin · ' + id.toUpperCase() + ' · ' + chip.title);
 }
+function updateOwnNoteLabel() {
+  const label = labels.get(profile);
+  if (!label) return;
+  const items = book?.topNotes() ?? [];
+  const slot = Math.floor(Date.now() / 6000);
+  lastNoteSlot = slot;
+  const text = items.length ? 'Tôi cần ' + items[slot % items.length] : '';
+  label.dataset.unread = 'false';
+  label.dataset.compact = 'false';
+  if (label.firstChild.textContent !== text) label.firstChild.textContent = text;
+  label.setAttribute('aria-label', text ? 'Mở ghi chú · ' + text : 'Mở ghi chú');
+}
 function changed() {
   if (!view || !zone) return;
+  book?.syncTopNotes();
   const me = players[profile];
   const other = profile === 'ppa' ? 'tbv' : 'ppa';
   const partner = players[other];
@@ -619,15 +633,18 @@ function changed() {
   for (const id of profiles) {
     const label = labels.get(id);
     label.dataset.me = id === profile;
-    const raw = chat.latest(id) || '';
-    const isPartner = id !== profile;
-    const isUnread = isPartner && chat.unread(id);
-    const compact = isPartner && !isUnread;
-    const text = compact ? '...' : raw;
-    label.dataset.unread = String(isUnread);
-    label.dataset.compact = String(compact);
-    if (label.firstChild.textContent !== text) label.firstChild.textContent = text;
-    label.setAttribute('aria-label', id.toUpperCase() + (compact ? ' · Mở tin nhắn' : raw ? ' · ' + raw : ''));
+    if (id === profile) {
+      updateOwnNoteLabel();
+    } else {
+      const raw = chat.latest(id) || '';
+      const isUnread = chat.unread(id);
+      const compact = !isUnread;
+      const text = compact ? '...' : raw;
+      label.dataset.unread = String(isUnread);
+      label.dataset.compact = String(compact);
+      if (label.firstChild.textContent !== text) label.firstChild.textContent = text;
+      label.setAttribute('aria-label', id.toUpperCase() + (compact ? ' · Mở tin nhắn' : raw ? ' · ' + raw : ''));
+    }
     hitAreas.get(id).setAttribute('aria-label', (id === profile ? 'Chọn nhanh cho ' : 'Nhắn tin với ') + id.toUpperCase());
   }
   if (!busy && modal.open) {
@@ -758,6 +775,11 @@ function frame(now) {
     if (sec !== lastHudSec) {
       lastHudSec = sec;
       if (players.ppa?.zone === players.tbv?.zone && players.ppa?.id === players.tbv?.id) updateHud();
+      const slot = Math.floor(Date.now() / 6000);
+      if (slot !== lastNoteSlot && (book?.topNotes().length ?? 0) > 1) {
+        updateOwnNoteLabel();
+        drawLabels();
+      }
     }
   }
   if (!modal.open || menu === 'actions') schedule();
@@ -857,12 +879,20 @@ function setup() {
     el('zones').insertBefore(tab, el('notesOpen'));
   }
   for (const id of profiles) {
-    const activate = () => interact(id);
-    const tag = button(id.toUpperCase(), activate, 'actor');
+    const tag = button(id.toUpperCase(), () => {
+      if (busy) return;
+      if (id === profile) {
+        setDockHidden(true);
+        book?.openNotes();
+      } else {
+        play();
+        chat.open();
+      }
+    }, 'actor');
     tag.dataset.id = id;
     tag.append(document.createElement('span'));
     labels.set(id, tag);
-    const hit = button(id.toUpperCase(), activate, 'character-hit');
+    const hit = button(id.toUpperCase(), () => interact(id), 'character-hit');
     hit.dataset.id = id;
     hitAreas.set(id, hit);
   }
@@ -968,7 +998,8 @@ try {
       AudioEngine.setCicadas(false);
       play();
     },
-    () => { updateAmbience(); schedule(); }
+    () => { updateAmbience(); schedule(); },
+    () => { updateOwnNoteLabel(); if (areas) drawLabels(); }
   );
   room.start();
   switchZone(players[profile].zone);

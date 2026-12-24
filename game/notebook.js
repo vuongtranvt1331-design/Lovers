@@ -4,7 +4,7 @@ import { FocusState } from '../js/state.js';
 import { DAILY_QUESTS } from '../js/catalog.js';
 
 // Both devices edit the same owner/day document.
-export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
+export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onNotesChange) {
   const dialog = document.getElementById('notesDrawer');
   const progress = document.getElementById('bookProgress');
   const reward = DAILY_QUESTS.find((quest) => quest.id === 'complete_5_notes');
@@ -40,11 +40,40 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
   let online = false;
   let stop;
   let clock;
+  let topList = [];
+  let watchKey = '';
+  let unsubTop;
+
+  function setTopFrom(owner, date, tasks) {
+    if (owner !== currentProfile() || date !== FocusState.today()) return;
+    const next = tasks.filter((t) => !t.done && typeof t.text === 'string' && t.text.trim()).slice(0, 3).map((t) => t.text.trim());
+    if (next.length === topList.length && next.every((v, i) => v === topList[i])) return;
+    topList = next;
+    onNotesChange?.();
+  }
+
+  function syncTopNotes() {
+    const owner = currentProfile();
+    const date = FocusState.today();
+    const key = owner + ':' + date;
+    if (watchKey === key && unsubTop) return;
+    unsubTop?.();
+    watchKey = key;
+    topList = [];
+    onNotesChange?.();
+    unsubTop = PocketDB.notes.subscribe(owner, date, (snap) => {
+      if (watchKey !== key) return;
+      setTopFrom(owner, date, snap.tasks);
+    }, () => {});
+  }
 
   function updateProgress(snapshot, count, phase) {
     const { owner, date, tasks, fromCache, archived } = snapshot;
     progress.textContent = phase === 'ready' ? '✓ ' + count + '/' + tasks.length : '…';
-    if (phase === 'ready') maybeAddExerciseNote(owner, date, tasks, online, fromCache, archived);
+    if (phase === 'ready') {
+      setTopFrom(owner, date, tasks);
+      maybeAddExerciseNote(owner, date, tasks, online, fromCache, archived);
+    }
     if (
       phase !== 'ready' ||
       !online ||
@@ -82,7 +111,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
   function tick() {
     if (dialog.open && !document.hidden) notes.watchClock();
   }
-  document.getElementById('notesOpen').onclick = () => {
+  function openNotes() {
     if (dialog.open) return;
     pauseWorld();
     fitKeyboard();
@@ -98,7 +127,8 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
       notes.connectionChanged();
     });
     notes.open();
-  };
+  }
+  document.getElementById('notesOpen').onclick = openNotes;
   dialog.addEventListener('close', () => {
     stop?.();
     clearInterval(clock);
@@ -137,5 +167,6 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
       exerciseChecked.delete(token);
     });
   }
-  return { ensureExerciseNote };
+  syncTopNotes();
+  return { openNotes, topNotes: () => topList, syncTopNotes, ensureExerciseNote };
 }
