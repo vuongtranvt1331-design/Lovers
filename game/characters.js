@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isChristmasSeason } from '../js/gameTime.js';
 
 // Local +Z is forward. One mesh per moving part, including its trim and details.
 const fabric = new THREE.MeshLambertMaterial({vertexColors: true});
@@ -224,6 +225,36 @@ function outfit(node, ppa, skin, jacket, denim, sport, cheering = false) {
   });
 }
 
+function santaOutfit(node, skin) {
+  const red = 0xd62432, darkRed = 0xa81925, fur = 0xfffaf2, belt = 0x24222c, buckle = 0xffcf4a;
+  return part(node, ({add, ball, box}) => {
+    ball(red, 0, .02, 0, .206, .112, .15);
+    ball(skin, 0, .439, 0, .102, .092, .1);
+    add(new THREE.CylinderGeometry(.178, .222, .372, 16), red, 0, .225, 0, 1, 1, .84);
+    ball(red, 0, .386, 0, .185, .062, .148);
+    // Fluffy white collar, center fur trim, and coat hem
+    add(new THREE.TorusGeometry(.112, .034, 6, 18), fur, 0, .405, 0, 1, 1, 1, PI / 2);
+    box(fur, 0, .21, .165, .068, .355, .036);
+    add(new THREE.TorusGeometry(.212, .036, 6, 20), fur, 0, .035, 0, 1, .84, 1, PI / 2);
+    // Black leather belt & gold buckle
+    add(new THREE.CylinderGeometry(.206, .212, .068, 18), belt, 0, .132, 0, 1, 1, .86);
+    box(buckle, 0, .132, .184, .094, .084, .024);
+    box(belt, 0, .132, .192, .048, .044, .016);
+    // Back seam detail
+    box(darkRed, 0, .21, -.16, .025, .32, .018);
+  });
+}
+
+function makeSantaHat(face) {
+  const red = 0xd62432, fur = 0xfffaf2;
+  return part(face, ({add, ball, line}) => {
+    add(new THREE.TorusGeometry(.365, .082, 8, 22), fur, 0, .305, -.01, 1.04, .98, 1, PI / 2 + .06);
+    add(new THREE.ConeGeometry(.345, .52, 18), red, 0, .55, -.02, 1, 1, 1, -.12, 0, -.16);
+    line(red, .095, [[.06, .72, -.05], [.24, .78, -.08], [.38, .66, -.1], [.43, .53, -.09]]);
+    ball(fur, .44, .51, -.09, .105, .105, .105);
+  });
+}
+
 function limbs(body, hips, ppa, jacket, skin, denim, s) {
   const shoulder = new THREE.Vector3(s * .211, .362, 0);
   const elbow = new THREE.Vector3();
@@ -234,6 +265,12 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
     ball(jacket, 0, -.394, 0, .088, .79, .087);
     add(new THREE.CylinderGeometry(.092, .084, .187, 12), ppa ? 0x98c5e0 : 0xb5b7c2, 0, -.701, 0);
   });
+  const santaUpper = part(body, ({ball}) => ball(0xd62432, 0, -.45, 0, .095, .75, .095));
+  const santaLower = part(body, ({ball, add}) => {
+    ball(0xd62432, 0, -.394, 0, .09, .79, .089);
+    add(new THREE.CylinderGeometry(.104, .102, .19, 12), 0xfffaf2, 0, -.71, 0);
+  });
+  santaUpper.visible = santaLower.visible = false;
   const tee = part(body, ({ball, add}) => {
     ball(0xfdf8f0, 0, -.33, 0, .098, .649, .094);
     add(new THREE.CylinderGeometry(.092, .085, .18, 12), 0xc93435, 0, -.7, 0);
@@ -254,6 +291,8 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
   const knee = joint(thigh, 0, -.219);
   const ankle = joint(knee, 0, -.221);
   const trousers = part(thigh, ({ball}) => ball(denim, 0, -.098, 0, .104, .168, .115));
+  const santaTrousers = part(thigh, ({ball}) => ball(0xd62432, 0, -.098, 0, .108, .17, .118));
+  santaTrousers.visible = false;
   const shorts = part(thigh, ({ball, add}) => {
     ball(0xd4b996, 0, -.083, 0, .109, .142, .116);
     add(new THREE.CylinderGeometry(.105, .103, .042, 12), 0xab895e, 0, -.164, 0);
@@ -262,6 +301,11 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
     ball(denim, 0, -.072, 0, .094, .151, .104);
     add(new THREE.CylinderGeometry(.092, .09, .041, 12), ppa ? 0x545368 : 0x72829d, 0, -.135, 0);
   });
+  const santaShin = part(knee, ({ball, add}) => {
+    ball(0xd62432, 0, -.068, 0, .097, .145, .107);
+    add(new THREE.CylinderGeometry(.106, .104, .062, 12), 0xfffaf2, 0, -.13, 0);
+  });
+  santaShin.visible = false;
   const calf = part(knee, ({ball}) => ball(skin, 0, -.051, 0, .071, .14, .085));
   const shoe = (slide) => part(ankle, ({ball, box}) => {
     const sole = slide ? 0x9f4864 : cream;
@@ -285,6 +329,11 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
     mesh.quaternion.setFromUnitVectors(down, direction.normalize());
   }
 
+  let santaMode = false;
+  function setSanta(on) {
+    santaMode = Boolean(on);
+  }
+
   function arm(x, y, z, sport = false, elbowTarget = null) {
     hand.set(x, y, z);
     elbow.lerpVectors(shoulder, hand, .5);
@@ -294,18 +343,22 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
     elbow.y -= bend * .75;
     elbow.z -= bend * .5;
     if (elbowTarget) elbow.copy(elbowTarget);
-    upper.visible = lower.visible = !sport;
-    tee.visible = forearm.visible = sport;
-    segment(sport ? tee : upper, shoulder, elbow);
-    segment(sport ? forearm : lower, elbow, hand);
+    const santa = santaMode;
+    santaUpper.visible = santaLower.visible = santa;
+    upper.visible = lower.visible = !sport && !santa;
+    tee.visible = forearm.visible = sport && !santa;
+    segment(santa ? santaUpper : sport ? tee : upper, shoulder, elbow);
+    segment(santa ? santaLower : sport ? forearm : lower, elbow, hand);
     fist.position.copy(hand);
   }
 
   function leg(hip, bend, toe, sport, spread = 0, closedShoes = sport) {
-    trousers.visible = shin.visible = !sport;
-    shorts.visible = calf.visible = sport;
-    casual.visible = !closedShoes;
-    sneakers.visible = closedShoes || ppa;
+    const santa = santaMode;
+    santaTrousers.visible = santaShin.visible = santa;
+    trousers.visible = shin.visible = !sport && !santa;
+    shorts.visible = calf.visible = sport && !santa;
+    casual.visible = !closedShoes && !santa;
+    sneakers.visible = closedShoes || santa || ppa;
     thigh.rotation.set(hip, s * spread, 0, 'YXZ');
     knee.rotation.x = bend;
     ankle.rotation.set(toe - hip - bend, -s * spread, 0);
@@ -314,7 +367,7 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
     thigh.visible = !active;
     bareUpper.visible = bareLower.visible = active;
     if (active) {
-      upper.visible = lower.visible = tee.visible = forearm.visible = false;
+      upper.visible = lower.visible = santaUpper.visible = santaLower.visible = tee.visible = forearm.visible = false;
     }
   }
 
@@ -329,7 +382,7 @@ function limbs(body, hips, ppa, jacket, skin, denim, s) {
     segment(bareLower, elbow, hand);
     fist.position.copy(hand);
   }
-  return {arm, leg, hand, fist, bathing, scrub};
+  return {arm, leg, hand, fist, bathing, scrub, setSanta};
 }
 
 function showerGear(hips, body, face, skin) {
@@ -576,9 +629,13 @@ export function createCharacter(id) {
   const hips = joint(root);
   const body = joint(hips);
   const clothes = outfit(body, ppa, skin, jacket, denim, false);
+  const santaClothes = santaOutfit(body, skin);
+  santaClothes.visible = false;
   const kit = ppa ? null : outfit(body, ppa, skin, jacket, denim, true);
   const jersey = ppa ? null : outfit(body, false, skin, jacket, denim, true, true);
   const {face, eyes, lids} = makeHead(body, ppa, skin);
+  const santaHat = makeSantaHat(face);
+  santaHat.visible = false;
   const [left, right] = sides.map(s => limbs(body, hips, ppa, jacket, skin, denim, s));
   const items = accessories(body, ppa);
   const chefHat = part(face, ({add, ball}) => {
@@ -600,14 +657,14 @@ export function createCharacter(id) {
 
   // The rear saddle is 0.55 behind the front saddle and 0.045 higher. All contact
   // points are expressed in seat space, then transformed back to the torso.
-  function scooterPose(passenger, t, yaw) {
+  function scooterPose(passenger, t, yaw, santa = false) {
     const sway = .014 * sin(3.2 * t);
     const glance = -sin(yaw);
     hips.position.set(0, passenger ? .815 : .77, passenger ? .197 : -.013);
     body.rotation.set(passenger ? .288 : .333, 0, sway + (passenger ? .113 : -.038));
     inverseTorso.copy(body.quaternion).invert();
     // Ease the oversized chibi heads apart while keeping the neck on the collar.
-    clothes.scale.z = 1.097;
+    clothes.scale.z = santaClothes.scale.z = 1.097;
     face.scale.setScalar(.799);
     if (passenger) {
       face.position.set(-.17, .684, -.184);
@@ -619,17 +676,17 @@ export function createCharacter(id) {
     for (const s of sides) {
       const limb = s === -1 ? left : right;
       if (passenger) {
-        limb.leg(-1.131, 1.149, 0, false, 1.31);
+        limb.leg(-1.131, 1.149, 0, false, 1.31, false, santa);
         grip.set(s * .207, .904 + .012 * s, .701);
         elbow.set(s * .299, .955 + .009 * s, .448);
       } else {
-        limb.leg(-1.257, .902, 0, false, .419);
+        limb.leg(-1.257, .902, 0, false, .419, false, santa);
         grip.set(s * .345, 1.085, .445);
         elbow.set(s * .334, 1.038, .23);
       }
       elbow.sub(hips.position).sub(body.position).applyQuaternion(inverseTorso);
       grip.sub(hips.position).sub(body.position).applyQuaternion(inverseTorso);
-      limb.arm(grip.x, grip.y, grip.z, false, elbow);
+      limb.arm(grip.x, grip.y, grip.z, false, elbow, santa);
     }
   }
 
@@ -664,10 +721,15 @@ export function createCharacter(id) {
     const strideHeight = running ? .538 + .046 * swing * swing : .111 + .44 * cos(strideAngle);
     const look = paired ? Math.pow(Math.max(0, sin(t * 1.37)), 3) : 0;
     const page = action === 'read' || action === 'type' || action === 'phone' || action === 'cofi';
-    clothes.visible = !sport && action !== 'shower';
+    const santa = isChristmasSeason() && action !== 'shower';
+    left.setSanta(santa);
+    right.setSanta(santa);
+    santaHat.visible = santa && !chefHat.visible;
+    clothes.visible = !santa && !sport && action !== 'shower';
+    santaClothes.visible = santa;
     if (kit) {
-      kit.visible = running;
-      jersey.visible = cheering;
+      kit.visible = !santa && running;
+      jersey.visible = !santa && cheering;
     }
     hips.rotation.set(sleeping ? -PI / 2 : 0, 0, 0);
     hips.position.set(0, sleeping ? .98 : seated ? .57 : moving ? strideHeight : .551, sleeping ? .337 : 0);
@@ -676,7 +738,7 @@ export function createCharacter(id) {
       moving ? .049 * swing : .012 * nod);
     face.position.set(0, .764, 0);
     face.scale.setScalar(1);
-    clothes.scale.z = 1;
+    clothes.scale.z = santaClothes.scale.z = 1;
     face.rotation.set(
       sleeping ? .035 : page ? .134 + .029 * nod : action === 'cook' ? .082 : -.244 + .033 * breath,
       sleeping ? .11 : .089 * sin(phase * 1.53) + (ppa ? .48 : -.48) * look,
@@ -700,7 +762,7 @@ export function createCharacter(id) {
     }
 
     if (action === 'scooter' || action === 'hugRide') {
-      scooterPose(action === 'hugRide', t, yaw);
+      scooterPose(action === 'hugRide', t, yaw, santa);
       return;
     }
 
@@ -708,12 +770,12 @@ export function createCharacter(id) {
       const limb = s === -1 ? left : right;
       if (moving) {
         const knee = Math.max(0, -s * cos(stride)) * (running ? 1.29 : .94);
-        limb.leg(s * strideAngle - knee * .5, knee, knee * .29, sport);
+        limb.leg(s * strideAngle - knee * .5, knee, knee * .29, sport, 0, sport, santa);
         limb.arm(s * .278, (running ? .211 : -.041) + s * .097 * swing,
-          (running ? .149 : .033) + s * .287 * swing, sport);
+          (running ? .149 : .033) + s * .287 * swing, sport, null, santa);
       } else {
-        limb.leg(seated ? -PI / 2 : 0, seated ? 1.51 : 0, 0, false, 0, action === 'weld');
-        limb.arm(s * .282, .016 + .012 * breath, seated ? .192 : .081, false);
+        limb.leg(seated ? -PI / 2 : 0, seated ? 1.51 : 0, 0, false, 0, action === 'weld', santa);
+        limb.arm(s * .282, .016 + .012 * breath, seated ? .192 : .081, false, null, santa);
       }
     }
 

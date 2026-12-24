@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
+import { isChristmasSeason } from '../js/gameTime.js';
 
 const { sin, cos, PI } = Math;
 const tau = 2 * PI;
@@ -299,6 +300,113 @@ function softDisk(color, opacity) {
   });
 }
 
+function growChristmasTree(parent) {
+  const pads = [];
+  const base = section(parent);
+  const {add, branch} = base;
+  const level = .94;
+  // Festive red-and-gold planter with snowy top and gift boxes around the base
+  add(disk, 0x8f1923, 0, .1, 0, 1.52, .18, 1.52);
+  add(disk, 0xc92532, 0, .5, 0, 1.66, .74, 1.66);
+  add(disk, brass, 0, .62, 0, 1.71, .09, 1.71);
+  add(disk, 0xe83b45, 0, .89, 0, 1.78, .12, 1.78);
+  add(disk, 0xf2f7fb, 0, .95, 0, 1.62, .07, 1.62);
+  // Gift boxes nestled beside the festive planter
+  const gifts = [
+    [-1.78, .3, .72, .62, .6, .62, 0xd62839, 0xffd24c, .22],
+    [1.76, .24, .68, .52, .48, .52, 0x26855c, 0xfff5dc, -.3],
+    [-1.45, .21, 1.38, .44, .42, .44, 0x2d74b8, 0xffcf4a, .5],
+    [1.38, .22, 1.36, .48, .44, .48, 0xe66a88, 0xfff7e2, -.45],
+  ];
+  for (const [gx, gy, gz, gw, gh, gd, color, ribbon, ry] of gifts) {
+    add(box, color, gx, gy, gz, gw, gh, gd, 0, ry, 0);
+    add(box, ribbon, gx, gy, gz, gw + .03, gh + .02, .11, 0, ry, 0);
+    add(box, ribbon, gx, gy, gz, .11, gh + .02, gd + .03, 0, ry, 0);
+    add(orb, ribbon, gx, gy + gh / 2 + .06, gz, .11, .06, .11, 0, ry, 0);
+  }
+  // Sturdy wooden trunk
+  add(disk, 0x6b3a20, 0, 2.25, 0, .38, 2.7, .38);
+  base.finish();
+
+  // 5 lush evergreen pine tiers with ornaments & spiral gold garland
+  const coneGeo = new T.ConeGeometry(1, 1, 16);
+  const tiers = [
+    { y: 1.85, r: 2.05, h: 1.48, color: 0x145c3b },
+    { y: 2.75, r: 1.72, h: 1.36, color: 0x1b6e44 },
+    { y: 3.55, r: 1.38, h: 1.24, color: 0x227e4d },
+    { y: 4.25, r: 1.02, h: 1.12, color: 0x2a8e56 },
+    { y: 4.86, r: .64, h: .96, color: 0x349d60 },
+  ];
+  const baubleColors = [0xe8313e, 0xffcf48, 0xf2f7fc, 0x43c6c7, 0xff7da0];
+  for (let tIdx = 0; tIdx < tiers.length; tIdx++) {
+    const tier = tiers[tIdx];
+    const part = section(parent, 0, tier.y, 0);
+    part.add(coneGeo, tier.color, 0, 0, 0, tier.r, tier.h, tier.r);
+    // Subtle snow frosting puffs along tier rim
+    const count = 10 - tIdx;
+    for (let i = 0; i < count; i++) {
+      const a = i * tau / count + tIdx * .45;
+      const rr = tier.r * .84;
+      part.add(orb, 0xeef7fc, cos(a) * rr, -tier.h * .42, sin(a) * rr, .15, .07, .15);
+      // Glossy ornaments hanging around each tier
+      if (i % 2 === 0 || tIdx < 3) {
+        const oa = a + .22;
+        const or = tier.r * .78;
+        part.add(smooth, baubleColors[(i + tIdx * 2) % baubleColors.length],
+          cos(oa) * or, -tier.h * .28 + (i % 2) * .12, sin(oa) * or, .14, .14, .14);
+      }
+    }
+    pads.push({ mesh: part.finish(), tilt: 0, bell: false });
+  }
+  // Spiral gold tinsel garland wrapping up the mature Christmas tree
+  const garland = section(parent);
+  const ribbonPts = [];
+  for (let i = 0; i <= 36; i++) {
+    const u = i / 36;
+    const angle = u * tau * 3.2;
+    const y = 1.32 + u * 3.72;
+    const r = (1 - u) * 1.88 + .24;
+    ribbonPts.push([cos(angle) * r, y, sin(angle) * r]);
+  }
+  garland.branch(0xffd24c, ribbonPts, .055, .035);
+  garland.finish();
+
+  // Twinkling fairy lights around the foliage
+  const bulbs = [];
+  const lightColors = [0xffe77a, 0xff6e6e, 0x8ef5ff, 0xffd166, 0xff9ec4];
+  for (let i = 0; i < 18; i++) {
+    const u = (i + .5) / 18;
+    const angle = i * 2.39996;
+    const y = 1.38 + u * 3.62;
+    const r = (1 - u) * 1.84 + .28;
+    const mat = new T.MeshBasicMaterial({ color: lightColors[i % lightColors.length] });
+    const bulb = attach(parent, new T.Mesh(smooth, mat));
+    bulb.position.set(cos(angle) * r, y, sin(angle) * r);
+    bulb.scale.setScalar(.085);
+    bulbs.push({ mesh: bulb, phase: i * 1.37 });
+  }
+
+  // Glowing 5-pointed golden Star on top of the tree
+  const starGroup = new T.Group();
+  starGroup.position.set(0, 5.56, 0);
+  starGroup.userData.dynamic = true;
+  starGroup.layers.enable(1);
+  parent.add(starGroup);
+  const starShape = new T.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = i * PI / 5 + PI / 2;
+    const r = i % 2 === 0 ? .52 : .22;
+    if (i === 0) starShape.moveTo(cos(a) * r, sin(a) * r);
+    else starShape.lineTo(cos(a) * r, sin(a) * r);
+  }
+  starShape.closePath();
+  const starGeo = new T.ExtrudeGeometry(starShape, { depth: .14, bevelEnabled: true, bevelThickness: .04, bevelSize: .04, bevelSegments: 1 });
+  starGeo.center();
+  const starMesh = attach(starGroup, new T.Mesh(starGeo, new T.MeshBasicMaterial({ color: 0xffe066 })));
+  starMesh.castShadow = false;
+  return { level, pads, bulbs, star: starGroup, christmas: true };
+}
+
 export function createBonsai() {
   const root = new T.Group();
   const plant = new T.Group();
@@ -327,18 +435,20 @@ export function createBonsai() {
   const stars = particles(new T.ShapeGeometry(star), new T.MeshBasicMaterial({color:0xfff490}), 16);
   const glow = particles(plane, softDisk(0xffbc37, .6), 16);
   const drops = particles(orb, new T.MeshBasicMaterial({color:0x77dcff}), 45);
-  let stage = 0, dry = false, night = false, watered = false, wind = 0;
+  let stage = 0, dry = false, night = false, watered = false, wind = 0, festive = null;
   let model, waterStart = null, lastTime = 0;
 
   function setState(state) {
     const next = T.MathUtils.clamp(Math.floor(state.stage ?? stage), 1, 9);
     const wilted = state.wilted ?? dry;
-    if (next !== stage || wilted !== dry) {
-      for (const mesh of plant.children) mesh.geometry.dispose();
+    const xmas = isChristmasSeason();
+    if (xmas !== festive || (!xmas && (next !== stage || wilted !== dry))) {
+      plant.traverse(obj => { if (obj.isMesh && obj.geometry) obj.geometry.dispose(); });
       plant.clear();
+      festive = xmas;
       stage = next;
       dry = wilted;
-      model = grow(plant, stage, dry);
+      model = xmas ? growChristmasTree(plant) : grow(plant, stage, dry);
       for (const {mesh, bell} of model.pads) {
         if (!bell) mesh.material = foliage;
       }
@@ -347,8 +457,8 @@ export function createBonsai() {
     foliage.color.setScalar(night ? 1.46 : 1);
     watered = state.watered ?? watered;
     wind = T.MathUtils.clamp((state.wind ?? wind) || 0, 0, 60);
-    stars.visible = glow.visible = !dry;
-    stars.count = glow.count = Math.min(16, 4 + stage + (night ? 2 : 0) + (watered ? 2 : 0));
+    stars.visible = glow.visible = festive || !dry;
+    stars.count = glow.count = Math.min(16, (festive ? 12 : 4 + stage) + (night ? 2 : 0) + (watered ? 2 : 0));
     glow.material.uniforms.opacity.value = night ? .77 : .41;
   }
 
@@ -364,9 +474,19 @@ export function createBonsai() {
     for (let i = 0; i < model.pads.length; i++) {
       const {mesh, tilt, bell} = model.pads[i];
       const sway = sin(phase + i * .531) * gust;
-      mesh.rotation.z = tilt + (dry ? 0 : sway * (bell ? .153 : .043));
+      mesh.rotation.z = tilt + (dry && !festive ? 0 : sway * (bell ? .153 : festive ? .018 : .043));
     }
-    if (!dry) {
+    if (model.star) {
+      model.star.rotation.y = sin(t * .9) * .35;
+      model.star.scale.setScalar(1 + .07 * sin(t * 3.1));
+    }
+    if (model.bulbs) {
+      for (const b of model.bulbs) {
+        const pulse = .72 + .42 * (.5 + .5 * sin(t * 3.6 + b.phase));
+        b.mesh.scale.setScalar(.085 * pulse);
+      }
+    }
+    if (festive || !dry) {
       stamp.rotation.set(-.686, 0, 0);
       for (let i = 0; i < stars.count; i++) {
         const a = i * 2.4 + .163 * t;

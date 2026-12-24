@@ -1,6 +1,7 @@
 import { PocketDB } from '../js/db.js';
 import { FocusState } from '../js/state.js';
 import { STAGE_PROGRESSION_DAYS, STAGE_TARGETS } from '../js/catalog.js';
+import { isChristmasSeason } from '../js/gameTime.js';
 
 const levels = [
   'Mầm hạt',
@@ -48,7 +49,9 @@ export function bindTree({ view, profile, showMenu, choice, hint, dismiss, notif
       el(id + 'Water').style.width = (live ? (values[i] * 100) / Math.max(total, target) : 0) + '%';
     }
     const stage = plant.currentStage;
-    el('plantName').textContent = loaded ? stage + ' · ' + levels[stage - 1] : 'Bonsai';
+    el('plantName').textContent = isChristmasSeason()
+      ? 'Cây thông Noel'
+      : loaded ? stage + ' · ' + levels[stage - 1] : 'Bonsai';
     el('treeAmount').textContent =
       live && online ? 'Tưới cây · ' + available : online || status === 'connecting' ? 'Đang tải…' : 'Kết nối lại';
     el('careRow').hidden = Boolean(preview);

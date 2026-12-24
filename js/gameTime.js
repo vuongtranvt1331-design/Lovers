@@ -29,3 +29,7 @@ export function offsetDay(key, offset) {
 }
 
 export const nextDay = key => offsetDay(key, 1);
+
+export function isChristmasSeason(epoch = Date.now()) {
+  return today(epoch).slice(5, 7) === '12';
+}
