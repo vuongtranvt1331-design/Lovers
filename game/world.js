@@ -469,28 +469,33 @@ export function createWorld(canvas) {
       if (spot.id === 'pond') y = 0.073;
       if (spot.id === 'gym') y = 0.063;
       if (state.action === 'cook' && spot.seats.length >= 2) {
-        const [s0x, s0z, boardYaw] = spot.seats[0], [s1x, s1z] = spot.seats[1];
-        const boardX = (s0x + s1x) / 2, boardZ = (s0z + s1z) / 2;
-        const cycle = ((t + i * 8) % 16 + 16) % 16;
-        if (cycle < 6) {
-          x = boardX;
-          z = boardZ;
-          yaw = boardYaw;
-          action = 'chop';
-        } else if (cycle < 8) {
-          const u = (cycle - 6) / 2;
-          const sx = x, sz = z;
-          x = boardX + (sx - boardX) * u;
-          z = boardZ + (sz - boardZ) * u;
-          yaw = Math.atan2(sx - boardX, sz - boardZ);
-          action = 'cookWalk';
-        } else if (cycle >= 14) {
-          const u = (cycle - 14) / 2;
-          const sx = x, sz = z;
-          x = sx + (boardX - sx) * u;
-          z = sz + (boardZ - sz) * u;
-          yaw = Math.atan2(boardX - sx, boardZ - sz);
-          action = 'cookWalk';
+        if (together && sibling.action === 'cook' && id === 'tbv' && spot.sinkSeat) {
+          [x, z, yaw] = spot.sinkSeat;
+          action = 'dishwash';
+        } else {
+          const [s0x, s0z, boardYaw] = spot.seats[0], [s1x, s1z] = spot.seats[1];
+          const boardX = (s0x + s1x) / 2, boardZ = (s0z + s1z) / 2;
+          const cycle = ((t + i * 8) % 16 + 16) % 16;
+          if (cycle < 6) {
+            x = boardX;
+            z = boardZ;
+            yaw = boardYaw;
+            action = 'chop';
+          } else if (cycle < 8) {
+            const u = (cycle - 6) / 2;
+            const sx = x, sz = z;
+            x = boardX + (sx - boardX) * u;
+            z = boardZ + (sz - boardZ) * u;
+            yaw = Math.atan2(sx - boardX, sz - boardZ);
+            action = 'cookWalk';
+          } else if (cycle >= 14) {
+            const u = (cycle - 14) / 2;
+            const sx = x, sz = z;
+            x = sx + (boardX - sx) * u;
+            z = sz + (boardZ - sz) * u;
+            yaw = Math.atan2(boardX - sx, boardZ - sz);
+            action = 'cookWalk';
+          }
         }
       }
       if (state.action === 'clean') {

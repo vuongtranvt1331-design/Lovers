@@ -509,6 +509,18 @@ function accessories(body, ppa) {
     box(0x6e4128, 0, 0, -.04, .032, .036, .12);
     box(0xdbe6ee, 0, .005, .11, .012, .052, .22);
   });
+  const plate = part(body, ({add}) => {
+    add(new THREE.CylinderGeometry(.145, .105, .028, 16), 0xfffdf8, 0, 0, 0, 1, 1, 1, .35);
+    add(new THREE.TorusGeometry(.138, .011, 6, 16), 0x67b8c9, 0, .012, 0, 1, 1, 1, PI / 2 + .35);
+  });
+  const sponge = part(body, ({box}) => {
+    box(0xffd652, 0, 0, 0, .092, .048, .068);
+    box(0x47a66a, 0, -.026, 0, .094, .016, .07);
+  });
+  const suds = [0, 1, 2].map(() => part(body, ({ball}) => {
+    ball(0xc7f2ff, 0, 0, 0, .046, .046, .046);
+    ball(0xffffff, -.014, .022, .03, .014, .014, .014);
+  }));
   const pad = part(body, ({ball, box}) => {
     box(0x37394e, 0, 0, 0, .346, .078, .148);
     ball(0x49cdcd, -.101, .044, 0, .04, .017, .038);
@@ -545,7 +557,7 @@ function accessories(body, ppa) {
     line(0x273955, .013, [[-.12, 0, 0], [.131, 0, 0]]);
     ball(0xf0bb6c, -.125, 0, 0, .022, .013, .013);
   });
-  return {read: [book], cook: [pan], chop: [knife], eat: [spoon, bowl], teach: [pointer], wash: [brush],
+  return {read: [book], cook: [pan], chop: [knife], dishwash: [plate, sponge, ...suds], eat: [spoon, bowl], teach: [pointer], wash: [brush],
     clean: [broom], cleanVac: [vacuum], play: [pad], exercise: weights, water: [can, ...drops],
     phone: [phone], coffee: [coffee], bored: [pen], cofi: makeCofi(body)};
 }
@@ -750,6 +762,24 @@ export function createCharacter(id) {
         right.arm(.13, .27 + .12 * chop, .39);
         items.chop[0].position.copy(right.hand);
         items.chop[0].rotation.x = .32 - .45 * chop;
+        break;
+      }
+      case 'dishwash': {
+        const scrub = phase * 7.2;
+        body.rotation.x = .13 + .02 * breath;
+        face.rotation.x = .22 + .04 * nod;
+        left.arm(-.14, .31 + .018 * nod, .41);
+        right.arm(.05 + .075 * cos(scrub), .34 + .065 * sin(scrub), .43 + .035 * sin(scrub));
+        const [dish, padSponge, ...bubbles] = items.dishwash;
+        dish.position.set(-.05, .31 + .018 * nod, .44);
+        dish.rotation.set(.18, .22 * sin(phase * 2), -.22);
+        padSponge.position.copy(right.hand);
+        padSponge.rotation.set(.3, scrub * .4, .2);
+        for (let bi = 0; bi < bubbles.length; bi++) {
+          const age = (phase * .95 + bi * .33) % 1;
+          bubbles[bi].scale.setScalar(sin(PI * age) * (.75 + .25 * (bi % 2)));
+          bubbles[bi].position.set(-.04 + (bi - 1) * .09 + .035 * sin(phase * 4 + bi), .36 + age * .34, .46 - age * .06);
+        }
         break;
       }
       case 'eat': {

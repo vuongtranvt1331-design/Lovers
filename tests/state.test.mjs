@@ -953,13 +953,13 @@ test('showers accumulate 15 minutes per person, pay once per day and respect the
   await FocusState.refresh(at(19));
   assert.equal(FocusState.data.plant.dropsToday, 0);
   for (const id of profiles) {
-    assert.equal(FocusState.data.users[id].waterDropsAvailable, 2);
-    assert.equal(FocusState.activityRewardStatus(id, 'home_showering', at(19)).amount, 2);
+    assert.equal(FocusState.data.users[id].waterDropsAvailable, 3);
+    assert.equal(FocusState.activityRewardStatus(id, 'home_showering', at(19)).amount, 3);
   }
   await both('home_idle', 20);
   await both('home_showering', 21);
   await both('home_morning', 37);
-  for (const id of profiles) assert.equal(FocusState.data.users[id].waterDropsAvailable, 2);
+  for (const id of profiles) assert.equal(FocusState.data.users[id].waterDropsAvailable, 3);
   await both('home_nap', 48);
   await both('home_idle', 69);
   for (const id of profiles) assert.equal(FocusState.data.users[id].waterDropsAvailable, 6);
@@ -1000,13 +1000,13 @@ test('laundry pays each profile 4 drops after 30 minutes once a day within the s
   await startBoth('home_laundry', noon);
   for (const id of profiles) assert.equal(FocusState.rewardInfo(id, noon).cap, 8);
   await checkBalances(noon + block - 1, 0);
-  await checkBalances(noon + block, 4);
+  await checkBalances(noon + block, 5);
 
   // Repeat before the category cap can hide an accidental second payout.
   await startBoth('home_idle', noon + block);
   await startBoth('home_laundry', noon + block + MINUTE);
   const repeatEnd = noon + 2 * block + MINUTE;
-  await checkBalances(repeatEnd, 4);
+  await checkBalances(repeatEnd, 5);
   await startBoth('home_chores', repeatEnd);
   await checkBalances(repeatEnd + block, 8);
   await startBoth('home_cooking', repeatEnd + block);
@@ -1014,7 +1014,17 @@ test('laundry pays each profile 4 drops after 30 minutes once a day within the s
 
   await startBoth('home_idle', repeatEnd + block + COOKING);
   await startBoth('home_laundry', midnight);
-  await checkBalances(midnight + block, 4);
+  await checkBalances(midnight + block, 5);
+});
+
+test('paired activities earn +20% bonus water across cooking and running', async () => {
+  await FocusState.open(noon);
+  for (const id of ['ppa', 'tbv']) await FocusState.changeActivity(id, 'home_cooking', noon);
+  await FocusState.refresh(noon + COOKING);
+  for (const id of ['ppa', 'tbv']) assert.equal(FocusState.data.users[id].waterDropsAvailable, 5);
+  for (const id of ['ppa', 'tbv']) await FocusState.changeActivity(id, 'out_running', noon + COOKING);
+  await FocusState.refresh(noon + COOKING + 30 * MINUTE);
+  for (const id of ['ppa', 'tbv']) assert.equal(FocusState.data.users[id].waterDropsAvailable, 17);
 });
 
 test('sleep is wake-only and long sessions cannot create a history span above 24 hours', async () => {

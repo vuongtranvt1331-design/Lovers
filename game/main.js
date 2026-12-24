@@ -303,7 +303,14 @@ function rewardInfo(item) {
   if (!status.expected) return 'Đã đủ hạn mức ngày';
   const rule = WATER_REWARDS[WATER_ACTIVITY_CATEGORIES[item.id]];
   if (rule.wakeOnly) return rule.tiers.map(t => t.minutes / 60 + 'h +' + t.reward).join(' · ') + ' giọt';
-  return (WATER_ACTIVITY_MINUTES[item.id] ?? rule.minutes) + ' phút · +' + status.expected + ' giọt';
+  const other = profile === 'ppa' ? 'tbv' : 'ppa';
+  const companionGroup = FocusState.pairGroup(players[other]?.id);
+  const pairedEligible = Boolean(rule.pairGroup && companionGroup === rule.pairGroup);
+  const bonusAmount = pairedEligible ? Math.min(rule.cap, Math.ceil(rule.reward * 1.2)) : status.expected;
+  const shown = Math.max(status.expected, bonusAmount);
+  const hasBonus = rule.pairGroup && shown > rule.reward;
+  return (WATER_ACTIVITY_MINUTES[item.id] ?? rule.minutes) + ' phút · +' + shown + ' giọt'
+    + (hasBonus ? ' (+20% cùng nhau)' : '');
 }
 function queueStrip(target = choices) {
   const { entries } = room.scheduleOf(profile);
