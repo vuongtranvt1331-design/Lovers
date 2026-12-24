@@ -233,7 +233,8 @@ async function runRoomTransaction({ fs, db, refs }, apply) {
         return apply(transaction, current);
       });
     } catch (error) {
-      if (attempt >= 2 || !['permission-denied', 'already-exists'].includes(error.code) || readRevision == null) throw error;
+      const retryable = ['permission-denied', 'already-exists', 'aborted', 'failed-precondition'].includes(error.code);
+      if (attempt >= 2 || !retryable || readRevision == null) throw error;
       // Rules can reject a stale revision before the SDK sees the transaction
       // conflict. Use fresh transaction reads because the watch can lag a commit.
       let advanced = false;
@@ -346,7 +347,7 @@ async function mutate(transform, needsLegacyLogs, options = {}) {
         targetWater: draft.plant.targetDrops,
         actor,
         action: options.action ?? 'refresh',
-        clientEvaluatedAt: fs.Timestamp.fromMillis(options.now ?? Date.now()),
+        clientEvaluatedAt: fs.Timestamp.fromMillis(change.evaluatedAt ?? options.now ?? Date.now()),
         updatedAt: fs.serverTimestamp(),
       });
       return { ...change, revision };
@@ -359,9 +360,15 @@ async function mutate(transform, needsLegacyLogs, options = {}) {
     throw dbError('history-retry', 'Dữ liệu vừa thay đổi. Hãy thử lại.');
   } catch (error) {
     const offline = isNetworkError(error);
-    if (offline) serverReady = false;
-    publish({ status: offline ? 'offline' : 'error', error });
-    if (offline) retryConnection(client);
+    if (offline) {
+      serverReady = false;
+      publish({ status: 'offline', error });
+      retryConnection(client);
+    } else {
+      console.error('PocketDB mutate error:', error?.code || error?.message || error);
+      // Re-sync room state on transaction/rule conflicts instead of getting stuck offline.
+      if (navigator.onLine !== false) void probeConnection(client);
+    }
     throw error;
   }
 }

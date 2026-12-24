@@ -134,11 +134,17 @@ export function session(notify, changed, currentProfile = getProfile) {
   function applyRoom() {
     const { users } = FocusState.data;
     const waiting = log.pending();
+    const now = Date.now();
     for (const id of profiles) {
       const u = users[id];
       const latest = waiting.findLast(r => r.owner === id);
-      if (latest) use(id, latest.activity, latest.at);
-      else use(id, u.currentActivity, u.startTime ?? u.idleStartedAt);
+      if (latest) {
+        use(id, latest.activity, latest.at);
+      } else {
+        const due = (u.activitySchedule ?? []).findLast(entry => entry.startsAt <= now);
+        if (due) use(id, due.activity, due.startsAt);
+        else use(id, u.currentActivity, u.startTime ?? u.idleStartedAt);
+      }
     }
     changed();
   }
@@ -154,17 +160,22 @@ export function session(notify, changed, currentProfile = getProfile) {
         known = true;
       }
       if (updated || force || queued) applyRoom();
-    } catch {
+    } catch (error) {
+      console.error('Pocket Space sync error:', error?.code || error?.message || error);
       log.error(currentProfile(), 'sync');
       if (!online()) connection();
     } finally {
       syncing = false;
     }
   }
-  function tick() {
+  function tick(waking = false) {
     if (document.hidden) return;
-    if (online()) void refresh();
-    else if (navigator.onLine !== false && warned) void PocketDB.reconnect().catch(() => {});
+    if (online()) {
+      void refresh(waking);
+    } else {
+      if (FocusState.nextRefreshAt() <= Date.now()) applyRoom();
+      if (navigator.onLine !== false && (waking || warned)) void PocketDB.reconnect().catch(() => {});
+    }
   }
   function start() {
     for (const id of profiles) use(id, 'home_idle');
@@ -184,8 +195,8 @@ export function session(notify, changed, currentProfile = getProfile) {
       if (online() && was !== 'online') void refresh(true);
     });
     void PocketDB.start().catch(() => {});
-    setInterval(tick, 10000);
-    document.addEventListener('visibilitychange', tick);
+    setInterval(() => tick(false), 10000);
+    document.addEventListener('visibilitychange', () => tick(true));
     addEventListener('online', () => {
       if (!online()) void PocketDB.reconnect().catch(() => {});
       else void refresh(true);
@@ -225,11 +236,14 @@ export function session(notify, changed, currentProfile = getProfile) {
   }
   function scheduleOf(id) {
     const user = FocusState.data?.users?.[id];
-    const anchorAt = user?.scheduleAnchorAt ?? null;
-    const entries = (user?.activitySchedule ?? []).map(entry => ({
-      ...entry,
-      title: ACTIVITY_TITLES.get(entry.activity) || entry.activity
-    }));
+    const now = Date.now();
+    const entries = (user?.activitySchedule ?? [])
+      .filter(entry => entry.startsAt > now)
+      .map(entry => ({
+        ...entry,
+        title: ACTIVITY_TITLES.get(entry.activity) || entry.activity
+      }));
+    const anchorAt = entries.length ? (user?.scheduleAnchorAt ?? null) : null;
     return { anchorAt, entries };
   }
   async function schedule(item, slot) {

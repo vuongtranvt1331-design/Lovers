@@ -722,7 +722,8 @@ export const FocusState = (() => {
     // Finish pending legacy sessions under their original watering policy before upgrading.
     draft.plant.wateringVersion = Math.max(draft.plant.wateringVersion, MANUAL_WATERING_VERSION);
     const result = guard && !guard(draft) ? false : operation ? operation(draft, logs, proof) : undefined;
-    return { draft, logs, result };
+    const evaluatedAt = Math.max(now, ...USERS.map(key => draft.users[key].lastActivityTimestamp ?? 0));
+    return { draft, logs, result, evaluatedAt };
   }
 
   function requiresLegacyLogs(raw) {
