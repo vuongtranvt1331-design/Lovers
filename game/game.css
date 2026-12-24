@@ -721,34 +721,38 @@ h2 {
     transition: none !important;
   }
 }
-.choice.mixer {
-  gap: 0.38em;
-  padding: 0.2em 0.66em 0.2em 0.24em;
+#panel .choice.mixer {
+  position: relative;
+  overflow: hidden;
+  gap: 0;
+  padding: 0;
+  min-height: 48px;
+  background: rgba(20, 36, 58, 0.56);
+  border-color: rgba(255, 253, 243, 0.34);
+  box-shadow: inset 0 2px 6px rgba(10, 20, 36, 0.28);
+  cursor: ew-resize;
+  touch-action: none;
 }
-#sound {
-  color: var(--navy);
-  min-width: 44px;
-  height: 44px;
+#panel .choice.mixer:active {
+  translate: none;
 }
-#sound svg {
-  width: 1.36em;
-  height: 1.36em;
-}
-.mixer label {
-  white-space: nowrap;
-}
-.mixer output {
-  min-width: 2.7em;
-  text-align: right;
-  font-size: 0.88em;
+.volume-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--level, 70%);
+  background: linear-gradient(180deg, rgba(255, 253, 244, 0.94), rgba(255, 238, 190, 0.9));
+  box-shadow: 2px 0 10px rgba(255, 243, 204, 0.42);
+  pointer-events: none;
 }
 #volume {
-  accent-color: #287d95;
-  width: 0;
-  min-width: 0;
-  flex: 1;
-  cursor: pointer;
-  height: 32px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: none;
 }
 @media (max-height: 500px) and (orientation: landscape) {
   #panel[data-menu="pause"] {
@@ -761,10 +765,10 @@ h2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .46em;
   }
-  #panel[data-menu="pause"] .choice {
+  #panel[data-menu="pause"] .choice:not(.mixer) {
     padding-block: .23em;
   }
-  #panel[data-menu="pause"] :is(.mixer, .pause-version) {
+  #panel[data-menu="pause"] :is(.mixer, #resume, .pause-version) {
     grid-column: 1 / -1;
   }
 }

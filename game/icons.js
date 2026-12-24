@@ -10,8 +10,6 @@ const shapes = {
     '<path stroke="#99b7d9" fill="#c7e0fb" d="M5 13a3.6 3.6 0 1 1 .5-7A6 6 0 0 1 17 6a3.6 3.6 0 1 1 1 7Z"/><path fill="#ffcb47" stroke="#ffec85" stroke-width="1" d="M12 8h5l-4 6h4L8 23l2-7H6Z"/>',
   pause: '<path stroke-width="4.6" d="M8 5v14m8-14v14"/>',
   down: '<path stroke-width="3" d="m6 9 6 6 6-6"/>',
-  sound: '<path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/>',
-  mute: '<path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16 9 6 6m-6 0 6-6"/>',
   x: '<path d="m6 6 12 12M6 18 18 6"/>',
   check: '<path stroke-width="3" d="m4 12 5 5L20 6"/>',
   arrow: '<path d="m9 6 6 6-6 6"/>',

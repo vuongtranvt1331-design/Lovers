@@ -198,49 +198,58 @@ function travelPanel() {
 }
 function pause() {
   showMenu('Pocket Space', 'pause');
-  choice('Tiếp tục', null, dismiss, true);
-  const p = players[profile];
-  const switcher = choice(
-    'Đổi nhân vật',
-    profile.toUpperCase() + ' · ' + zones[p.zone] + ' · ' + p.title,
-    profilePanel,
-    false,
-    portrait(profile)
-  );
-  switcher.id = 'switch';
   const audio = document.createElement('div');
   audio.className = 'choice mixer';
   audio.innerHTML =
-    '<button id="sound" aria-label="Âm thanh"></button><label for="volume">Âm thanh</label><input id="volume" type="range" min="0" max="100" step="1"><output for="volume"></output>';
+    '<div class="volume-fill"></div><input id="volume" type="range" min="0" max="100" step="1" aria-label="Âm thanh">';
   choices.append(audio);
   const level = el('volume');
   function showLevel() {
     const gain = sound ? volume : 0;
+    const pct = Math.round(gain * 100);
     AudioEngine.setLevel(gain);
-    level.value = Math.round(gain * 100);
-    audio.querySelector('output').textContent = level.value + '%';
-    el('sound').innerHTML = icon(sound ? 'sound' : 'mute');
-    el('sound').setAttribute('aria-pressed', String(sound));
+    level.value = pct;
+    level.setAttribute('aria-valuetext', pct + '%');
+    audio.style.setProperty('--level', pct + '%');
+    audio.title = 'Âm thanh ' + pct + '%';
     try {
       localStorage.setItem('pocket-3d-sound', sound ? 'on' : 'off');
       localStorage.setItem('pocket-3d-volume', String(volume));
     } catch {}
   }
-  el('sound').onclick = () => {
-    sound = !sound;
+  function applyPercent(pct) {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    sound = clamped > 0;
+    if (sound) volume = clamped / 100;
     showLevel();
+  }
+  function setFromClientX(clientX) {
+    const rect = audio.getBoundingClientRect();
+    if (!rect.width) return;
+    applyPercent(((clientX - rect.left) / rect.width) * 100);
+  }
+  let dragging = false;
+  audio.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    dragging = true;
+    audio.setPointerCapture(e.pointerId);
+    setFromClientX(e.clientX);
+  };
+  audio.onpointermove = (e) => {
+    if (dragging) setFromClientX(e.clientX);
+  };
+  audio.onpointerup = audio.onpointercancel = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    if (audio.hasPointerCapture(e.pointerId)) audio.releasePointerCapture(e.pointerId);
     play('chime');
   };
-  level.oninput = () => {
-    sound = level.valueAsNumber > 0;
-    if (sound) volume = level.valueAsNumber / 100;
-    showLevel();
-  };
-  level.onchange = () => play('chime');
+  level.oninput = () => applyPercent(level.valueAsNumber);
+  level.onchange = () => { if (!dragging) play('chime'); };
   showLevel();
   choice(
     'Hiệu ứng thời tiết',
-    effects ? 'Đang bật · Mưa, sấm, tuyết, nắng & ve' : 'Đang tắt · Vẫn giữ ngày và đêm',
+    null,
     () => {
       effects = !effects;
       view.setWeather(weather, effects);
@@ -263,7 +272,15 @@ function pause() {
       }
     });
   }
-  choice('Cách chơi', null, help);
+  const p = players[profile];
+  const switcher = choice(
+    'Đổi nhân vật',
+    profile.toUpperCase() + ' · ' + zones[p.zone] + ' · ' + p.title,
+    profilePanel
+  );
+  switcher.id = 'switch';
+  const resume = choice('Tiếp tục', null, dismiss, true);
+  resume.id = 'resume';
   const release = document.querySelector('meta[name="pocket-version"]')?.content
     || document.querySelector('meta[name="pocket-release"]')?.content || 'dev';
   const ver = document.createElement('p');
@@ -274,24 +291,6 @@ function pause() {
 function weatherPanel() {
   showMenu('Thời tiết Hà Nội', 'weather');
   renderForecast(choices, weather, effects);
-}
-function help() {
-  showMenu('Cách chơi', 'help');
-  hint('Chạm dấu ! hoặc đồ vật để chọn hoạt động cho nhân vật đang điều khiển.');
-  hint('Chạm nhân vật của mình hoặc bong bóng ghi chú để mở sổ Ghi chú. Chạm người kia hoặc ảnh trên thanh trên cùng để nhắn tin. PPA có thể chạm vào Cofi trong nhà để chơi cùng mèo.');
-  hint(
-    'Đổi nhân vật trong menu tạm dừng. Nếu hai người ở khác khu, ảnh tròn trên thanh địa điểm chỉ nơi người kia đang ở.'
-  );
-  hint('Trong Ghi chú, chạm ảnh PPA hoặc TBV để đổi sổ, chạm ngày ở giữa để xem lịch.');
-  hint('Bạn chỉ chọn hoạt động cho nhân vật của mình. Khi hai người chọn cùng một nơi, nhân vật sẽ tự tương tác.');
-  hint('Vào Vườn để tưới cây bằng số giọt đã tích trong phòng chung. Mưa trong game chỉ là hiệu ứng thời tiết.');
-  hint(
-    'Kéo để xem xung quanh. Chụm hai ngón hoặc lăn chuột để thu phóng. Chạm mũi tên để về vị trí của bạn. Chạm lại tên khu vực để xem toàn cảnh.'
-  );
-  hint(
-    'Phòng chung đồng bộ hoạt động, cây và ghi chú trên cả hai thiết bị. Thời gian thực vẫn trôi khi tạm dừng.'
-  );
-  choice('Quay lại', null, pause);
 }
 function follow(id) {
   switchZone(players[id].zone);
