@@ -442,9 +442,13 @@ function quickPanel(location = quickZone || players[profile].zone) {
 }
 function interact(id) {
   if (busy) return;
-  play();
-  if (id === profile) quickPanel();
-  else chat.open();
+  if (id === profile) {
+    setDockHidden(true);
+    book?.openNotes();
+  } else {
+    play();
+    chat.open();
+  }
 }
 function activityPanel(area) {
   if (!area) return;
@@ -643,7 +647,7 @@ function changed() {
       if (label.firstChild.textContent !== text) label.firstChild.textContent = text;
       label.setAttribute('aria-label', id.toUpperCase() + (compact ? ' · Mở tin nhắn' : raw ? ' · ' + raw : ''));
     }
-    hitAreas.get(id).setAttribute('aria-label', (id === profile ? 'Chọn nhanh cho ' : 'Nhắn tin với ') + id.toUpperCase());
+    hitAreas.get(id).setAttribute('aria-label', (id === profile ? 'Mở ghi chú của ' : 'Nhắn tin với ') + id.toUpperCase());
   }
   if (!busy && modal.open) {
     if (menu === 'switch') profilePanel();
