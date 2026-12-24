@@ -1,11 +1,31 @@
 export const AudioEngine = (() => {
   let context, master, thunderBuffer, storm;
   let cicadaBuffer, chorus, cicadasWanted = false, unlocked = false;
+  let gardenTrack = null, gardenWanted = false;
   let level = 1;
+
+  function syncGardenMusic() {
+    if (typeof Audio === "undefined") return;
+    const audible = gardenWanted && level > 0 && !globalThis.document?.hidden;
+    if (!audible) {
+      if (gardenTrack && !gardenTrack.paused) gardenTrack.pause();
+      return;
+    }
+    if (!gardenTrack) {
+      gardenTrack = new Audio("./assets/audio/garden-loop.mp3");
+      gardenTrack.loop = true;
+      gardenTrack.preload = "none";
+    }
+    gardenTrack.volume = Math.max(0, Math.min(1, level * 0.45));
+    if (gardenTrack.paused) {
+      gardenTrack.play().catch(() => {});
+    }
+  }
 
   function setLevel(value) {
     if (!Number.isFinite(value)) return;
     level = Math.max(0, Math.min(1, value));
+    syncGardenMusic();
     if (!master || context.state === "closed") return;
     const now = context.currentTime;
     const gain = master.gain;
@@ -196,13 +216,25 @@ export const AudioEngine = (() => {
     syncCicadas();
   }
 
+  function setGardenMusic(enabled) {
+    const next = Boolean(enabled);
+    if (gardenWanted !== next) {
+      gardenWanted = next;
+      if (gardenWanted) globalThis.document?.addEventListener("visibilitychange", syncGardenMusic);
+      else globalThis.document?.removeEventListener("visibilitychange", syncGardenMusic);
+    }
+    syncGardenMusic();
+  }
+
   return {
     prepare,
     unlock() {
       unlocked = true;
+      syncGardenMusic();
       return prepare();
     },
     setCicadas,
+    setGardenMusic,
     setLevel,
     thunder,
     chime: () => play(523.25),

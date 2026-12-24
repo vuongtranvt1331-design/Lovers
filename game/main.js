@@ -116,6 +116,7 @@ function portrait(id) {
 }
 function updateAmbience() {
   AudioEngine.setCicadas(effects && scorching(weather) && !document.hidden && !modal.open && !notebook.open);
+  AudioEngine.setGardenMusic(zone === 'garden' && !document.hidden);
 }
 function showMenu(title, kind) {
   pointers.clear();
@@ -636,6 +637,7 @@ function switchZone(key) {
     spots = view.open(zone);
     areas = activityAreas(zone, spots);
     tree.setActive(zone === 'garden');
+    updateAmbience();
     for (const b of el('zones').querySelectorAll('[data-zone]'))
       b.setAttribute('aria-pressed', b.dataset.zone === zone);
     markers.clear();
