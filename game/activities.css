@@ -31,40 +31,6 @@
   }
   .player-chip small { line-height: 1.1; margin-top: 1px; }
 }
-#panel[data-menu="quick"] {
-  width: min(34em, calc(100vw - 18px));
-}
-#panel[data-menu="quick"] #choices { padding: 0 .65em .7em; }
-.quick-zones {
-  display: grid;
-  position: sticky;
-  top: var(--heading, 58px);
-  background: rgba(251, 245, 229, 0.68);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  padding: .55em 0;
-  gap: .24em;
-  grid-template-columns: repeat(4,minmax(0,1fr));
-  z-index: 1;
-}
-.quick-zones button {
-  font-size: .8em;
-  min-height: 44px;
-  border-radius: .88em;
-  color: #43546b;
-  background: rgba(236, 229, 214, 0.68);
-  padding: .24em;
-}
-.quick-zones [aria-pressed=true] {
-  color: var(--ink);
-  background: #ffdc75;
-  box-shadow: inset 0 -3px 0 #ecad33;
-}
-#quickList { display:grid; gap:.54em; grid-template-columns:repeat(2,minmax(0,1fr)); }
-#quickList button { font-size: .9em; padding: .55em .64em; }
-#quickList .choice:not(.active) > svg { display:none; }
-#quickList .choice small { font-size: .86em; }
-#panel[data-menu="quick"] .choice span { min-width: 0; }
 #panel .choice .reward {
   display: flex;
   align-items: center;
@@ -91,9 +57,9 @@
   display: inline-flex;
   align-items: center;
   gap: .36em;
-  background: #e5f3f7;
-  border: 1.5px solid #96c5d4;
-  color: #21455c;
+  background: rgba(229, 243, 247, 0.54);
+  border: 1.5px solid rgba(150, 197, 212, 0.56);
+  color: #1c3d52;
   border-radius: 999px;
   padding: .16em .24em .16em .62em;
   font-size: .78em;
@@ -143,8 +109,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .42em;
   padding: .46em;
-  background: rgba(244, 236, 215, 0.66);
-  border: 2px solid rgba(224, 211, 178, 0.65);
+  background: rgba(244, 236, 215, 0.44);
+  border: 2px solid rgba(255, 253, 243, 0.32);
   border-radius: 1em;
 }
 #panel .slot-btn {
@@ -172,30 +138,26 @@
   opacity: .86;
 }
 .slot-btn.now {
-  background: linear-gradient(#ffe685, #ffc844);
-  border-color: #dfa522;
+  background: linear-gradient(rgba(255, 230, 133, 0.78), rgba(255, 200, 68, 0.78));
+  border-color: rgba(223, 165, 34, 0.78);
   color: #362e36;
-  box-shadow: inset 0 -3px 0 #df9628;
+  box-shadow: inset 0 -3px 0 rgba(223, 150, 40, 0.72);
 }
 .slot-btn.later {
-  background: rgba(255, 253, 245, 0.78);
-  border-color: rgba(183, 211, 223, 0.8);
-  color: #21455c;
-  box-shadow: inset 0 -3px 0 #d5e5ec;
+  background: rgba(255, 253, 245, 0.5);
+  border-color: rgba(255, 253, 243, 0.44);
+  color: #1c3d52;
+  box-shadow: inset 0 -3px 0 rgba(183, 211, 223, 0.55);
 }
 .slot-btn.later.selected {
-  background: rgba(214, 241, 248, 0.86);
-  border-color: #3888a6;
+  background: rgba(214, 241, 248, 0.66);
+  border-color: rgba(56, 136, 166, 0.74);
   color: #164457;
-  box-shadow: inset 0 -3px 0 #93cadb;
+  box-shadow: inset 0 -3px 0 rgba(147, 202, 219, 0.72);
 }
 .slot-btn.cancel {
-  background: rgba(234, 226, 207, 0.74);
-  border-color: rgba(207, 196, 170, 0.75);
-  color: #555966;
-  box-shadow: inset 0 -3px 0 #d7cdb6;
-}
-@media (max-width: 350px) {
-  #quickList button { font-size: .86em; }
-  .quick-zones button { font-size: .77em; }
+  background: rgba(234, 226, 207, 0.46);
+  border-color: rgba(255, 253, 243, 0.38);
+  color: #3f4654;
+  box-shadow: inset 0 -3px 0 rgba(196, 186, 162, 0.55);
 }

@@ -527,27 +527,35 @@ dialog header {
   gap: 1em;
 }
 #panel {
-  background: rgba(251, 245, 229, 0.72);
-  border: 2.5px solid rgba(255, 253, 243, 0.46);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 12px 32px #142d4945;
+  background: rgba(251, 245, 229, 0.44);
+  border: 2.5px solid rgba(255, 253, 243, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 26px #13263f38;
 }
 #panel header {
-  background: rgba(33, 56, 86, 0.72);
+  background: rgba(33, 56, 86, 0.44);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba(255, 253, 243, 0.24);
+  text-shadow: 0 1px 2px #0f1d3080;
 }
 #panel .choice {
-  background: rgba(255, 253, 247, 0.68);
-  border-color: rgba(255, 253, 243, 0.58);
-  box-shadow: 0 2px 8px #182b421a;
+  background: rgba(255, 253, 247, 0.48);
+  border-color: rgba(255, 253, 243, 0.34);
+  box-shadow: 0 2px 8px #182b4218;
 }
 #panel .choice.active {
-  background: rgba(255, 231, 153, 0.86);
-  border-color: rgba(239, 181, 57, 0.85);
-  box-shadow: 0 2px 0 #df9f3380;
+  background: rgba(255, 231, 153, 0.72);
+  border-color: rgba(239, 181, 57, 0.72);
+  box-shadow: 0 2px 0 #df9f3366;
+}
+#panel #choices p {
+  color: #1f334d;
+  text-shadow: 0 1px 2px rgba(255, 253, 243, 0.65);
+}
+#panel .choice small {
+  color: #354b68;
 }
 h2 {
   font-size: 1.26em;
@@ -742,14 +750,6 @@ h2 {
   cursor: pointer;
   height: 32px;
 }
-.credit {
-  display: block;
-  border-top: 1px solid #e2d8c5;
-  padding: 0.8em 0.4em 0.1em;
-  color: #31698c;
-  font-size: 0.76em;
-  text-decoration: underline;
-}
 @media (max-height: 500px) and (orientation: landscape) {
   #panel[data-menu="pause"] {
     width: min(37em, calc(var(--play-width) - 24px));
@@ -772,7 +772,8 @@ h2 {
   text-align: center;
   font-size: 0.78em;
   font-weight: 850;
-  color: #6b7d96;
+  color: #253a54;
+  text-shadow: 0 1px 2px rgba(255, 253, 243, 0.65);
   letter-spacing: 0.02em;
   margin-top: 2px;
   user-select: text;

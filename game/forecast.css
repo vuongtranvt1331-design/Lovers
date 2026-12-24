@@ -12,14 +12,14 @@
 }
 .wx-today, .wx-week { min-width: 0; }
 .wx-view {
-  background: linear-gradient(#89d9fb, #d3f6ff 70%, #fff1bf);
+  background: linear-gradient(rgba(137, 217, 251, 0.64), rgba(211, 246, 255, 0.56) 70%, rgba(255, 241, 191, 0.56));
   position: relative;
   isolation: isolate;
   border-radius: 1em 1em 0 0;
   overflow: hidden;
   padding: .74em .8em .66em;
 }
-.wx-view.at-night { background: linear-gradient(#394c80, #746faa); color: white; }
+.wx-view.at-night { background: linear-gradient(rgba(57, 76, 128, 0.68), rgba(116, 111, 170, 0.6)); color: white; }
 .wx-view.at-night .lake { filter: brightness(.82) hue-rotate(23deg); }
 .wx-view .lake {
   position: absolute;
@@ -38,8 +38,8 @@
 .wx-metrics {
   display: grid;
   grid-template-columns: 1.18fr .92fr 1fr 1fr;
-  background: #fffefa;
-  box-shadow: 0 2px #d7cfb7;
+  background: rgba(255, 254, 250, 0.52);
+  box-shadow: 0 2px rgba(215, 207, 183, 0.45);
   border-radius: 0 0 1em 1em;
   padding: .65em 0;
 }
@@ -79,15 +79,15 @@
   display: grid;
   justify-items: center;
   gap: .22em;
-  background: #fffefa;
-  border: 1px solid #e5dac1;
+  background: rgba(255, 254, 250, 0.52);
+  border: 1px solid rgba(255, 253, 243, 0.42);
   border-radius: 1.1em;
   padding: .52em .12em;
   scroll-snap-align: start;
   font-size: .8em;
-  color: #50637a;
+  color: #354b66;
 }
-.wx-hour[aria-current="time"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.wx-hour[aria-current="time"] { background: rgba(33, 56, 86, 0.64); color: #fff; border-color: rgba(255, 253, 243, 0.34); }
 .wx-hour > svg { width: 2.5em; height: 2.5em; }
 .wx-hour b { font-weight: 1000; font-size: 1.25em; color: var(--ink); }
 .wx-hour[aria-current="time"] b { color: #ffdd83; }
@@ -97,7 +97,7 @@
 .wx-sun, .wx-sun span { display: flex; align-items: center; gap: .4em; }
 .wx-sun { font-size: .8em; color: #53637b; justify-content: space-around; padding: .5em .25em 0; }
 .wx-sun svg { width: 1.65em; height: 1.65em; }
-.wx-days { overflow: hidden; border-radius: 1em; background: #fffefa; box-shadow: 0 2px #d7cfb7; }
+.wx-days { overflow: hidden; border-radius: 1em; background: rgba(255, 254, 250, 0.52); box-shadow: 0 2px rgba(215, 207, 183, 0.45); }
 .wx-day {
   display: grid;
   width: 100%;

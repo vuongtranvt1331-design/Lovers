@@ -8,38 +8,19 @@ const shapes = {
     '<path stroke="#c5e2f6" fill="#e4f5ff" d="M5 13a3.6 3.6 0 1 1 .5-7A6 6 0 0 1 17 6a3.6 3.6 0 1 1 1 7Z"/><path stroke="#83ddff" d="m6 17-2 4m9-4-2 4m9-4-2 4"/>',
   storm:
     '<path stroke="#99b7d9" fill="#c7e0fb" d="M5 13a3.6 3.6 0 1 1 .5-7A6 6 0 0 1 17 6a3.6 3.6 0 1 1 1 7Z"/><path fill="#ffcb47" stroke="#ffec85" stroke-width="1" d="M12 8h5l-4 6h4L8 23l2-7H6Z"/>',
-  settings:
-    '<path d="M3 7h6m4 0h8M3 17h11m4 0h3"/><circle cx="10" cy="7" r="2.7"/><circle cx="16" cy="17" r="2.7"/>',
   pause: '<path stroke-width="4.6" d="M8 5v14m8-14v14"/>',
   down: '<path stroke-width="3" d="m6 9 6 6 6-6"/>',
   sound: '<path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/>',
   mute: '<path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16 9 6 6m-6 0 6-6"/>',
   x: '<path d="m6 6 12 12M6 18 18 6"/>',
-  pin: '<path d="M20 10c0 5.2-8 12-8 12S4 15.2 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.4" fill="currentColor"/>',
   check: '<path stroke-width="3" d="m4 12 5 5L20 6"/>',
   arrow: '<path d="m9 6 6 6-6 6"/>',
   heart:
     '<path fill="#ff6286" stroke="#fff8eb" stroke-width="1.5" d="M12 22 3.2 13C-3 5 7 0 12 6 17 0 27 5 20.8 13Z"/>',
-  rotate:
-    '<rect x="3" y="7" width="18" height="11" rx="2.4"/><path d="M6 11v3m2-10q8-5 12 0m-3 .3H20V1M4 21q8 5 12 0M4 24v-3h3" stroke-width="1.5"/>',
   weather:
     '<g stroke="#ffcd4f" stroke-width="2"><circle cx="10.8" cy="10.5" r="5.9" fill="#ffbd32"/><path d="M10.8 1v1M4 3.7l.8.8M1 10.5h1M17.8 3.7l-.8.8M20.6 10h-1M4 17.5l.8-.8M10.8 20v-1"/></g><path d="M7.7 21a3.4 3.4 0 1 1 1.9-6.2 5.6 5.6 0 0 1 10.8.4c4.9-.3 5.1 5.8.4 5.8Z" fill="#b8dff4" stroke="none"/><path d="M7.6 19.7a2.9 2.9 0 1 1 2-5 5.4 5.4 0 0 1 10.8.4c4-.2 4.5 4.6.3 4.6Z" fill="#fff" stroke="none"/>'
 };
-const lens = (plus) => `
-  <g stroke="#fffdf3">
-    <path d="M24 24l9 9" stroke-width="13"/>
-    <circle cx="16" cy="16" r="12" stroke-width="7"/>
-  </g>
-  <path d="M23 23l10 10" stroke-width="9"/>
-  <path d="M24 24l9 9" stroke="#ee8b39" stroke-width="4.7"/>
-  <path d="M25 24l8 8" stroke="#ffdb72" stroke-width="2.6"/>
-  <circle cx="16" cy="16" r="12" fill="#70cde4" stroke-width="2.8"/>
-  <circle cx="15.6" cy="14.5" r="9" fill="#bff4fa" stroke="none"/>
-  <path d="M8.6 12.2Q10.2 8.8 14 8" stroke="#fff" stroke-width="2.3"/>
-  <path d="M10.3 16h11.4${plus ? 'M16 10.3v11.4' : ''}" stroke-width="3.4"/>`;
 const art = {
-  zoomIn: lens(true),
-  zoomOut: lens(false),
   locate: `
     <path d="M4 17 36 4 23 36l-5-13Z" stroke="#fffdf3" stroke-width="7.5"/>
     <path d="M4 17 36 4 23 36l-5-13Z" fill="#ffd656" stroke-width="3"/>

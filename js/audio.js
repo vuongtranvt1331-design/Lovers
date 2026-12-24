@@ -238,7 +238,6 @@ export const AudioEngine = (() => {
     setLevel,
     thunder,
     chime: () => play(523.25),
-    bonk: () => play(118, 53, 0.13, "triangle"),
     pop: () => play(345, 740, 0.1),
     waterDrop: () => play(660, 355, 0.065),
   };

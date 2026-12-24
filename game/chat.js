@@ -1,9 +1,30 @@
 import { FocusState } from '../js/state.js';
 
 const other = id => id === 'ppa' ? 'tbv' : 'ppa';
-const time = new Intl.DateTimeFormat('vi-VN', {
-  day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+const clock = new Intl.DateTimeFormat('vi-VN', {
+  hour: '2-digit', minute: '2-digit'
 });
+const dayShort = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit', month: '2-digit'
+});
+const dayFull = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit', month: '2-digit', year: 'numeric'
+});
+
+function dayKey(ts) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function dayLabel(ts, now = Date.now()) {
+  const d = new Date(ts);
+  const today = new Date(now);
+  const startOfDay = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round((startOfDay(today) - startOfDay(d)) / 86400000);
+  if (diffDays === 0) return 'Hôm nay';
+  if (diffDays === 1) return 'Hôm qua';
+  return d.getFullYear() === today.getFullYear() ? dayShort.format(d) : dayFull.format(d);
+}
 
 // Filter only the view. Old interactions stay in the shared room, and emoji
 // typed by a player remain ordinary messages, even if they match a former preset.
@@ -100,15 +121,32 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
       empty.textContent = 'Chưa có tin nhắn.';
       rows.append(empty);
     }
+    const now = Date.now();
+    let lastDay = '';
     for (const msg of log) {
+      const key = dayKey(msg.at);
+      if (key !== lastDay) {
+        lastDay = key;
+        const divider = document.createElement('div');
+        divider.className = 'chat-date';
+        const badge = document.createElement('span');
+        badge.textContent = dayLabel(msg.at, now);
+        divider.append(badge);
+        rows.append(divider);
+      }
       const line = document.createElement('div');
       line.className = 'chat-message ' + msg.from;
       line.dataset.mine = String(owner === msg.from);
+      const bubble = document.createElement('span');
+      bubble.className = 'chat-bubble';
       const text = document.createElement('span');
+      text.className = 'chat-text';
       text.textContent = msg.text;
-      const date = document.createElement('small');
-      date.textContent = msg.from.toUpperCase() + ' · ' + time.format(msg.at);
-      line.append(text, date);
+      const stamp = document.createElement('time');
+      stamp.className = 'chat-time';
+      stamp.textContent = clock.format(msg.at);
+      bubble.append(text, stamp);
+      line.append(bubble);
       rows.append(line);
     }
     history.replaceChildren(rows);

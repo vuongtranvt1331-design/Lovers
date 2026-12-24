@@ -586,15 +586,6 @@ function accessories(body, ppa) {
         s * .114, 0, 0, 1, 1, 1, 0, 0, PI / 2);
     }
   }));
-  const can = part(body, ({add, line}) => {
-    add(new THREE.CylinderGeometry(.153, .138, .228, 13), 0x349c9d);
-    line(0x216e76, .026, [[-.126, .012, 0], [-.22, .11, 0], [0, .185, 0], [.163, .07, 0]]);
-    line(0x349c9d, .038, [[0, -.07, .129], [0, -.023, .262], [0, .051, .415]]);
-    add(new THREE.CylinderGeometry(.073, .038, .063, 11), 0xfebb51, 0, .052, .415, 1, 1, 1, 1.17);
-  });
-  const drops = sides.map(() => part(body, ({ball}) => {
-    ball(0x4dc4ed, 0, 0, 0, .026, .051, .026);
-  }));
   const phone = part(body, ({box, ball}) => {
     box(ppa ? 0xdf6e8f : 0x2c4d72, 0, 0, 0, .145, .231, .035);
     box(0xa2ecff, 0, 0, -.019, .132, .203, .009);
@@ -611,7 +602,7 @@ function accessories(body, ppa) {
     ball(0xf0bb6c, -.125, 0, 0, .022, .013, .013);
   });
   return {read: [book], cook: [pan], chop: [knife], dishwash: [plate, sponge, ...suds], eat: [spoon, bowl], teach: [pointer], wash: [brush],
-    clean: [broom], cleanVac: [vacuum], play: [pad], exercise: weights, water: [can, ...drops],
+    clean: [broom], cleanVac: [vacuum], play: [pad], exercise: weights,
     phone: [phone], coffee: [coffee], bored: [pen], cofi: makeCofi(body)};
 }
 
@@ -908,7 +899,6 @@ export function createCharacter(id) {
         items.clean[0].position.set(right.hand.x, .34, .37);
         items.clean[0].rotation.set(0, 0, -.04 * swing);
         break;
-      case 'cleanVac':
       case 'cleanVacSweep': {
         const vac = sin(phase * 3.6);
         body.rotation.x = .09;
@@ -1002,16 +992,6 @@ export function createCharacter(id) {
         right.arm(.233 + .019 * nuzzle, .355 + .129 * nuzzle, .46 + .035 * sin(stroke));
         face.rotation.x = .105 + .088 * nuzzle;
         face.rotation.z = -.065 * cos(stroke);
-        break;
-      }
-      case 'water': {
-        const [can, first, second] = items.water;
-        can.position.set(0, .198, .422);
-        can.rotation.x = .58 + .099 * breath;
-        left.arm(-.158, .287, .479);
-        right.arm(.137, .267, .463);
-        first.position.set(-.042, -.033 - (phase * 1.54 % .49), .797);
-        second.position.set(.042, -.036 - ((phase * 1.54 + .25) % .49), .85);
         break;
       }
       case 'idle':
