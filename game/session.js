@@ -223,11 +223,54 @@ export function session(notify, changed, currentProfile = getProfile) {
       throw new Error('Hoạt động đã thay đổi trên máy khác. Vui lòng chọn lại.');
     return true;
   }
+  function scheduleOf(id) {
+    const user = FocusState.data?.users?.[id];
+    const anchorAt = user?.scheduleAnchorAt ?? null;
+    const entries = (user?.activitySchedule ?? []).map(entry => ({
+      ...entry,
+      title: ACTIVITY_TITLES.get(entry.activity) || entry.activity
+    }));
+    return { anchorAt, entries };
+  }
+  async function schedule(item, slot) {
+    const id = currentProfile();
+    if (!profiles.includes(id) || !canSelectActivity(id, item?.id) || ![1, 2].includes(slot)) return false;
+    if (!online()) throw new Error('Cần có mạng để đặt lịch hàng chờ.');
+    const now = Date.now();
+    const user = FocusState.data?.users?.[id];
+    const existingAnchor = user?.activitySchedule?.length && user.scheduleAnchorAt ? user.scheduleAnchorAt : null;
+    if (existingAnchor && existingAnchor + slot * 3600000 <= now) await refresh(true);
+    const freshUser = FocusState.data?.users?.[id];
+    const instant = Date.now();
+    const anchorAt = freshUser?.activitySchedule?.length && freshUser.scheduleAnchorAt ? freshUser.scheduleAnchorAt : instant;
+    const startsAt = anchorAt + slot * 3600000;
+    const existing = freshUser?.activitySchedule?.find(entry => entry.slot === slot);
+    if (existing?.activity === item.id && existing.startsAt === startsAt) return true;
+    const expectedVersion = known ? freshUser?.scheduleVersion : undefined;
+    const ok = await FocusState.scheduleActivity(id, item.id, startsAt, slot, anchorAt, instant, expectedVersion);
+    applyRoom();
+    if (!ok) throw new Error('Lịch hàng chờ vừa thay đổi. Hãy thử lại nhé.');
+    return true;
+  }
+  async function cancelSchedule(slot) {
+    const id = currentProfile();
+    if (!profiles.includes(id) || ![1, 2].includes(slot)) return false;
+    if (!online()) throw new Error('Cần có mạng để hủy lịch hàng chờ.');
+    const freshUser = FocusState.data?.users?.[id];
+    const expectedVersion = known ? freshUser?.scheduleVersion : undefined;
+    const ok = await FocusState.cancelScheduledActivity(id, slot, Date.now(), expectedVersion);
+    applyRoom();
+    if (!ok) throw new Error('Lịch này đã thay đổi hoặc hết hạn.');
+    return true;
+  }
   return {
     players,
     recordError: code => log.error(currentProfile(), code),
     start,
     choose,
+    scheduleOf,
+    schedule,
+    cancelSchedule,
     get status() {
       return status;
     }

@@ -37,7 +37,9 @@ let lastTick = 0,
   time = 0,
   request = 0,
   currentArea,
+  quickZone = null,
   dockTimer;
+const clockFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
 function setDockHidden(hidden) {
   clearTimeout(dockTimer);
   el('world').classList.toggle('dock-hidden', hidden || modal.open || notebook.open);
@@ -303,32 +305,121 @@ function rewardInfo(item) {
   if (rule.wakeOnly) return rule.tiers.map(t => t.minutes / 60 + 'h +' + t.reward).join(' · ') + ' giọt';
   return (WATER_ACTIVITY_MINUTES[item.id] ?? rule.minutes) + ' phút · +' + status.expected + ' giọt';
 }
-function actionChoice(item, detail) {
+function queueStrip(target = choices) {
+  const { entries } = room.scheduleOf(profile);
+  if (!entries.length) return;
+  const bar = document.createElement('div');
+  bar.className = 'queue-bar';
+  bar.setAttribute('aria-label', 'Hàng chờ hoạt động');
+  for (const entry of entries) {
+    const pill = document.createElement('div');
+    pill.className = 'queue-pill';
+    const text = document.createElement('span');
+    text.textContent = 'T+' + entry.slot + ' · ' + clockFormat.format(entry.startsAt) + ' · ' + entry.title;
+    const cancel = button('Hủy lịch T+' + entry.slot, () => cancelQueuedSlot(entry.slot), 'queue-cancel');
+    cancel.innerHTML = icon('x');
+    pill.append(text, cancel);
+    bar.append(pill);
+  }
+  target.append(bar);
+}
+function closeSlotPicker() {
+  choices.querySelector('.slot-picker')?.remove();
+  for (const b of choices.querySelectorAll('.choice.expanded')) b.classList.remove('expanded');
+}
+function openSlotPicker(item, trigger, container) {
+  const already = trigger.classList.contains('expanded');
+  closeSlotPicker();
+  if (already) return;
+  trigger.classList.add('expanded');
+  const { anchorAt, entries } = room.scheduleOf(profile);
+  const base = entries.length && anchorAt ? anchorAt : Date.now();
   const active = players[profile].id === item.id;
-  const b = choice(item.title, detail, () => selectAction(item), active);
+  const picker = document.createElement('div');
+  picker.className = 'slot-picker';
+  picker.setAttribute('role', 'group');
+  picker.setAttribute('aria-label', 'Chọn thời điểm cho ' + item.title);
+  const makeSlotBtn = (label, sub, style, onClick, isSelected = false) => {
+    const btn = button(label + ' · ' + sub, onClick, 'slot-btn ' + style + (isSelected ? ' selected' : ''));
+    const b = document.createElement('b');
+    b.textContent = label;
+    const small = document.createElement('small');
+    small.textContent = sub;
+    btn.append(b, small);
+    return btn;
+  };
+  picker.append(makeSlotBtn('T0', active ? 'Đang làm' : 'Ngay bây giờ', 'now', () => selectAction(item), active));
+  for (const slot of [1, 2]) {
+    const match = entries.find(e => e.slot === slot);
+    const same = match?.activity === item.id;
+    const timeText = clockFormat.format(base + slot * 3600000);
+    const sub = same ? timeText + ' · Bỏ' : match ? timeText + ' · Đổi' : timeText;
+    picker.append(makeSlotBtn('T+' + slot, sub, 'later', () => {
+      if (same) void cancelQueuedSlot(slot);
+      else void scheduleAction(item, slot);
+    }, same));
+  }
+  picker.append(makeSlotBtn('Hủy', 'Đóng', 'cancel', () => {
+    play();
+    closeSlotPicker();
+  }));
+  // Insert right after the clicked row (in a 2-col grid, insert after the row pair when possible).
+  if (container.id === 'quickList') {
+    const items = [...container.querySelectorAll(':scope > .choice')];
+    const idx = items.indexOf(trigger);
+    const rowEnd = idx % 2 === 0 && items[idx + 1] ? items[idx + 1] : trigger;
+    rowEnd.after(picker);
+  } else {
+    trigger.after(picker);
+  }
+  picker.scrollIntoView({ block: 'nearest', behavior: reduced.matches ? 'auto' : 'smooth' });
+}
+function actionChoice(item, detail, container = choices) {
+  const active = players[profile].id === item.id;
+  const { entries } = room.scheduleOf(profile);
+  const scheduled = entries.filter(e => e.activity === item.id);
+  const b = choice(item.title, detail, () => {
+    play();
+    openSlotPicker(item, b, container);
+  }, active);
+  if (container !== choices) container.append(b);
   const reward = document.createElement('small');
   const description = rewardInfo(item);
   reward.className = 'reward' + (description === '0 giọt' ? ' disabled' : '');
   reward.innerHTML = icon('drop');
   reward.append(description);
-  b.querySelector('span').append(reward);
+  const span = b.querySelector('span');
+  if (scheduled.length) {
+    const badges = document.createElement('span');
+    badges.className = 'slot-badges';
+    for (const entry of scheduled) {
+      const tag = document.createElement('em');
+      tag.className = 'slot-badge';
+      tag.textContent = 'T+' + entry.slot + ' · ' + clockFormat.format(entry.startsAt);
+      badges.append(tag);
+    }
+    span.append(badges);
+  }
+  span.append(reward);
   b.setAttribute('aria-description', description);
   return b;
 }
-function quickPanel(location = players[profile].zone) {
+function quickPanel(location = quickZone || players[profile].zone) {
   showMenu('Chọn nhanh', 'quick');
   const tabs = document.createElement('nav'), list = document.createElement('div');
   tabs.className = 'quick-zones';
   tabs.setAttribute('aria-label','Chọn địa điểm');
   tabs.style.setProperty('--heading', modal.querySelector('header').offsetHeight + 'px');
   list.id = 'quickList';
+  queueStrip();
   choices.append(tabs, list);
   const fill = key => {
-    for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.key === key);
+    quickZone = key === 'garden' ? 'home' : key;
+    for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.key === quickZone);
     list.replaceChildren();
-    for (const item of optionsFor(key, null, profile)) {
+    for (const item of optionsFor(quickZone, null, profile)) {
       const description = players[profile].id === item.id ? elapsed(players[profile]) : null;
-      list.append(actionChoice(item, description));
+      actionChoice(item, description, list);
     }
     modal.scrollTop = 0;
   };
@@ -353,6 +444,7 @@ function activityPanel(area) {
   if (!available.length) return;
   currentArea = area;
   showMenu(profile.toUpperCase() + ' · ' + area.name, 'actions');
+  queueStrip();
   const other = profile === 'ppa' ? 'tbv' : 'ppa';
   const companion = players[other];
   const shared = companion.zone === zone && companion.area === area.id;
@@ -366,6 +458,47 @@ function activityPanel(area) {
   }
   if (players[profile].zone === zone && players[profile].area === area.id && area.id !== 'sofa') {
     actionChoice(optionsFor('home', 'sofa', profile)[0], 'Về sofa');
+  }
+}
+async function scheduleAction(item, slot) {
+  if (busy) return;
+  busy = true;
+  el('close').disabled = true;
+  for (const b of choices.querySelectorAll('button')) b.disabled = true;
+  try {
+    await room.schedule(item, slot);
+    play('chime');
+    const entry = room.scheduleOf(profile).entries.find(e => e.slot === slot);
+    notify('Đã hẹn T+' + slot + (entry ? ' (' + clockFormat.format(entry.startsAt) + ')' : '') + ' · ' + item.title);
+    busy = false;
+    if (menu === 'actions') activityPanel(currentArea);
+    else if (menu === 'quick') quickPanel(quickZone);
+  } catch (error) {
+    notify(error.code ? 'Không lưu được lịch. Hãy kiểm tra kết nối.' : error.message);
+    for (const b of choices.querySelectorAll('button')) b.disabled = false;
+  } finally {
+    busy = false;
+    el('close').disabled = false;
+  }
+}
+async function cancelQueuedSlot(slot) {
+  if (busy) return;
+  busy = true;
+  el('close').disabled = true;
+  for (const b of choices.querySelectorAll('button')) b.disabled = true;
+  try {
+    await room.cancelSchedule(slot);
+    play('pop');
+    notify('Đã hủy lịch T+' + slot);
+    busy = false;
+    if (menu === 'actions') activityPanel(currentArea);
+    else if (menu === 'quick') quickPanel(quickZone);
+  } catch (error) {
+    notify(error.code ? 'Không hủy được lịch. Hãy kiểm tra kết nối.' : error.message);
+    for (const b of choices.querySelectorAll('button')) b.disabled = false;
+  } finally {
+    busy = false;
+    el('close').disabled = false;
   }
 }
 async function selectAction(item) {
@@ -486,6 +619,7 @@ function changed() {
   if (!busy && modal.open) {
     if (menu === 'switch') profilePanel();
     if (menu === 'actions') activityPanel(currentArea);
+    if (menu === 'quick') quickPanel(quickZone);
     if (menu === 'chat') drawLabels();
   }
 }
@@ -732,6 +866,7 @@ function setup() {
   };
   modal.onclose = () => {
     menu = '';
+    quickZone = null;
     setDockHidden(false);
     updateAmbience();
     schedule();

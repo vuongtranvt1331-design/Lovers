@@ -79,6 +79,120 @@
 }
 .reward svg path { fill:#46b6ef; stroke:#217ba8; }
 #panel .choice .reward.disabled { color:#717379; }
+.queue-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .36em;
+  padding: .42em .1em .18em;
+}
+.queue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .36em;
+  background: #e5f3f7;
+  border: 1.5px solid #96c5d4;
+  color: #21455c;
+  border-radius: 999px;
+  padding: .16em .24em .16em .62em;
+  font-size: .78em;
+  font-weight: 900;
+  max-width: 100%;
+}
+.queue-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-cancel {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffffbf;
+  color: #466075;
+  flex: none;
+}
+.queue-cancel svg {
+  width: 13px;
+  height: 13px;
+}
+.slot-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .24em;
+  margin-top: .18em;
+}
+.slot-badge {
+  font-style: normal;
+  font-size: .72em;
+  font-weight: 950;
+  color: #1f5c73;
+  background: #d8f1f8;
+  border: 1px solid #96ccde;
+  border-radius: .55em;
+  padding: .06em .42em;
+}
+.choice.expanded {
+  border-color: #dfa522;
+  background: #fff9e3;
+}
+.slot-picker {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .42em;
+  padding: .46em;
+  background: #f4ecd7;
+  border: 2px solid #e0d3b2;
+  border-radius: 1em;
+}
+#panel .slot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: .34em .5em;
+  border-radius: .8em;
+  line-height: 1.15;
+  border: 2px solid transparent;
+  transition: translate .12s ease, filter .12s;
+}
+.slot-btn:active {
+  translate: 0 2px;
+}
+.slot-btn b {
+  font-size: .95em;
+  font-weight: 1000;
+}
+.slot-btn small {
+  font-size: .74em;
+  font-weight: 850;
+  opacity: .86;
+}
+.slot-btn.now {
+  background: linear-gradient(#ffe685, #ffc844);
+  border-color: #dfa522;
+  color: #362e36;
+  box-shadow: inset 0 -3px 0 #df9628;
+}
+.slot-btn.later {
+  background: #fffdf5;
+  border-color: #b7d3df;
+  color: #21455c;
+  box-shadow: inset 0 -3px 0 #d5e5ec;
+}
+.slot-btn.later.selected {
+  background: #d6f1f8;
+  border-color: #3888a6;
+  color: #164457;
+  box-shadow: inset 0 -3px 0 #93cadb;
+}
+.slot-btn.cancel {
+  background: #eae2cf;
+  border-color: #cfc4aa;
+  color: #555966;
+  box-shadow: inset 0 -3px 0 #d7cdb6;
+}
 @media (max-width: 350px) {
   #quickList button { font-size: .86em; }
   .quick-zones button { font-size: .77em; }
