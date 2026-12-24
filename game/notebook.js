@@ -9,6 +9,34 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
   const progress = document.getElementById('bookProgress');
   const reward = DAILY_QUESTS.find((quest) => quest.id === 'complete_5_notes');
   const claimed = new Map();
+  const exerciseChecked = new Set();
+  const EXERCISE_NOTE = 'Tập thể dục';
+  const exerciseKey = (owner, date) => 'pocket-exercise-note:' + owner + ':' + date;
+  function alreadyReminded(owner, date) {
+    try { return localStorage.getItem(exerciseKey(owner, date)) === '1'; } catch { return false; }
+  }
+  function markReminded(owner, date) {
+    try { localStorage.setItem(exerciseKey(owner, date), '1'); } catch {}
+  }
+  function hasExerciseNote(tasks) {
+    return tasks.some((t) => typeof t?.text === 'string' && t.text.trim().toLowerCase() === EXERCISE_NOTE.toLowerCase());
+  }
+  function maybeAddExerciseNote(owner, date, tasks, isOnline, fromCache, archived) {
+    if (!isOnline || fromCache || archived || date !== FocusState.today() || owner !== currentProfile()) return;
+    if (!FocusState.needsExercise(owner)) return;
+    const token = owner + ':' + date;
+    if (exerciseChecked.has(token) || alreadyReminded(owner, date)) return;
+    exerciseChecked.add(token);
+    if (hasExerciseNote(tasks)) {
+      markReminded(owner, date);
+      return;
+    }
+    markReminded(owner, date);
+    PocketDB.notes.add(owner, date, EXERCISE_NOTE).catch(() => {
+      exerciseChecked.delete(token);
+      try { localStorage.removeItem(exerciseKey(owner, date)); } catch {}
+    });
+  }
   let online = false;
   let stop;
   let clock;
@@ -16,6 +44,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
   function updateProgress(snapshot, count, phase) {
     const { owner, date, tasks, fromCache, archived } = snapshot;
     progress.textContent = phase === 'ready' ? '✓ ' + count + '/' + tasks.length : '…';
+    if (phase === 'ready') maybeAddExerciseNote(owner, date, tasks, online, fromCache, archived);
     if (
       phase !== 'ready' ||
       !online ||
@@ -90,4 +119,23 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld) {
     )
       dialog.close();
   });
+  function ensureExerciseNote(isOnline) {
+    const owner = currentProfile();
+    const date = FocusState.today();
+    if (!isOnline || !FocusState.needsExercise(owner)) return;
+    const token = owner + ':' + date;
+    if (exerciseChecked.has(token) || alreadyReminded(owner, date)) return;
+    exerciseChecked.add(token);
+    let unsub;
+    unsub = PocketDB.notes.subscribe(owner, date, (snap) => {
+      if (snap.fromCache) return;
+      unsub?.();
+      exerciseChecked.delete(token);
+      maybeAddExerciseNote(owner, date, snap.tasks, true, snap.fromCache, snap.archived);
+    }, () => {
+      unsub?.();
+      exerciseChecked.delete(token);
+    });
+  }
+  return { ensureExerciseNote };
 }

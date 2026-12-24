@@ -372,6 +372,17 @@ button.tile:active,
   line-height: 1;
   text-shadow: 0 1px 0 #ffffffab;
 }
+.mark[data-urgent='true'] i {
+  background: linear-gradient(135deg, #d92626, #ff5e57);
+  box-shadow:
+    -2px 2px 0 #7a141470,
+    -3px 4px 10px #b71c1c66,
+    inset 2px -2px 0 #b31919a6;
+}
+.mark[data-urgent='true'] i:after {
+  color: #ffffff;
+  text-shadow: 0 1px 1px #5c0c0c88;
+}
 .mark:hover i,
 .mark:focus-visible i {
   scale: 1.16;

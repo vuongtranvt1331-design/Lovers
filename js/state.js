@@ -1105,6 +1105,18 @@ export const FocusState = (() => {
       return Math.min(midnight ?? Infinity, ...milestones.filter(value => value !== null));
     },
     today,
+    needsExercise(value, now = Date.now()) {
+      const key = userKey(value);
+      if (!key || !model?.plant) return false;
+      const day = today(now);
+      const previous = offsetDay(day, -1);
+      for (const date of [day, previous]) {
+        if (!date) continue;
+        const entry = model.plant.rewardHistoryByDate?.[date]?.[key];
+        if ((entry?.sport ?? 0) > 0 || (entry?.walking ?? 0) > 0) return false;
+      }
+      return true;
+    },
     get data() { return snapshot(); },
     get persisted() { return persisted; },
   };

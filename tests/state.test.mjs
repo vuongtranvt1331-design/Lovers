@@ -1027,6 +1027,19 @@ test('paired activities earn +20% bonus water across cooking and running', async
   for (const id of ['ppa', 'tbv']) assert.equal(FocusState.data.users[id].waterDropsAvailable, 17);
 });
 
+test('needsExercise flags users with no sport or walking completed in the last 2 days', async () => {
+  await FocusState.open(noon);
+  assert.equal(FocusState.needsExercise('ppa', noon), true);
+  assert.equal(FocusState.needsExercise('tbv', noon), true);
+  await FocusState.changeActivity('ppa', 'out_walking', noon);
+  await FocusState.refresh(noon + 25 * MINUTE);
+  assert.equal(FocusState.needsExercise('ppa', noon + 25 * MINUTE), false);
+  assert.equal(FocusState.needsExercise('tbv', noon + 25 * MINUTE), true);
+  // Still covered the next day (within last 2 days), then triggers again 2 days later
+  assert.equal(FocusState.needsExercise('ppa', noon + DAY_MS), false);
+  assert.equal(FocusState.needsExercise('ppa', noon + 2 * DAY_MS), true);
+});
+
 test('sleep is wake-only and long sessions cannot create a history span above 24 hours', async () => {
   await FocusState.open(noon);
   await FocusState.changeActivity('ppa', 'home_sleeping', noon);

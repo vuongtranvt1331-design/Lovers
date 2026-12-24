@@ -50,6 +50,7 @@ function showDockSoon() {
 }
 let chat, atmosphere,
   tree,
+  book,
   weather = weatherAt(),
   volume = 0.7,
   effects = true;
@@ -610,6 +611,11 @@ function changed() {
   }
   updateHud();
   chat.refresh();
+  const exerciseAlert = Boolean(FocusState.data?.plant && FocusState.needsExercise(profile));
+  if (room.status === 'online' && exerciseAlert) book?.ensureExerciseNote(true);
+  for (const [id, marker] of markers) {
+    marker.dataset.urgent = String(zone === 'park' && exerciseAlert && (id === 'track' || id === 'gym'));
+  }
   for (const id of profiles) {
     const label = labels.get(id);
     label.dataset.me = id === profile;
@@ -953,7 +959,7 @@ try {
     if (effects && !modal.open) play('thunder');
   });
   tree = bindTree({ view, profile: () => profile, showMenu, choice, hint, dismiss, notify, play, recordError: room.recordError });
-  bindNotebook(
+  book = bindNotebook(
     () => profile,
     view.faces,
     () => {
