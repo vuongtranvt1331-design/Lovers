@@ -5,8 +5,8 @@
  */
 'use strict';
 
-const VERSION = 'pocket-3d-10-e28755aacf0c';
-const BUNDLE = ["app/scene-fec15de67f7e.bin","app/start-99af13e9a737.js","app/style-d3a4a6c542b5.css"];
+const VERSION = 'pocket-3d-10-97ce0237dec1';
+const BUNDLE = ["app/scene-fec15de67f7e.bin","app/start-99af13e9a737.js","app/style-a7c3dda188f4.css"];
 const BUNDLE_INTEGRITY = 'sha384-K1Naw4F3ubcLriE1/P0Zop8BDpqvjLtfg3er5mZ6/ko3s3hRxtUUNzulIRfA5Yw5';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';

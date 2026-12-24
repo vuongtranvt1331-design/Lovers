@@ -526,6 +526,29 @@ dialog header {
   padding: 0.48em 0.6em 0.48em 1.18em;
   gap: 1em;
 }
+#panel {
+  background: rgba(251, 245, 229, 0.72);
+  border: 2.5px solid rgba(255, 253, 243, 0.46);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px #142d4945;
+}
+#panel header {
+  background: rgba(33, 56, 86, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 253, 243, 0.24);
+}
+#panel .choice {
+  background: rgba(255, 253, 247, 0.68);
+  border-color: rgba(255, 253, 243, 0.58);
+  box-shadow: 0 2px 8px #182b421a;
+}
+#panel .choice.active {
+  background: rgba(255, 231, 153, 0.86);
+  border-color: rgba(239, 181, 57, 0.85);
+  box-shadow: 0 2px 0 #df9f3380;
+}
 h2 {
   font-size: 1.26em;
   letter-spacing: -0.02em;
