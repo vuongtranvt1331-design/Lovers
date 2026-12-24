@@ -754,6 +754,13 @@ h2 {
   cursor: ew-resize;
   touch-action: none;
 }
+#switch span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.88em;
+}
 @media (max-height: 500px) and (orientation: landscape) {
   #panel[data-menu="pause"] {
     width: min(37em, calc(var(--play-width) - 24px));
@@ -768,7 +775,7 @@ h2 {
   #panel[data-menu="pause"] .choice:not(.mixer) {
     padding-block: .23em;
   }
-  #panel[data-menu="pause"] :is(.mixer, #resume, .pause-version) {
+  #panel[data-menu="pause"] :is(.mixer, #switch, #resume, .pause-version) {
     grid-column: 1 / -1;
   }
 }

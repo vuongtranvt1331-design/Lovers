@@ -164,18 +164,10 @@ function chooseProfile(id) {
   if (autoFollow.matches) view.locate(profile, true);
   play('chime');
 }
-function profilePanel() {
-  showMenu('Chọn nhân vật', 'switch');
-  for (const id of profiles) {
-    const p = players[id];
-    choice(
-      id.toUpperCase(),
-      zones[p.zone] + ' · ' + p.title + ' · ' + elapsed(p),
-      () => chooseProfile(id),
-      id === profile,
-      portrait(id)
-    );
-  }
+function partnerSwitchLabel() {
+  const other = profile === 'ppa' ? 'tbv' : 'ppa';
+  const partner = players[other];
+  return other.toUpperCase() + ' · ' + partner.title + ' · ' + zones[partner.zone] + ' · ' + elapsed(partner);
 }
 function travelPanel() {
   showMenu('Đi đâu tiếp theo?', 'travel');
@@ -272,13 +264,12 @@ function pause() {
       }
     });
   }
-  const p = players[profile];
-  const switcher = choice(
-    'Đổi nhân vật',
-    profile.toUpperCase() + ' · ' + zones[p.zone] + ' · ' + p.title,
-    profilePanel
-  );
+  const other = profile === 'ppa' ? 'tbv' : 'ppa';
+  const summary = partnerSwitchLabel();
+  const switcher = choice(summary, null, () => chooseProfile(other));
   switcher.id = 'switch';
+  switcher.title = 'Đổi sang ' + summary;
+  switcher.setAttribute('aria-label', 'Đổi sang ' + summary);
   const resume = choice('Tiếp tục', null, dismiss, true);
   resume.id = 'resume';
   const release = document.querySelector('meta[name="pocket-version"]')?.content
@@ -610,7 +601,15 @@ function changed() {
     hitAreas.get(id).setAttribute('aria-label', (id === profile ? 'Mở ghi chú của ' : 'Nhắn tin với ') + id.toUpperCase());
   }
   if (!busy && modal.open) {
-    if (menu === 'switch') profilePanel();
+    if (menu === 'pause') {
+      const switcher = el('switch');
+      if (switcher) {
+        const summary = partnerSwitchLabel();
+        switcher.querySelector('span').textContent = summary;
+        switcher.title = 'Đổi sang ' + summary;
+        switcher.setAttribute('aria-label', 'Đổi sang ' + summary);
+      }
+    }
     if (menu === 'actions') activityPanel(currentArea);
     if (menu === 'chat') drawLabels();
   }
