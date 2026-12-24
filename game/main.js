@@ -239,23 +239,16 @@ function pause() {
   };
   level.onchange = () => play('chime');
   showLevel();
-  const cog = document.createElement('span');
-  cog.innerHTML = icon('settings');
-  choice('Cài đặt game', null, settings, false, cog);
-  choice('Cách chơi', null, help);
-}
-function settings() {
-  showMenu('Cài đặt game', 'settings');
   choice(
     'Hiệu ứng thời tiết',
-    effects ? 'Đang bật · Mưa, sấm sét, tuyết, nắng và tiếng ve' : 'Đang tắt · Vẫn giữ ngày và đêm',
+    effects ? 'Đang bật · Mưa, sấm, tuyết, nắng & ve' : 'Đang tắt · Vẫn giữ ngày và đêm',
     () => {
       effects = !effects;
       view.setWeather(weather, effects);
       try {
         localStorage.setItem('pocket-3d-effects', effects ? 'on' : 'off');
       } catch {}
-      settings();
+      pause();
       play();
     },
     effects
@@ -271,7 +264,12 @@ function settings() {
       }
     });
   }
-  choice('Quay lại', null, pause);
+  choice('Cách chơi', null, help);
+  const release = document.querySelector('meta[name="pocket-release"]')?.content || 'dev';
+  const ver = document.createElement('p');
+  ver.className = 'pause-version';
+  ver.textContent = 'Phiên bản · ' + release;
+  choices.append(ver);
 }
 function weatherPanel() {
   showMenu('Thời tiết Hà Nội', 'weather');
