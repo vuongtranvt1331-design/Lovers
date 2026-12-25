@@ -188,6 +188,27 @@ function travelPanel() {
     );
   }
 }
+function connectionSummary() {
+  if (navigator.onLine === false || room.status === 'offline') {
+    return { state: 'offline', label: 'Mất kết nối', detail: 'Chạm để kết nối lại' };
+  }
+  if (room.status === 'connecting') {
+    return { state: 'connecting', label: 'Đang kết nối…', detail: 'Đang đồng bộ phòng chung' };
+  }
+  if (room.status === 'error' || room.lastError) {
+    return { state: 'offline', label: 'Lỗi đồng bộ', detail: 'Chạm để thử kết nối lại' };
+  }
+  return { state: 'online', label: 'Đã kết nối', detail: 'Phòng chung đang đồng bộ' };
+}
+function updateConnectionIndicator(node = el('connectionIndicator')) {
+  if (!node) return;
+  const info = connectionSummary();
+  node.dataset.state = info.state;
+  node.querySelector('.conn-label').textContent = info.label;
+  node.querySelector('.conn-detail').textContent = info.detail;
+  node.setAttribute('aria-label', info.label + ' · ' + info.detail);
+  node.title = info.label + ' · ' + info.detail;
+}
 function pause() {
   showMenu('Pocket Space', 'pause');
   const audio = document.createElement('div');
@@ -239,6 +260,27 @@ function pause() {
   level.oninput = () => applyPercent(level.valueAsNumber);
   level.onchange = () => { if (!dragging) play('chime'); };
   showLevel();
+  const conn = button('Trạng thái kết nối', async () => {
+    if (conn.disabled) return;
+    play();
+    if (navigator.onLine === false) {
+      notify('Thiết bị đang ngoại tuyến. Hãy kiểm tra Wi-Fi hoặc 4G.');
+      updateConnectionIndicator(conn);
+      return;
+    }
+    conn.disabled = true;
+    conn.dataset.state = 'connecting';
+    conn.querySelector('.conn-label').textContent = 'Đang kết nối…';
+    conn.querySelector('.conn-detail').textContent = 'Đang kiểm tra phòng chung';
+    const ok = await room.reconnect();
+    conn.disabled = false;
+    updateConnectionIndicator(conn);
+    notify(ok ? 'Đã kết nối phòng chung.' : 'Chưa kết nối được. Hãy thử lại sau.');
+  }, 'choice conn-indicator');
+  conn.id = 'connectionIndicator';
+  conn.innerHTML = '<i class="conn-dot" aria-hidden="true"></i><span><b class="conn-label"></b><small class="conn-detail"></small></span>';
+  choices.append(conn);
+  updateConnectionIndicator(conn);
   choice(
     'Hiệu ứng thời tiết',
     null,
@@ -602,6 +644,7 @@ function changed() {
   }
   if (!busy && modal.open) {
     if (menu === 'pause') {
+      updateConnectionIndicator();
       const switcher = el('switch');
       if (switcher) {
         const summary = partnerSwitchLabel();
@@ -973,7 +1016,24 @@ try {
   view.frame(0, players);
   drawLabels();
   el('loading').hidden = true;
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloaded) return;
+      reloaded = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      const activate = (worker) => worker?.postMessage({ type: 'SKIP_WAITING' });
+      if (reg.waiting && navigator.serviceWorker.controller) activate(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const next = reg.installing;
+        next?.addEventListener('statechange', () => {
+          if (next.state === 'installed' && navigator.serviceWorker.controller) activate(next);
+        });
+      });
+    }).catch(() => {});
+  }
 } catch (error) {
   console.error(error);
   el('loading').innerHTML =

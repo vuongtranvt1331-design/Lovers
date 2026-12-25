@@ -60,7 +60,7 @@ async function probeConnection(client) {
     serverReady = false;
     const offline = isNetworkError(error);
     publish({ status: offline ? 'offline' : 'error', error });
-    if (offline) retryConnection(client);
+    if (navigator.onLine !== false) retryConnection(client);
   }
 }
 
@@ -82,6 +82,7 @@ function context() {
     const app = firebase.initializeApp(config);
     const db = fs.initializeFirestore(app, {
       localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
+      experimentalAutoDetectLongPolling: true,
     });
     if (emulator) fs.connectFirestoreEmulator(db, '127.0.0.1', 8080);
     const refs = {
@@ -120,21 +121,27 @@ function rawFrom(data) {
 function listenRoom(client) {
   if (unsubscribeRoom) return;
   const { fs, refs } = client;
+  let seenServer = serverReady;
   unsubscribeRoom = fs.onSnapshot(refs.room, { includeMetadataChanges: true }, snapshot => {
     if (snapshot.metadata.hasPendingWrites) return;
     serverReady = !snapshot.metadata.fromCache && navigator.onLine !== false;
     if (serverReady) {
+      seenServer = true;
       clearTimeout(reconnectTimer);
       reconnectTimer = undefined;
       reconnectDelay = 3000;
+      publish({ status: 'online', raw: rawFrom(snapshot.data()), error: null });
+    } else {
+      const status = navigator.onLine === false ? 'offline' : seenServer ? 'offline' : 'connecting';
+      publish({ status, raw: rawFrom(snapshot.data()), error: null });
+      if (navigator.onLine !== false) retryConnection(client);
     }
-    publish({ status: serverReady ? 'online' : 'offline', raw: rawFrom(snapshot.data()), error: null });
   }, error => {
     unsubscribeRoom = undefined;
     serverReady = false;
     const offline = isNetworkError(error);
     publish({ status: offline ? 'offline' : 'error', error });
-    if (offline) retryConnection(client);
+    if (navigator.onLine !== false) retryConnection(client);
   });
 }
 

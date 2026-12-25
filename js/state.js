@@ -21,6 +21,11 @@ export const FocusState = (() => {
   const ACTIVITY_REWARD_RULES_VERSION = 2;
   const PREVIOUS_MAINTENANCE_TARGETS = [150, 153, 198];
   const MAX_SETTLEMENT_EVENTS = 48;
+  // Firestore Security Rules cap multi-document transactions at 20 document
+  // accesses (get/exists/getAfter). plant_state + user_ppa + user_tbv use 8,
+  // and each log segment (or live interaction) uses 3, so <= 4 segments is the
+  // hard ceiling. Yielding at 2 segments guarantees every transaction stays <= 17.
+  const MAX_TRANSACTION_LOG_SEGMENTS = 2;
   const SLEEP_TIERS = WATER_REWARDS.sleep.tiers;
   const SLEEP_TARGET_MS = SLEEP_TIERS.at(-1).minutes * MINUTE;
   const LEGACY_MINUTES = { study: 30, focus: 25, sport: 30, chores: 20 };
@@ -617,8 +622,33 @@ export const FocusState = (() => {
     return { elapsedMs, pairedMs: Math.floor(saved.pairedMs * elapsedMs / saved.elapsedMs) };
   }
 
+  function segmentCount(entry) {
+    if (!entry || entry.endTimestamp <= entry.startTimestamp) return entry?.waterDrops && entry?.creditDate ? 1 : 0;
+    let count = 0;
+    let start = entry.startTimestamp;
+    let hasCreditDate = false;
+    while (start < entry.endTimestamp) {
+      const dateStr = today(start);
+      if (entry.creditDate === dateStr) hasCreditDate = true;
+      start = Math.min(entry.endTimestamp, dateStart(nextDay(dateStr)));
+      count++;
+    }
+    if (entry.waterDrops && entry.creditDate && !hasCreditDate) count++;
+    return count;
+  }
+
+  function totalSegments(logs) {
+    let total = 0;
+    for (const entry of logs) total += segmentCount(entry);
+    return total;
+  }
+
   function settle(draft, now, logs) {
     for (let count = 0; count < MAX_SETTLEMENT_EVENTS; count++) {
+      if (count > 0 && totalSegments(logs) >= MAX_TRANSACTION_LOG_SEGMENTS) {
+        updateTarget(draft);
+        return true;
+      }
       const boundary = dateStart(nextDay(draft.plant.date));
       const eventAt = Math.min(boundary, ...USERS.flatMap(key => {
         const user = draft.users[key];
@@ -718,11 +748,16 @@ export const FocusState = (() => {
       if (user.currentActivity === IDLE) user.idleStartedAt ??= now;
       user.historyLoggedThrough ??= user.startTime ?? user.idleStartedAt;
     }
-    if (settle(draft, now, logs)) return { draft, logs, result: false, pendingSettlement: true };
+    const evaluatedNow = () => Math.max(now, ...USERS.map(key => draft.users[key].lastActivityTimestamp ?? 0));
+    if (settle(draft, now, logs)) return { draft, logs, result: false, pendingSettlement: true, evaluatedAt: evaluatedNow() };
+    // Leave enough Firestore rule budget when an operation also writes logs or messages.
+    if (operation && totalSegments(logs) >= MAX_TRANSACTION_LOG_SEGMENTS) {
+      return { draft, logs, result: false, pendingSettlement: true, evaluatedAt: evaluatedNow() };
+    }
     // Finish pending legacy sessions under their original watering policy before upgrading.
     draft.plant.wateringVersion = Math.max(draft.plant.wateringVersion, MANUAL_WATERING_VERSION);
     const result = guard && !guard(draft) ? false : operation ? operation(draft, logs, proof) : undefined;
-    const evaluatedAt = Math.max(now, ...USERS.map(key => draft.users[key].lastActivityTimestamp ?? 0));
+    const evaluatedAt = evaluatedNow();
     return { draft, logs, result, evaluatedAt };
   }
 

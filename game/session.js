@@ -95,6 +95,7 @@ export function rememberProfile(id) {
 export function session(notify, changed, currentProfile = getProfile) {
   const players = {};
   let status = 'connecting';
+  let lastError = null;
   let syncing = false;
   let known = false, unavailableSince = null, warning, warned = false;
   let store;
@@ -159,11 +160,14 @@ export function session(notify, changed, currentProfile = getProfile) {
         updated = await FocusState.refresh();
         known = true;
       }
+      lastError = null;
       if (updated || force || queued) applyRoom();
     } catch (error) {
-      console.error('Pocket Space sync error:', error?.code || error?.message || error);
+      lastError = error?.code || error?.message || 'sync';
+      console.error('Pocket Space sync error:', lastError);
       log.error(currentProfile(), 'sync');
       if (!online()) connection();
+      changed();
     } finally {
       syncing = false;
     }
@@ -174,7 +178,7 @@ export function session(notify, changed, currentProfile = getProfile) {
       void refresh(waking);
     } else {
       if (FocusState.nextRefreshAt() <= Date.now()) applyRoom();
-      if (navigator.onLine !== false && (waking || warned)) void PocketDB.reconnect().catch(() => {});
+      if (navigator.onLine !== false && (waking || warned || status !== 'connecting')) void PocketDB.reconnect().catch(() => {});
     }
   }
   function start() {
@@ -184,6 +188,7 @@ export function session(notify, changed, currentProfile = getProfile) {
     PocketDB.subscribe((feed) => {
       const was = status;
       status = feed.status;
+      lastError = feed.error ? (feed.error.code || feed.error.message || 'connection') : (status === 'online' ? null : lastError);
       connection();
       let applied = false;
       if (feed.raw) {
@@ -277,16 +282,30 @@ export function session(notify, changed, currentProfile = getProfile) {
     if (!ok) throw new Error('Lịch này đã thay đổi hoặc hết hạn.');
     return true;
   }
+  async function reconnect() {
+    if (navigator.onLine === false) return false;
+    try {
+      await PocketDB.reconnect();
+      if (online()) await refresh(true);
+      return online();
+    } catch {
+      return false;
+    }
+  }
   return {
     players,
     recordError: code => log.error(currentProfile(), code),
     start,
+    reconnect,
     choose,
     scheduleOf,
     schedule,
     cancelSchedule,
     get status() {
       return status;
+    },
+    get lastError() {
+      return lastError;
     }
   };
 }

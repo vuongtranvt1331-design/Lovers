@@ -724,6 +724,38 @@ test('long offline catch-up bounds transaction log writes and duplicate refreshe
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 10);
 });
 
+test('dual overdue T+1/T+2 schedules split into transactions within Firestore 20-doc rule access limit', async () => {
+  await FocusState.open(noon);
+  await FocusState.changeActivity('ppa', 'home_cooking', noon);
+  await FocusState.changeActivity('tbv', 'home_desk_work', noon + MINUTE);
+  await FocusState.scheduleActivity('ppa', 'home_eating', noon + 60 * MINUTE, 1, noon, noon + 2 * MINUTE);
+  await FocusState.scheduleActivity('ppa', 'work_meeting', noon + 120 * MINUTE, 2, noon, noon + 2 * MINUTE);
+  await FocusState.scheduleActivity('tbv', 'home_showering', noon + 61 * MINUTE, 1, noon + MINUTE, noon + 2 * MINUTE);
+  await FocusState.scheduleActivity('tbv', 'home_gaming', noon + 121 * MINUTE, 2, noon + MINUTE, noon + 2 * MINUTE);
+  const commit = PocketDB.mutate;
+  let batches = 0;
+  let maxRuleAccesses = 0;
+  PocketDB.mutate = async (transform, legacy, options) => {
+    batches++;
+    return commit((raw, history) => {
+      const change = transform(raw, history);
+      const segs = change.logs.flatMap(entry => splitLog(entry, (room.revision ?? 0) + 1));
+      // plant_state (2) + user_ppa (3) + user_tbv (3) + 3 per log segment <= 20 Firestore limit
+      const ruleAccesses = 8 + segs.length * 3;
+      maxRuleAccesses = Math.max(maxRuleAccesses, ruleAccesses);
+      assert(ruleAccesses <= 20, `Exceeded Firestore 20-call rule limit: ${ruleAccesses} (${segs.length} segments)`);
+      return change;
+    }, legacy, options);
+  };
+  await FocusState.refresh(noon + 10 * 60 * MINUTE);
+  assert(batches >= 2);
+  assert(maxRuleAccesses <= 20);
+  assert.equal(FocusState.data.users.ppa.currentActivity, 'work_meeting');
+  assert.equal(FocusState.data.users.tbv.currentActivity, 'home_gaming');
+  assert.deepEqual(FocusState.data.users.ppa.activitySchedule, []);
+  assert.deepEqual(FocusState.data.users.tbv.activitySchedule, []);
+});
+
 test('three-day activities log every interval once across concurrent refresh and a final manual change', async () => {
   const end = noon + 3 * DAY_MS;
   await FocusState.open(noon);
