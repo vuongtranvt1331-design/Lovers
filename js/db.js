@@ -342,6 +342,7 @@ async function mutate(transform, needsLegacyLogs, options = {}) {
           });
         }
       }
+      const writeActor = roles.includes(change.actor) ? change.actor : actor;
       transaction.set(refs.room, {
         ...draft,
         revision,
@@ -352,7 +353,7 @@ async function mutate(transform, needsLegacyLogs, options = {}) {
         hasShield: draft.plant.shieldAvailable,
         lastSettledDate: draft.plant.lastEvaluationDate,
         targetWater: draft.plant.targetDrops,
-        actor,
+        actor: writeActor,
         action: options.action ?? 'refresh',
         clientEvaluatedAt: fs.Timestamp.fromMillis(change.evaluatedAt ?? options.now ?? Date.now()),
         updatedAt: fs.serverTimestamp(),

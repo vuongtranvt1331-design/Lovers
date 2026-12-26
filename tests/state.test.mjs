@@ -735,6 +735,8 @@ test('dual overdue T+1/T+2 schedules split into transactions within Firestore 20
   const commit = PocketDB.mutate;
   let batches = 0;
   let maxRuleAccesses = 0;
+  const sessionFields = ['currentActivity', 'startTime', 'plannedEndTime', 'explicitSession',
+    'sessionVersion', 'lastActivityTimestamp', 'sessionId', 'activitySchedule', 'scheduleAnchorAt', 'scheduleVersion'];
   PocketDB.mutate = async (transform, legacy, options) => {
     batches++;
     return commit((raw, history) => {
@@ -744,6 +746,15 @@ test('dual overdue T+1/T+2 schedules split into transactions within Firestore 20
       const ruleAccesses = 8 + segs.length * 3;
       maxRuleAccesses = Math.max(maxRuleAccesses, ruleAccesses);
       assert(ruleAccesses <= 20, `Exceeded Firestore 20-call rule limit: ${ruleAccesses} (${segs.length} segments)`);
+      // Any session change must match the transaction's write actor (never both users in one tx).
+      const changedUsers = ['ppa', 'tbv'].filter(role => sessionFields.some(
+        field => JSON.stringify(raw.users[role]?.[field]) !== JSON.stringify(change.draft.users[role]?.[field])
+      ));
+      assert(changedUsers.length <= 1, `Multiple users changed session in one tx: ${changedUsers.join(', ')}`);
+      if (changedUsers.length === 1) {
+        const writeActor = ['ppa', 'tbv'].includes(change.actor) ? change.actor : options.actor;
+        assert.equal(writeActor, changedUsers[0]);
+      }
       return change;
     }, legacy, options);
   };

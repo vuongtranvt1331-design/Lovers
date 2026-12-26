@@ -60,8 +60,9 @@ service cloud.firestore {
     }
     function validAutomation(before, after) {
       let entries = before.get('activitySchedule', []);
+      let rest = entries.size() > 1 ? [entries[1]] : [];
       return entries.size() > 0
-        && (automatedSlot(before, after, entries[0], 1, entries.removeAll([entries[0]]))
+        && (automatedSlot(before, after, entries[0], 1, rest)
           || (entries.size() == 2 && automatedSlot(before, after, entries[1], 2, [])));
     }
     function scheduleMigration(before, after) {

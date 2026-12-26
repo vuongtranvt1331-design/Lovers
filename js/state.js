@@ -643,7 +643,7 @@ export const FocusState = (() => {
     return total;
   }
 
-  function settle(draft, now, logs) {
+  function settle(draft, now, logs, meta = null) {
     for (let count = 0; count < MAX_SETTLEMENT_EVENTS; count++) {
       if (count > 0 && totalSegments(logs) >= MAX_TRANSACTION_LOG_SEGMENTS) {
         updateTarget(draft);
@@ -687,6 +687,14 @@ export const FocusState = (() => {
         user.scheduleVersion += 1;
         if (!user.activitySchedule.length) user.scheduleAnchorAt = null;
         transitionActivity(draft, user, selected.activity, eventAt, logs);
+        if (meta?.singleSchedule) {
+          // Commit one user's scheduled switch per transaction under that user's
+          // actor so Firestore rules take the direct actor==role path instead of
+          // hitting List.removeAll() on maps in validAutomation().
+          meta.actor = key;
+          updateTarget(draft);
+          return true;
+        }
       }
     }
     updateTarget(draft);
@@ -749,7 +757,14 @@ export const FocusState = (() => {
       user.historyLoggedThrough ??= user.startTime ?? user.idleStartedAt;
     }
     const evaluatedNow = () => Math.max(now, ...USERS.map(key => draft.users[key].lastActivityTimestamp ?? 0));
-    if (settle(draft, now, logs)) return { draft, logs, result: false, pendingSettlement: true, evaluatedAt: evaluatedNow() };
+    const settlement = { singleSchedule: true, actor: null };
+    if (settle(draft, now, logs, settlement)) {
+      return {
+        draft, logs, result: false, pendingSettlement: true,
+        ...(settlement.actor ? { actor: settlement.actor } : {}),
+        evaluatedAt: evaluatedNow(),
+      };
+    }
     // Leave enough Firestore rule budget when an operation also writes logs or messages.
     if (operation && totalSegments(logs) >= MAX_TRANSACTION_LOG_SEGMENTS) {
       return { draft, logs, result: false, pendingSettlement: true, evaluatedAt: evaluatedNow() };
