@@ -9,6 +9,7 @@ import { renderForecast } from './forecast.js';
 import { watchWeather, weatherAt, scorching } from './weather.js';
 import { createAtmosphere } from './atmosphere.js';
 import { bindTree } from './treePanel.js';
+import { createOverpackedHost } from './overpacked.js';
 import { activityAreas, getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js';
 import { AudioEngine } from '../js/audio.js';
 
@@ -42,7 +43,7 @@ let lastTick = 0,
 const clockFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
 function setDockHidden(hidden) {
   clearTimeout(dockTimer);
-  el('world').classList.toggle('dock-hidden', hidden || modal.open || notebook.open);
+  el('world').classList.toggle('dock-hidden', hidden || modal.open || notebook.open || Boolean(overpacked?.isOpen()));
 }
 function showDockSoon() {
   clearTimeout(dockTimer);
@@ -51,6 +52,7 @@ function showDockSoon() {
 let chat, atmosphere,
   tree,
   book,
+  overpacked,
   weather = weatherAt(),
   volume = 0.7,
   effects = true;
@@ -116,8 +118,9 @@ function portrait(id) {
   return img;
 }
 function updateAmbience() {
-  AudioEngine.setCicadas(effects && scorching(weather) && !document.hidden && !modal.open && !notebook.open);
-  AudioEngine.setGardenMusic(zone === 'garden' && !document.hidden);
+  const miniOpen = Boolean(overpacked?.isOpen());
+  AudioEngine.setCicadas(effects && scorching(weather) && !document.hidden && !modal.open && !notebook.open && !miniOpen);
+  AudioEngine.setGardenMusic(zone === 'garden' && !document.hidden && !miniOpen);
 }
 function showMenu(title, kind) {
   pointers.clear();
@@ -395,7 +398,8 @@ function openSlotPicker(item, trigger) {
     btn.append(b, small);
     return btn;
   };
-  picker.append(makeSlotBtn('T0', active ? 'Đang làm' : 'Ngay bây giờ', 'now', () => selectAction(item), active));
+  const nowSub = item.id === 'home_gaming' ? (active ? 'Mở game' : 'Chơi ngay') : (active ? 'Đang làm' : 'Ngay bây giờ');
+  picker.append(makeSlotBtn('T0', nowSub, 'now', () => selectAction(item), active));
   for (const slot of [1, 2]) {
     const match = entries.find(e => e.slot === slot);
     const same = match?.activity === item.id;
@@ -513,11 +517,27 @@ async function cancelQueuedSlot(slot) {
     el('close').disabled = false;
   }
 }
+function overpackedModePanel() {
+  showMenu('Overpacked', 'overpacked');
+  const launch = (mode) => {
+    dismiss();
+    play('chime');
+    overpacked?.open(mode, { profile, sound });
+  };
+  choice('Chơi đơn', 'Một người · Chuyển nhà 3D', () => launch('solo'));
+  choice('Co-op', 'Hai máy · Chơi cùng nhau qua mã phòng', () => launch('coop'));
+  choice('Quay lại', null, dismiss);
+}
 async function selectAction(item) {
   if (busy) return;
   const owner = profile;
   const direct = !modal.open;
+  const isGaming = item.id === 'home_gaming';
   if (players[profile].id === item.id) {
+    if (isGaming) {
+      overpackedModePanel();
+      return;
+    }
     dismiss();
     follow(profile);
     return;
@@ -531,6 +551,12 @@ async function selectAction(item) {
     if (direct && (modal.open || zone !== item.zone || profile !== owner)) return;
     if (item.zone !== zone) switchZone(item.zone);
     busy = false;
+    if (isGaming) {
+      if (!isVisible(item.spot)) view.reset();
+      play('pop');
+      overpackedModePanel();
+      return;
+    }
     dismiss();
     if (!isVisible(item.spot)) view.reset();
     const together = players.ppa.spot === players.tbv.spot;
@@ -774,7 +800,7 @@ function drawLabels() {
 }
 function frame(now) {
   request = 0;
-  if (document.hidden || notebook.open) return;
+  if (document.hidden || notebook.open || overpacked?.isOpen()) return;
   if (now - lastTick >= 1000 / 40) {
     time += Math.min((now - lastTick) / 1000, 0.1);
     lastTick = now;
@@ -795,7 +821,7 @@ function frame(now) {
   if (!modal.open || menu === 'actions') schedule();
 }
 function schedule() {
-  if (!request && !document.hidden && !notebook.open) request = requestAnimationFrame(frame);
+  if (!request && !document.hidden && !notebook.open && !overpacked?.isOpen()) request = requestAnimationFrame(frame);
 }
 function bindInput() {
   function distance() {
@@ -866,6 +892,10 @@ function bindInput() {
     { passive: false }
   );
   document.addEventListener('keydown', (e) => {
+    if (overpacked?.isOpen()) {
+      if (e.key === 'Escape') overpacked.close();
+      return;
+    }
     if (modal.open || notebook.open || e.repeat) return;
     if (e.key === 'Escape') pause();
     if (e.key === '+' || e.key === '=') view.scale(1.25);
@@ -1010,6 +1040,23 @@ try {
     () => { updateAmbience(); schedule(); },
     () => { updateOwnNoteLabel(); if (areas) drawLabels(); }
   );
+  overpacked = createOverpackedHost({
+    onOpen() {
+      pointers.clear();
+      cancelAnimationFrame(request);
+      request = 0;
+      atmosphere.pause();
+      setDockHidden(true);
+      updateAmbience();
+    },
+    onClose() {
+      setDockHidden(false);
+      updateAmbience();
+      lastTick = 0;
+      schedule();
+    },
+    notify,
+  });
   room.start();
   switchZone(players[profile].zone);
   if (autoFollow.matches) view.locate(profile, true);

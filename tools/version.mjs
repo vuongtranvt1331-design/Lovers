@@ -76,7 +76,7 @@ export function classifyFiles(paths = []) {
     }
     if (file.startsWith('js/') || RULE_FILES.has(file)) {
       rule = true;
-    } else if (file.startsWith('game/') || file.startsWith('assets/') || UI_FILES.has(file)) {
+    } else if (file.startsWith('game/') || file.startsWith('assets/') || file.startsWith('minigames/') || UI_FILES.has(file)) {
       ui = true;
     }
   }

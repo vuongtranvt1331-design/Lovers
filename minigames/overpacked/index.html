@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10233f">
+<meta name="application-name" content="Overpacked">
+<meta name="apple-mobile-web-app-title" content="Overpacked">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Chuyển nhà cùng TBV và PPA. Thử sức với 10 căn nhà, chơi một mình hoặc cùng bạn bè.">
+<title>Overpacked • Chuyển nhà 3D</title>
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0}
+#boot{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 38%,#24637c,#142945 78%);font-family:system-ui,sans-serif;color:#fff;text-align:center}
+#boot section{width:min(86vw,340px);display:flex;flex-direction:column;align-items:center;gap:14px}
+#boot h1{margin:0;color:#ffde72;font-size:clamp(21px,6vw,30px);letter-spacing:-.03em}
+#boot p,#boot small{margin:0;line-height:1.55}
+#boot small{color:#bbe3f7}
+#boot svg{width:124px;height:124px;color:#7af9da}
+#boot [hidden]{display:none}
+#boot b{font-size:17px}
+#boot button{border:0;background:#ffdf72;color:#10233f;font-weight:bold;border-radius:16px;padding:14px 26px}
+#sheet #duoBtn,#duoBtn{display:none!important}
+@media(prefers-reduced-motion:no-preference){#boot svg{animation:tiltPhone 2.7s ease-in-out infinite}}
+@keyframes tiltPhone{0%,18%,100%{transform:rotate(0)}50%,77%{transform:rotate(-90deg)}}
+</style></head>
+<body>
+<div id="boot">
+ <section id="turnPhone" hidden>
+  <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true"><rect x="39" y="18" width="42" height="84" rx="9"/><path d="M57 93h6"/></svg>
+  <h1>Xoay ngang điện thoại</h1>
+  <p>Game sẽ bắt đầu tải khi bạn xoay máy sang ngang.</p>
+  <small>Nếu màn hình chưa xoay, hãy bật tự động xoay.</small>
+ </section>
+ <section id="loadArea" role="status" hidden><b>Đang tải trò chơi…</b><button hidden type="button">Thử lại</button></section>
+ <noscript>Hãy bật JavaScript để chơi Overpacked.</noscript>
+</div>
+<script data-game="./assets/overpacked.js?v=6d9f799d49a4">
+(()=>{
+ const entry=document.currentScript.dataset.game;
+ const phone=document.getElementById('turnPhone'),wait=document.getElementById('loadArea');
+ const portrait=matchMedia('(orientation:portrait)'),coarse=matchMedia('(any-pointer:coarse), (pointer:coarse)');
+ const mobile=()=>coarse.matches||navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||
+   navigator.maxTouchPoints>0&&(!matchMedia('(any-pointer:fine)').matches||navigator.platform==='MacIntel'||'ontouchstart' in window);
+ let loading=false;
+ function start(){
+  if(loading)return;
+  if(mobile()&&portrait.matches){phone.hidden=false;wait.hidden=true;return}
+  loading=true;phone.hidden=true;wait.hidden=false;
+  portrait.removeEventListener('change',start);window.removeEventListener('resize',start);
+  const entryScript=document.createElement('script');
+  entryScript.src=entry;
+  entryScript.onerror=()=>{
+    wait.querySelector('b').textContent='Không tải được game. Hãy kiểm tra kết nối hoặc thư mục assets.';
+    const retry=wait.querySelector('button');retry.hidden=false;retry.onclick=()=>location.reload()
+  };
+  entryScript.onload=()=>{
+   const q=new URL(location.href).searchParams;
+   const embedded=q.has('embed')||q.has('nosw')||q.has('lan')||window.self!==window.top;
+   if(window.isSecureContext&&'serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!embedded){
+    navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(error=>console.warn('Không thể lưu bản chơi ngoại tuyến',error));
+   }
+  };
+  document.head.append(entryScript)
+ }
+ portrait.addEventListener('change',start);window.addEventListener('resize',start);start()
+})()
+</script>
+</body></html>
