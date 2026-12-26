@@ -189,25 +189,33 @@ function travelPanel() {
   }
 }
 function connectionSummary() {
-  if (navigator.onLine === false || room.status === 'offline') {
-    return { state: 'offline', label: 'Mất kết nối', detail: 'Chạm để kết nối lại' };
+  if (navigator.onLine === false) {
+    return { state: 'offline', label: 'Mất kết nối mạng' };
+  }
+  if (room.status === 'offline') {
+    return { state: 'offline', label: 'Mất kết nối' };
   }
   if (room.status === 'connecting') {
-    return { state: 'connecting', label: 'Đang kết nối…', detail: 'Đang đồng bộ phòng chung' };
+    return { state: 'connecting', label: 'Đang kết nối…' };
   }
   if (room.status === 'error' || room.lastError) {
-    return { state: 'offline', label: 'Lỗi đồng bộ', detail: 'Chạm để thử kết nối lại' };
+    return { state: 'offline', label: 'Chưa đồng bộ · Lỗi kết nối' };
   }
-  return { state: 'online', label: 'Đã kết nối', detail: 'Phòng chung đang đồng bộ' };
+  if (room.syncing) {
+    return { state: 'connecting', label: 'Đang đồng bộ…' };
+  }
+  if (room.pending > 0) {
+    return { state: 'connecting', label: 'Chưa đồng bộ (' + room.pending + ')' };
+  }
+  return { state: 'online', label: 'Đã đồng bộ' };
 }
 function updateConnectionIndicator(node = el('connectionIndicator')) {
   if (!node) return;
   const info = connectionSummary();
   node.dataset.state = info.state;
   node.querySelector('.conn-label').textContent = info.label;
-  node.querySelector('.conn-detail').textContent = info.detail;
-  node.setAttribute('aria-label', info.label + ' · ' + info.detail);
-  node.title = info.label + ' · ' + info.detail;
+  node.setAttribute('aria-label', info.label + ' · Chạm để kiểm tra lại');
+  node.title = info.label + ' · Chạm để kiểm tra lại';
 }
 function pause() {
   showMenu('Pocket Space', 'pause');
@@ -260,7 +268,7 @@ function pause() {
   level.oninput = () => applyPercent(level.valueAsNumber);
   level.onchange = () => { if (!dragging) play('chime'); };
   showLevel();
-  const conn = button('Trạng thái kết nối', async () => {
+  const conn = button('Trạng thái đồng bộ', async () => {
     if (conn.disabled) return;
     play();
     if (navigator.onLine === false) {
@@ -270,19 +278,18 @@ function pause() {
     }
     conn.disabled = true;
     conn.dataset.state = 'connecting';
-    conn.querySelector('.conn-label').textContent = 'Đang kết nối…';
-    conn.querySelector('.conn-detail').textContent = 'Đang kiểm tra phòng chung';
+    conn.querySelector('.conn-label').textContent = 'Đang đồng bộ…';
     const ok = await room.reconnect();
     conn.disabled = false;
     updateConnectionIndicator(conn);
-    notify(ok ? 'Đã kết nối phòng chung.' : 'Chưa kết nối được. Hãy thử lại sau.');
+    notify(ok ? 'Đã đồng bộ phòng chung.' : 'Chưa đồng bộ được. Hãy thử lại sau.');
   }, 'choice conn-indicator');
   conn.id = 'connectionIndicator';
-  conn.innerHTML = '<i class="conn-dot" aria-hidden="true"></i><span><b class="conn-label"></b><small class="conn-detail"></small></span>';
+  conn.innerHTML = '<i class="conn-dot" aria-hidden="true"></i><span class="conn-label"></span>';
   choices.append(conn);
   updateConnectionIndicator(conn);
   choice(
-    'Hiệu ứng thời tiết',
+    effects ? 'Hiệu ứng thời tiết · Bật' : 'Hiệu ứng thời tiết · Tắt',
     null,
     () => {
       effects = !effects;

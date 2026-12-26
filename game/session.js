@@ -152,6 +152,7 @@ export function session(notify, changed, currentProfile = getProfile) {
   async function refresh(force = false) {
     if (syncing || !online()) return;
     syncing = true;
+    changed();
     try {
       const queued = log.pending().length > 0;
       await log.flush();
@@ -167,9 +168,9 @@ export function session(notify, changed, currentProfile = getProfile) {
       console.error('Pocket Space sync error:', lastError);
       log.error(currentProfile(), 'sync');
       if (!online()) connection();
-      changed();
     } finally {
       syncing = false;
+      changed();
     }
   }
   function tick(waking = false) {
@@ -306,6 +307,12 @@ export function session(notify, changed, currentProfile = getProfile) {
     },
     get lastError() {
       return lastError;
+    },
+    get syncing() {
+      return syncing;
+    },
+    get pending() {
+      return log.pending().length;
     }
   };
 }

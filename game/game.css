@@ -726,12 +726,29 @@ h2 {
   overflow: hidden;
   gap: 0;
   padding: 0;
+  height: 48px;
   min-height: 48px;
   background: rgba(20, 36, 58, 0.56);
   border-color: rgba(255, 253, 243, 0.34);
   box-shadow: inset 0 2px 6px rgba(10, 20, 36, 0.28);
   cursor: ew-resize;
   touch-action: none;
+}
+#panel[data-menu="pause"] .choice:not(.mixer),
+#panel[data-menu="pause"] .choice.active:not(.mixer) {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 0.86em;
+  background: rgba(255, 224, 122, 0.74);
+  border-color: rgba(235, 178, 52, 0.78);
+  color: #2b262d;
+  box-shadow: 0 2px 0 rgba(212, 150, 38, 0.52);
+}
+#panel[data-menu="pause"] .choice:not(.mixer) > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #panel .choice.mixer:active {
   translate: none;
@@ -757,10 +774,6 @@ h2 {
 #connectionIndicator {
   gap: 0.72em;
 }
-#connectionIndicator .conn-label {
-  display: block;
-  font-weight: 950;
-}
 .conn-dot {
   width: 0.78em;
   height: 0.78em;
@@ -770,26 +783,22 @@ h2 {
   box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.28);
 }
 #connectionIndicator[data-state='online'] .conn-dot {
-  background: #22c55e;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.28), 0 0 10px rgba(34, 197, 94, 0.55);
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25), 0 0 8px rgba(22, 163, 74, 0.45);
 }
 #connectionIndicator[data-state='connecting'] .conn-dot {
-  background: #f59e0b;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
+  background: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.28);
   animation: conn-pulse 1.2s ease-in-out infinite;
 }
 #connectionIndicator[data-state='offline'] .conn-dot {
-  background: #ef4444;
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3), 0 0 10px rgba(239, 68, 68, 0.45);
+  background: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.26), 0 0 8px rgba(220, 38, 38, 0.4);
 }
 @keyframes conn-pulse {
   50% { opacity: 0.4; transform: scale(0.86); }
 }
 #switch span {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   font-size: 0.88em;
 }
 @media (max-height: 500px) and (orientation: landscape) {
@@ -803,8 +812,10 @@ h2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .46em;
   }
-  #panel[data-menu="pause"] .choice:not(.mixer) {
-    padding-block: .23em;
+  #panel[data-menu="pause"] .choice,
+  #panel[data-menu="pause"] .choice.mixer {
+    height: 44px;
+    min-height: 44px;
   }
   #panel[data-menu="pause"] :is(.mixer, #switch, #resume, .pause-version) {
     grid-column: 1 / -1;
