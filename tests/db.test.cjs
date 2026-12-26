@@ -117,6 +117,28 @@ async function main() {
   assert.equal(store.get('notes/tbv_' + date).pinnedId, 'tbvPending');
   assert.ok(store.get('notes/tbv_' + date).tasks.oldPin);
   console.log('PASS carried source priority preserves an existing explicit priority today');
+
+  // Exercise note: single deterministic entry, no cross-day duplicates, auto-completes when exercised.
+  const exOwner = 'tbv';
+  const exDay1 = time.offsetDay(date, -1);
+  store.delete('notes/' + exOwner + '_' + date);
+  store.set('notes/' + exOwner + '_' + exDay1, { owner: exOwner, date: exDay1, pendingDay: exDay1,
+    tasks: { auto_exercise: task('Tập thể dục') }, doneIds: [], taskOrder: ['auto_exercise'], pinnedId: null, notesVersion: 2 });
+  // Even if ensureExercise runs before rollover on Day 2, deterministic ID prevents duplication on carry.
+  assert.equal(await env.api.notes.ensureExercise(exOwner, date), 'auto_exercise');
+  assert.equal(await env.api.notes.ensureExercise(exOwner, date), false);
+  await env.test.archiveNoteSource(client, { ref: 'notes/' + exOwner + '_' + exDay1, id: exOwner + '_' + exDay1 }, date);
+  const exDoc = store.get('notes/' + exOwner + '_' + date);
+  assert.deepEqual(exDoc.taskOrder, ['auto_exercise']);
+  // Legacy duplicate unfinished exercise notes are collapsed to one, then auto-checked when exercised.
+  exDoc.tasks.legacyDup = task('Tập thể dục');
+  exDoc.taskOrder.push('legacyDup');
+  assert.equal(await env.api.notes.ensureExercise(exOwner, date), 'auto_exercise');
+  assert.deepEqual(store.get('notes/' + exOwner + '_' + date).taskOrder, ['auto_exercise']);
+  assert.equal(await env.api.notes.completeExercise(exOwner, date), true);
+  assert.deepEqual(store.get('notes/' + exOwner + '_' + date).doneIds, ['auto_exercise']);
+  assert.equal(await env.api.notes.completeExercise(exOwner, date), false);
+  console.log('PASS exercise note stays single across rollover, deduplicates legacy copies and auto-completes');
 }
 test('history cache, note capacity, ordering and priority persist correctly', main);
 

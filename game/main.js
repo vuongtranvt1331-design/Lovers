@@ -654,7 +654,7 @@ function changed() {
   updateHud();
   chat.refresh();
   const exerciseAlert = Boolean(FocusState.data?.plant && FocusState.needsExercise(profile));
-  if (room.status === 'online' && exerciseAlert) book?.ensureExerciseNote(true);
+  if (room.status === 'online' && FocusState.data?.plant) book?.syncExerciseNote(true);
   for (const [id, marker] of markers) {
     marker.dataset.urgent = String(zone === 'park' && exerciseAlert && (id === 'track' || id === 'gym'));
   }

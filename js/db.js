@@ -445,7 +445,17 @@ async function historyDay(date) {
 const NOTE_LIMIT = 300;
 const NOTE_LENGTH = 240;
 const NOTE_ROLLOVER_PAGE = 16;
+const EXERCISE_NOTE_ID = 'auto_exercise';
+const EXERCISE_NOTE_TEXT = 'Tập thể dục';
 let noteRollover;
+
+function isExerciseNoteText(text) {
+  return typeof text === 'string' && text.trim().toLowerCase() === EXERCISE_NOTE_TEXT.toLowerCase();
+}
+
+function exerciseNoteIds(draft) {
+  return draft.taskOrder.filter(id => id === EXERCISE_NOTE_ID || isExerciseNoteText(draft.tasks[id]?.text));
+}
 
 function noteDayId(owner, date) {
   if (!roles.includes(owner) || dateStart(date) === null) {
@@ -599,6 +609,46 @@ async function pinNote(owner, date, id) {
     return true;
   });
 }
+async function ensureExerciseNote(owner, date) {
+  const createdAt = Date.now();
+  return mutateNoteDay(owner, date, draft => {
+    const existing = exerciseNoteIds(draft);
+    if (existing.length) {
+      const keep = existing.find(id => !draft.doneIds.includes(id)) ?? existing[0];
+      const extras = existing.filter(id => id !== keep && !draft.doneIds.includes(id));
+      if (!extras.length) return false;
+      for (const id of extras) {
+        delete draft.tasks[id];
+        draft.taskOrder = draft.taskOrder.filter(value => value !== id);
+        if (draft.pinnedId === id) draft.pinnedId = null;
+      }
+      return keep;
+    }
+    draft.tasks[EXERCISE_NOTE_ID] = { text: EXERCISE_NOTE_TEXT, createdAt };
+    draft.taskOrder.push(EXERCISE_NOTE_ID);
+    return EXERCISE_NOTE_ID;
+  });
+}
+async function completeExerciseNote(owner, date) {
+  return mutateNoteDay(owner, date, draft => {
+    const existing = exerciseNoteIds(draft);
+    const pending = existing.filter(id => !draft.doneIds.includes(id));
+    if (!pending.length) return false;
+    const hasDone = existing.some(id => draft.doneIds.includes(id));
+    const toComplete = hasDone ? null : pending[0];
+    if (toComplete) {
+      draft.doneIds = [...draft.doneIds, toComplete];
+      if (draft.pinnedId === toComplete) draft.pinnedId = null;
+    }
+    for (const id of pending) {
+      if (id === toComplete) continue;
+      delete draft.tasks[id];
+      draft.taskOrder = draft.taskOrder.filter(value => value !== id);
+      if (draft.pinnedId === id) draft.pinnedId = null;
+    }
+    return true;
+  });
+}
 async function archiveNoteSource({ fs, db, refs }, item, date) {
   return fs.runTransaction(db, async transaction => {
     const raw = (await transaction.get(item.ref)).data();
@@ -699,5 +749,7 @@ export const PocketDB = {
     move: watchNoteErrors(moveNote),
     pin: watchNoteErrors(pinNote),
     rollover: watchNoteErrors(rolloverNotes),
+    ensureExercise: watchNoteErrors(ensureExerciseNote),
+    completeExercise: watchNoteErrors(completeExerciseNote),
   },
 };
