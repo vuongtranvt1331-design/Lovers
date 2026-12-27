@@ -49,7 +49,7 @@ function testPush(delayed) {
     target:'settings'};
 }
 
-async function deliver(env, row, item, request) {
+async function deliver(env, row, item, request, receipt) {
   const subscription = JSON.parse(row.subscription);
   const profile = JSON.parse(row.settings).profile;
   try {
@@ -58,12 +58,27 @@ async function deliver(env, row, item, request) {
       options:{ttl:item.target === 'chat' ? 300 : 150, urgency:'high'}
     }, subscription, {subject:origin + '/Lovers/', publicKey:env.VAPID_PUBLIC_KEY, privateKey:env.VAPID_PRIVATE_KEY});
     const response = await request(subscription.endpoint, {...payload, redirect:'error', signal:AbortSignal.timeout(8000)});
+    if (receipt) receipt.status = response.status;
     if (response.status === 404 || response.status === 410) {
       await sql(env, 'DELETE FROM devices WHERE id=?', row.id).run();
       return 'expired';
     }
     return response.ok ? 'accepted' : 'rejected';
   } catch { return 'failed'; }
+}
+
+// A push service accepting a request is different from iOS displaying it.
+// Keep one test result per subscription, without payloads or endpoint URLs.
+async function sendTest(env, row, delayed, request) {
+  const host = new URL(JSON.parse(row.subscription).endpoint).hostname;
+  const receipt = {provider:host.endsWith('.push.apple.com') ? 'Apple' : 'Web Push',
+    at:Date.now(), status:0, delayed};
+  const result = await deliver(env, row, testPush(delayed), request, receipt);
+  if (result !== 'expired') {
+    await sql(env,"UPDATE devices SET sent=json_set(sent,'$.test',json(?)) WHERE id=? AND since=? AND COALESCE(json_extract(sent,'$.test.at'),0)<=?",
+      JSON.stringify(receipt),row.id,row.since,receipt.at).run();
+  }
+  return {result, receipt};
 }
 
 // Reserve the notification before sending. A successful chat write and
@@ -88,7 +103,7 @@ export async function tick(env, now = Date.now(), chatOnly = null, request = fet
     if (chatOnly && (!s.messages || chatOnly !== s.profile)) continue;
     if (!chatOnly && row.test_at && row.test_at <= now) {
       const taken = await sql(env,'UPDATE devices SET test_at=0 WHERE id=? AND test_at=?',row.id,row.test_at).run();
-      if (taken.meta.changes && now - row.test_at < 180000) await deliver(env, row, testPush(true), request);
+      if (taken.meta.changes && now - row.test_at < 180000) await sendTest(env, row, true, request);
     }
     if (isQuiet(s, now)) continue;
     const minute = Math.floor(now/60000 + 420) % 1440;
@@ -147,7 +162,7 @@ export async function handle(req, env, ctx, request = fetch) {
     return reply({ok:true});
   }
   const row = await sql(env,'SELECT * FROM devices WHERE id=?',id).first();
-  if (path === '/check') return reply({settings:row ? JSON.parse(row.settings) : null});
+  if (path === '/check') return reply({settings:row ? JSON.parse(row.settings) : null, receipt:row ? JSON.parse(row.sent).test : undefined});
   if (path === '/subscribe') {
     const settings = settingsFor(body.settings);
     if (!settings) return reply({error:'settings'},400);
@@ -166,8 +181,8 @@ export async function handle(req, env, ctx, request = fetch) {
     now,delayed?1:0,now+60000,id,now-3500).run();
   if (!updated.meta.changes) return reply({error:'slow'},429);
   if (delayed) return reply({queued:true});
-  const result = await deliver(env,row,testPush(false),request);
-  return result === 'accepted' ? reply({accepted:true}) : reply({error:result},result === 'expired'?410:502);
+  const {result,receipt} = await sendTest(env,row,false,request);
+  return result === 'accepted' ? reply({accepted:true,receipt}) : reply({error:result},result === 'expired'?410:502);
 }
 
 export default {

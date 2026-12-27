@@ -53,18 +53,14 @@ function fixture({configured=true, installed=true, existing=false, blockedStorag
   return { api, client, window, navigator, state, stored, calls, subscriptions, timers };
 }
 
-test('local test requests permission on tap and opens the chat without transmitting anything', async () => {
-  const {client, window, navigator, calls} = fixture({configured:false});
-  let asked = false, shown;
-  window.Notification.requestPermission = async () => { asked = true; return 'granted'; };
-  (await navigator.serviceWorker.ready).showNotification = (title, options) => { shown = options; };
-  const tap = client.localTest();
-  assert.ok(asked);
-  await tap;
-  assert.equal(shown.data.target,'chat');
-  assert.equal(shown.data.profile,'ppa');
+test('a test without the Cloudflare endpoint cannot send or display a local notification', async () => {
+  const {client, navigator, calls} = fixture({configured:false});
+  let shown = false;
+  (await navigator.serviceWorker.ready).showNotification = () => { shown = true; };
+  await assert.rejects(client.test());
+  await assert.rejects(client.test(60));
+  assert.equal(shown,false);
   assert.equal(calls.length,0);
-  assert.equal(client.state().enabled,false);
 });
 
 test('iOS Home Screen app, browser tab, disabled push URL and HTTP are distinguished', () => {

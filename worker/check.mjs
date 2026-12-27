@@ -87,7 +87,7 @@ test('subscribe, check, immediate test, throttle and one delayed delivery across
   assert.deepEqual(await f.post('check'), { settings:null });
   assert.deepEqual(await f.subscribe(), { settings });
   assert.deepEqual(await f.post('check'), { settings });
-  assert.deepEqual(await f.post('test'), { accepted:true });
+  assert.deepEqual(await f.post('test'), { accepted:true, receipt:{status:201,at:f.now,provider:'Apple',delayed:false} });
   assert.deepEqual(f.pushes,[{ method:'POST', encoding:'aes128gcm', signed:true, ttl:'150', length:4096, plain:false }]);
   assert.deepEqual(await f.post('test',{},429), { error:'slow' });
   f.now += 4000;
@@ -99,6 +99,15 @@ test('subscribe, check, immediate test, throttle and one delayed delivery across
   await Promise.all([f.tick(),f.tick()]);
   assert.equal(f.pushes.length,2);
   assert.equal((await f.device()).test_at,0);
+  assert.deepEqual((await f.post('check')).receipt, {status:201,at:f.now,provider:'Apple',delayed:true});
+});
+
+test('a push provider rejection never reports success', async t => {
+  const f = fixture(t);
+  await f.subscribe();
+  f.pushStatus = 403;
+  assert.deepEqual(await f.post('test',{},502), {error:'rejected'});
+  assert.equal((await f.post('check')).receipt.status,403);
 });
 
 test('chat signal plus cron sends newest unread once, ignores previous and read messages', async t => {

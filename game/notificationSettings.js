@@ -28,7 +28,7 @@ function advice(state) {
     return 'Hãy mở bản HTTPS của Pocket Space trên trình duyệt hỗ trợ thông báo. Trên iPhone cần iOS 16.4 trở lên.';
   if (state.permission === 'denied')
     return 'Bạn đã chặn thông báo. Hãy cho phép Pocket Space gửi thông báo trong cài đặt của thiết bị hoặc trình duyệt.';
-  if (!state.configured) return 'Đang chờ kết nối Cloudflare. Bạn có thể thử thông báo ngay trên máy và chạm để mở trò chuyện. Lịch nhắc và tin nhắn từ xa chưa hoạt động.';
+  if (!state.configured) return 'Đang chờ kết nối Cloudflare. Chưa thể đăng ký hoặc gửi thử.';
   return '';
 }
 
@@ -61,6 +61,7 @@ export function showNotificationSettings({ modal, choices, showMenu, pause, clie
         <button id="pushNow" type="button">Tạo thông báo ngay</button>
         <button id="pushLater" type="button">Thử sau 1 phút</button>
       </div>
+      <small id="pushReceipt" hidden></small>
     </section>
     <section>
       <h3>Nhắc đổi hoạt động <small>Giờ Hà Nội</small></h3>
@@ -138,9 +139,15 @@ export function showNotificationSettings({ modal, choices, showMenu, pause, clie
       : 'Chỉ cần cấp quyền trên máy này, không cần tạo tài khoản.');
     field('pushToggle').textContent = s.enabled ? 'Tắt thông báo' : 'Bật thông báo';
     field('pushToggle').disabled = s.enabled ? busy : blocked;
-    const local = !s.configured && s.supported && !s.isIosBrowser && s.permission !== 'denied';
-    field('pushNow').disabled = local ? busy : blocked || !s.enabled;
-    field('pushLater').disabled = blocked || !s.enabled;
+    field('pushNow').disabled = field('pushLater').disabled = blocked || !s.enabled;
+    const receipt = form.querySelector('#pushReceipt');
+    receipt.hidden = !s.receipt;
+    if (s.receipt) {
+      const {at, provider, status, delayed} = s.receipt;
+      const when = new Date(at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
+      receipt.textContent = (delayed ? 'Hẹn giờ' : 'Gửi ngay') + ' · ' + when + ' · Cloudflare → ' + provider
+        + (status ? ' · HTTP ' + status : ' · Chưa nhận được phản hồi');
+    }
     for (const input of form.querySelectorAll('input')) input.disabled = blocked;
     const preview = form.querySelector('.push-preview');
     preview.hidden = !field('messages').checked;
@@ -187,9 +194,8 @@ export function showNotificationSettings({ modal, choices, showMenu, pause, clie
   field('pushToggle').onclick = () => client.state().enabled
     ? run(() => client.disable(), 'Đang tắt…', 'Đã tắt thông báo trên máy này.', true)
     : save();
-  field('pushNow').onclick = () => !client.state().configured
-    ? run(() => client.localTest(), 'Đang thử…', 'Đã yêu cầu hiện thông báo trên máy. Bản thử này chưa qua Cloudflare.')
-    : run(() => client.test(), 'Đang gửi…', 'Dịch vụ đã nhận yêu cầu. Hãy kiểm tra thông báo trên máy này.');
+  field('pushNow').onclick = () => run(() => client.test(), 'Cloudflare đang gửi…',
+    'Dịch vụ đẩy đã nhận yêu cầu từ Cloudflare. Hãy kiểm tra thông báo trên máy này.');
   field('pushLater').onclick = () => run(() => client.test(60), 'Đang hẹn giờ…',
     'Đã hẹn gửi. Bạn có thể khóa màn hình và kiểm tra sau 1–2 phút.');
   fill(client.state().settings);

@@ -3,7 +3,7 @@
 Trên iPhone chạy iOS 16.4 trở lên, mở Pocket Space từ biểu tượng trên Màn hình chính. Vào **Tạm dừng → Thông báo**, chọn hồ sơ nhận trên máy này rồi bấm **Bật thông báo**. Mỗi máy có giờ nhắc và hồ sơ độc lập với nhân vật đang xem. Thông báo tin nhắn mặc định ẩn nội dung. Phòng chung chỉ chọn hồ sơ, không xác thực danh tính.
 
 - Khi đã nối máy chủ, **Tạo thông báo ngay** gửi qua Web Push. **Thử sau 1 phút** chờ lần quét đầu tiên sau 60 giây. Có thể khóa máy để kiểm tra. Hai phép thử bỏ qua giờ yên lặng.
-- Nếu chưa cấu hình URL máy chủ, **Tạo thông báo ngay** chỉ thử hiển thị trên máy và mở trò chuyện khi chạm. Lịch tự động và tin nhắn từ xa cần Worker.
+- Cả hai nút thử chỉ hoạt động khi đã cấu hình Cloudflare Worker và đăng ký thiết bị thành công. Không có cơ chế gửi thử cục bộ.
 - Khi gửi tin thành công, ứng dụng báo mã người nhận cho Worker. Worker kiểm tra tin chưa đọc trên Firestore. Nhịp quét mỗi phút dự phòng nếu mất kết nối. Nhấn thông báo mở đúng hồ sơ và cuộc trò chuyện.
 - Worker sử dụng giờ Hà Nội. D1 lưu đăng ký thiết bị, tùy chọn, lịch thử và các mốc chống gửi trùng. Không lưu nội dung tin nhắn hay ghi chú vào D1. Khi tắt thông báo trong ứng dụng, Worker xóa đăng ký máy đó.
 

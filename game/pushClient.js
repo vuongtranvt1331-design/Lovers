@@ -45,7 +45,7 @@ export function signalChat(profile) {
 
 export function notificationClient(currentProfile) {
   const storageKey = 'pocket-device-reminders-v1';
-  let saved, busy = false, error = '', reg, subscription, enabled = false;
+  let saved, busy = false, error = '', reg, subscription, receipt, enabled = false;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints>1);
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches ||
@@ -53,7 +53,7 @@ export function notificationClient(currentProfile) {
   const supported = window.isSecureContext && 'Notification' in window &&
     'serviceWorker' in navigator && 'PushManager' in window;
   const state = () => ({
-    supported, isIosBrowser:ios && !standalone, configured:!!(pushOrigin && pushPublicKey),
+    supported, receipt:enabled ? receipt : null, isIosBrowser:ios && !standalone, configured:!!(pushOrigin && pushPublicKey),
     permission:window.Notification?.permission ?? 'default', enabled, busy, error, settings:saved || defaultReminders(currentProfile())
   });
   function remember(settings) {
@@ -81,22 +81,12 @@ export function notificationClient(currentProfile) {
     if (!subscription) throw Error('Vui lòng bật thông báo trước.');
     const data = await post('/subscribe',{settings,subscription:subscription.toJSON()});
     if (!data.settings) throw Error('Chưa lưu được thông báo.');
+    if (saved?.profile !== settings.profile) receipt = null;
     remember(data.settings);
     enabled = true;
   }
   return {
     state,
-    localTest: () => run(async () => {
-      const permission = window.Notification.permission === 'granted' ? 'granted' :
-        await window.Notification.requestPermission();
-      if (permission !== 'granted') throw Error('Bạn chưa cho phép Pocket Space gửi thông báo.');
-      const registration = await navigator.serviceWorker.ready;
-      await registration.showNotification('Pocket Space · Thử trên máy', {
-        body:'Chạm để thử mở cuộc trò chuyện. Không có tin nhắn nào được gửi.',
-        data:{target:'chat', profile:currentProfile()}, tag:'pocket-local-test',
-        icon:'./assets/icons/icon-192.png', lang:'vi'
-      });
-    }),
     check: () => run(async () => {
       let timeout;
       try {
@@ -107,6 +97,7 @@ export function notificationClient(currentProfile) {
       if (!subscription) { enabled=false; return; }
       const data = await post('/check',{subscription:subscription.toJSON()});
       enabled = Boolean(data.settings);
+      receipt = data.receipt;
       if (enabled) remember(data.settings);
     }),
     enable: settings => run(async () => {
@@ -123,6 +114,7 @@ export function notificationClient(currentProfile) {
       if (!enabled || !subscription) throw Error('Vui lòng bật thông báo trước.');
       const response = await post('/test',{subscription:subscription.toJSON(),delay});
       if (!(delay ? response.queued : response.accepted)) throw Error('Chưa gửi được thông báo thử.');
+      if (response.receipt) receipt = response.receipt;
     }),
     disable: () => run(async () => {
       if (subscription) {
