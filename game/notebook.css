@@ -31,8 +31,6 @@
   width: 44px;
   height: 44px;
   flex: none;
-  border-radius: 50%;
-  background: #ffffff24;
 }
 .book-owners {
   display: grid;
@@ -63,7 +61,6 @@
   text-shadow: none;
   box-shadow: 0 2px #0002;
 }
-#notesClose:hover { background: #bdb69638; }
 #notesDrawer input {
   font: inherit;
   font-size: max(16px, 1em);
@@ -76,7 +73,7 @@
   -webkit-user-select: text;
 }
 #notesDrawer input[type=checkbox]:focus-visible {
-  outline: 2px solid #86d4ff;
+  outline: 2px solid var(--milk);
   outline-offset: 2px;
 }
 .sr-only {
@@ -294,12 +291,15 @@ label.notes-entry {
 #moodPicker button {
   position: relative;
   min-height: 48px;
-  border-radius: 1.5em;
+  border-radius: 16px;
+  transition: opacity .15s ease, background-color .15s ease;
 }
-#moodPicker button[aria-pressed=true] { opacity: 1; }
-#moodPicker button[aria-pressed=true] i {
-  box-shadow: 0 0 0 2px #20324e, 0 0 0 4px var(--milk);
+#moodPicker button[aria-pressed=true] {
+  background: var(--cream);
+  box-shadow: var(--cream-shadow);
+  opacity: 1;
 }
+#moodPicker[data-selected=true] button[aria-pressed=false] { opacity: .3; }
 #moodPicker button:enabled:active i { transform: scale(.92); }
 #moodPicker[aria-busy=true] { cursor: wait; }
 #notesDrawer.compact:focus-within #moodPicker { padding-block: 0; }

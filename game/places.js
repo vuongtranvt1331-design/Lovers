@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { roomLayout } from './layout.js';
 import { section } from './bonsai.js';
+import { makeProp } from './props.js';
 
 const cream = 0xfff0d8, porcelain = 0xfff9ef, ink = 0x364e54;
 const oak = 0xce8552, honey = 0xedb579, walnut = 0x88503c;
@@ -235,6 +236,17 @@ export function makeWeldingBench(portrait) {
 
 export function buildWork(portrait = false, furniture = {}) {
   const parts = workshop();
+  // Custom desktop pots and floor planters use the office's smaller scale.
+  // The desk/meeting variants also receive this function through their kit.
+  if (typeof furniture.officePlant === 'function') {
+    const planter = makeProp('plant', furniture.officePlant);
+    parts.plant = (x, y, z, size = 1) => {
+      const pot = planter.clone();
+      pot.position.set(x,y,z);
+      pot.scale.setScalar(size * .7);
+      parts.root.add(pot);
+    };
+  }
   const {root, box, rounded, disk, rod, ball, plant, bookPile, legSet, seat, sofa} = parts;
   const layout = roomLayout(root, portrait);
   const sea = 0x437d80, mint = 0x8cd0be, paper = 0xfffef6;
@@ -715,7 +727,8 @@ export function buildWork(portrait = false, furniture = {}) {
     furnitureSpots: [
       marker('board', 'classroom', -5.437, 1.718, -4.62),
       marker('desks', 'desks', 5.692, .979, -2.081),
-      marker('meeting', 'meeting', 5.782, .8, 2.822)
+      marker('meeting', 'meeting', 5.782, .8, 2.822),
+      {id:'officePlant', at:[-8.113, 1.45, 3.971]}
     ],
     spots: layout.seats([
       {id:'classroom', name:'Lớp học', at:[-5.398, 1.006, -3.103], seats:[[-6.181, -2.904, .194], [-4.598, -2.904, -.194]]},

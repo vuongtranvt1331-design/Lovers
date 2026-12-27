@@ -9,6 +9,10 @@ const shapes = {
   storm:
     '<path stroke="#99b7d9" fill="#c7e0fb" d="M5 13a3.6 3.6 0 1 1 .5-7A6 6 0 0 1 17 6a3.6 3.6 0 1 1 1 7Z"/><path fill="#ffcb47" stroke="#ffec85" stroke-width="1" d="M12 8h5l-4 6h4L8 23l2-7H6Z"/>',
   pause: '<path stroke-width="4.6" d="M8 5v14m8-14v14"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>',
+  expand: '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5M4 15v5h5"/>',
+  bell: '<path d="M9 20q3 3 6 0M6 10a6 6 0 0 1 12 0c0 5 3 5 3 7H3c0-2 3-2 3-7ZM12 4V2"/>',
+  swap: '<path d="M4 8h16l-4-4M20 16H4l4 4"/>',
   down: '<path stroke-width="3" d="m6 9 6 6 6-6"/>',
   x: '<path d="m6 6 12 12M6 18 18 6"/>',
   check: '<path stroke-width="3" d="m4 12 5 5L20 6"/>',

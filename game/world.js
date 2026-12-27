@@ -258,7 +258,6 @@ export function createWorld(canvas) {
         if (!node.isMesh) return;
         resources.add(node.geometry);
         resources.add(node.material);
-        if (node.name === 'memoryPrint' && node.material.map) resources.add(node.material.map);
       });
     }
     furniture = next;

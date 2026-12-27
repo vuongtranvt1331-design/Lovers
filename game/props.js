@@ -30,8 +30,8 @@ export function makeProp(id, model) {
   function cyl(c,x,y,z,r,h,rBottom=r,ax=0,az=0,n=16) {
     return put(new THREE.CylinderGeometry(r,rBottom,h,n),c,x,y,z,ax,0,az);
   }
-  function oval(c,x,y,z,rx,ry,rz,ax=0,ay=0,az=0) {
-    return put(new THREE.SphereGeometry(1,12,8).scale(rx,ry,rz),c,x,y,z,ax,ay,az);
+  function oval(c,x,y,z,rx,ry,rz,ax=0,ay=0,az=0,segments=12,rows=8) {
+    return put(new THREE.SphereGeometry(1,segments,rows).scale(rx,ry,rz),c,x,y,z,ax,ay,az);
   }
   function ring(c,x,y,z,r,t,ax=0,ay=0) {
     return put(new THREE.TorusGeometry(r,t,6,20),c,x,y,z,ax,ay);

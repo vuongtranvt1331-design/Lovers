@@ -501,7 +501,9 @@ function openNoteDay(owner, date, previous) {
     pinnedId: typeof pinnedId === 'string' && Object.hasOwn(tasks, pinnedId) && !doneIds.includes(pinnedId) ? pinnedId : null };
 }
 function noteSnapshot(owner, date, snapshot) {
-  const raw = snapshot.data();
+  return noteView(owner, date, snapshot.data(), snapshot.metadata.fromCache);
+}
+function noteView(owner, date, raw, fromCache) {
   const doneIds = new Set(raw?.doneIds ?? []);
   const tasks = noteOrder(raw).map(id => {
     const item = raw.tasks[id];
@@ -512,7 +514,8 @@ function noteSnapshot(owner, date, snapshot) {
       ...(item?.carriedFromDate ? { carriedFromDate: item.carriedFromDate } : {}) };
   });
   const pinnedId = tasks.some(task => task.id === raw?.pinnedId && !task.done) ? raw.pinnedId : null;
-  return { owner, date, tasks, pinnedId, archived: Boolean(raw?.archivedTo) || date < today(), fromCache: snapshot.metadata.fromCache };
+  return { owner, date, tasks, pinnedId, archived: Boolean(raw?.archivedTo) || date < today(), fromCache,
+    updatedAt: raw?.updatedAt?.toMillis?.() ?? 0 };
 }
 
 function subscribeNotes(owner, date, onChange, onError = () => {}) {
@@ -559,7 +562,7 @@ async function mutateNoteDay(owner, date, change) {
       throw dbError('failed-precondition', 'Ghi chú ngày đã qua chỉ có thể xem.');
     }
     const draft = openNoteDay(owner, date, previous);
-    const result = change(draft);
+    const result = change(draft, previous);
     if (!result) return false;
     checkNoteCapacity(draft.tasks);
     transaction.set(ref, { ...draft, updatedAt: fs.serverTimestamp() });
@@ -605,17 +608,19 @@ async function removeNote(owner, date, id) {
   });
 }
 
-async function moveNote(owner, date, id, beforeId = null) {
+async function moveNote(owner, date, id, beforeId = null, { returnView = false } = {}) {
   validateNoteTaskId(id);
   if (beforeId !== null) validateNoteTaskId(beforeId);
-  return mutateNoteDay(owner, date, draft => {
+  return mutateNoteDay(owner, date, (draft, previous) => {
     if (id === beforeId || !Object.hasOwn(draft.tasks, id)
       || (beforeId !== null && !Object.hasOwn(draft.tasks, beforeId))) return false;
     const order = draft.taskOrder.filter(value => value !== id);
     order.splice(beforeId === null ? order.length : order.indexOf(beforeId), 0, id);
     if (equal(order, draft.taskOrder)) return false;
     draft.taskOrder = order;
-    return true;
+    // The listener can lag the commit. Return the real transaction's merged
+    // rows and the last version it superseded, without a second document read.
+    return returnView ? noteView(owner, date, { ...draft, updatedAt: previous.updatedAt }, false) : true;
   });
 }
 async function pinNote(owner, date, id) {

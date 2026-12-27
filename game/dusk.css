@@ -21,7 +21,7 @@
 :root[data-theme=dark] :is(#panel, #notesDrawer)::backdrop { background: #07122173; }
 :root[data-theme=dark] :is(#panel, #notesDrawer) header { background: #0e1d30b3; color: var(--milk); }
 :root[data-theme=dark] #panel .choice:not(.mixer),
-:root[data-theme=dark] #panel :is(.studio-row, .album-grid) button,
+:root[data-theme=dark] #panel .studio-row button,
 :root[data-theme=dark] #panel .slot-btn,
 :root[data-theme=dark] #panel .queue-cancel,
 :root[data-theme=dark] #panel .push-settings button:not(#pushSave, #pushToggle),
@@ -45,14 +45,10 @@
   border-color: #83c7f19e;
   color: #cfecff;
 }
-:root[data-theme=dark] #panel .choice.mixer:after { background: #16283ff5; color: var(--milk); }
 :root[data-theme=dark] #panel .volume-fill { box-shadow: 2px 0 6px #e6b76640; }
-:root[data-theme=dark] #panel .fabrics { color: var(--milk); border-color: var(--line); }
-:root[data-theme=dark] #panel .fabrics button[aria-pressed=true] { outline-color: var(--dusk-gold); }
-:root[data-theme=dark] #panel .fabrics button:disabled {
-  background: linear-gradient(#182840a6, #14243cd9), var(--swatch);
-  color: var(--dusk-muted);
-  text-shadow: none;
+:root[data-theme=dark] #panel[data-menu=pause] {
+  --on-ink: #7de8a3;
+  --off-ink: #ff9496;
 }
 :root[data-theme=dark] .furn-pins svg { border-color: #d6e0ecc9; }
 :root[data-theme=dark] .furn-pins [aria-pressed=true] svg { box-shadow: 0 0 0 3px #d7c0964d; }
@@ -86,7 +82,7 @@
   color-scheme: dark;
 }
 :root[data-theme=dark] :is(#notesInput,#chatInput)::placeholder { color: var(--dusk-muted); }
-:root[data-theme=dark] #notesDrawer input:not([type=checkbox]):focus,
+:root[data-theme=dark] #notesDrawer input:not([type=checkbox]):focus { border-color:var(--glass-edge); }
 :root[data-theme=dark] #chatInput:focus { border-color: var(--dusk-blue); }
 :root[data-theme=dark] #notesDrawer .notes-entry input:checked + span { color: #adbed0; }
 :root[data-theme=dark] #notesDrawer .notes-row-tools button:not(.notes-delete) { color: var(--dusk-muted); }

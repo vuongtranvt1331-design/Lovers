@@ -282,9 +282,6 @@ svg {
   height: var(--face);
   border: 2px solid var(--milk);
 }
-.presence .portrait + .portrait {
-  margin-left: calc(-.14 * var(--face));
-}
 .presence .portrait:only-child {
   box-shadow: 0 1px 0 #0002;
 }
@@ -296,15 +293,17 @@ svg {
   top: calc(100% - 2px);
   left: calc(50% - 5px);
 }
-#zones button .presence svg {
-  position: absolute;
-  bottom: -4px;
-  left: 50%;
-  translate: -50% 0;
-  width: calc(.58 * var(--face));
-  height: calc(.58 * var(--face));
+#zones button .presence svg:only-child {
+  width: var(--face);
+  height: var(--face);
+  padding: calc(.13 * var(--face));
+  border-radius: 50%;
+  background: #ffe3ea;
+  border: 2px solid var(--milk);
+  filter: none;
   transform: none;
 }
+#zones button .presence svg path { stroke: #d6456e; fill: #ff6388; }
 .row.camera-tools {
   height: var(--dock-height);
   gap: 2px;
@@ -546,8 +545,6 @@ h2 {
   font-weight: 1000;
 }
 #close {
-  background: #ffffff25;
-  border-radius: 50%;
   width: 44px;
   height: 44px;
 }
@@ -636,12 +633,12 @@ h2 {
 }
 #loading::before { bottom:-30vh; left:-31vw; rotate:14deg }
 #loading::after { bottom:-25vh; right:-36vw; rotate:-17deg }
-.coffee-logo {
+.cofi-logo {
   width: min(92vw, 108vh, 560px);
   color:#361f1a;
   font-size: clamp(17px, min(4.9vw, 5vh), 27px);
 }
-.coffee-logo img {
+.cofi-logo img {
   display: block;
   width: 100%;
   height: auto;
@@ -653,8 +650,8 @@ h2 {
   text-shadow: 0 1px #fffff2;
   font-weight: 1000;
 }
-.coffee-trail { display:flex; gap:.68em; margin-top:clamp(8px,2.6vh,32px) }
-.coffee-trail i {
+.cofi-trail { display:flex; gap:.68em; margin-top:clamp(8px,2.6vh,32px) }
+.cofi-trail i {
   width:1.28em;
   height:1.28em;
   background: radial-gradient(ellipse 29% 26% at 50% 69%,#452920 90%,transparent),
@@ -664,11 +661,11 @@ h2 {
   animation: paw-step 1.6s infinite ease-in-out;
   rotate:-15deg;
 }
-.coffee-trail i:nth-child(2) { animation-delay:.22s; rotate:15deg }
-.coffee-trail i:nth-child(3) { animation-delay:.44s }
+.cofi-trail i:nth-child(2) { animation-delay:.22s; rotate:15deg }
+.cofi-trail i:nth-child(3) { animation-delay:.44s }
 @keyframes paw-step { 0%,70%,100% { opacity:.26 } 32% { opacity:.98; transform:translateY(-3px) } }
 #loading [role=status] { font-size:clamp(13px, 2.1vh, 17px); font-weight:800; max-width:min(90%,30em) }
-#loading:has(button:not([hidden])) .coffee-trail { display:none }
+#loading:has(button:not([hidden])) .cofi-trail { display:none }
 #loading button {
   color: var(--navy);
   background: var(--cream);
@@ -678,12 +675,12 @@ h2 {
   border-radius: 18px;
 }
 @media (max-height:480px) {
-  .coffee-logo { width:min(84vw,97vh,420px) }
-  .coffee-trail { margin:0 }
-  #loading:has(button:not([hidden])) .coffee-logo { width:min(70vw,74vh) }
+  .cofi-logo { width:min(84vw,97vh,420px) }
+  .cofi-trail { margin:0 }
+  #loading:has(button:not([hidden])) .cofi-logo { width:min(70vw,74vh) }
 }
 @media (prefers-reduced-motion:reduce) {
-  .coffee-trail i { animation:none }
+  .cofi-trail i { animation:none }
 }
 [hidden] {
   display: none !important;
@@ -785,22 +782,6 @@ h2 {
   cursor: ew-resize;
   touch-action: none;
 }
-#panel[data-menu="pause"] .choice:not(.mixer),
-#panel[data-menu="pause"] .choice.active:not(.mixer) {
-  height: 48px;
-  min-height: 48px;
-  padding: 0 0.86em;
-  background: rgba(255, 224, 122, 0.74);
-  border-color: rgba(235, 178, 52, 0.78);
-  color: #2b262d;
-  box-shadow: 0 2px 0 rgba(212, 150, 38, 0.52);
-}
-#panel[data-menu="pause"] .choice:not(.mixer) > span {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 #panel .choice.mixer:active {
   translate: none;
 }
@@ -848,40 +829,6 @@ h2 {
 }
 @keyframes conn-pulse {
   50% { opacity: 0.4; transform: scale(0.86); }
-}
-#switch span {
-  font-size: 0.88em;
-}
-@media (max-height: 500px) and (orientation: landscape) {
-  #panel[data-menu="pause"] {
-    width: min(37em, calc(var(--play-width) - 24px));
-  }
-  #panel[data-menu="pause"] header {
-    padding-block: .25em;
-  }
-  #panel[data-menu="pause"] #choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .46em;
-  }
-  #panel[data-menu="pause"] .choice,
-  #panel[data-menu="pause"] .choice.mixer {
-    height: 44px;
-    min-height: 44px;
-  }
-  #panel[data-menu="pause"] :is(.mixer, #switch, #resume, .pause-version) {
-    grid-column: 1 / -1;
-  }
-}
-.pause-version {
-  text-align: center;
-  font-size: 0.78em;
-  font-weight: 850;
-  color: #253a54;
-  text-shadow: 0 1px 2px rgba(255, 253, 243, 0.65);
-  letter-spacing: 0.02em;
-  margin-top: 2px;
-  user-select: text;
-  -webkit-user-select: text;
 }
 @media (max-width: 940px) {
   #zones button {

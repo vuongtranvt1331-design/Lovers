@@ -42,7 +42,7 @@ const {outputFiles:[css]} = await build({minify:true, write:false, charset:'utf8
 const styles = 'app/style-' + hash(css.contents) + '.css';
 const bundle = {[core.path]:core.binary, [scene.path]:scene.binary, [start]:loader.contents, [styles]:css.contents};
 
-const common = ['manifest.webmanifest', 'game/nunito.woff2', 'assets/icons/icon.svg', 'assets/icons/cofi-wordmark.webp',
+const common = ['manifest.webmanifest', 'game/nunito.woff2', 'assets/cofi-frame.webp', 'assets/icons/icon.svg', 'assets/icons/cofi-wordmark.webp',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/apple-touch-icon.png', 'assets/icons/moods.webp'];
 const html = read('index.html')
   .replace(/name="pocket-version" content="[^"]+"/, 'name="pocket-version" content="' + displayVersion + '"')

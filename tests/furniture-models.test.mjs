@@ -7,12 +7,12 @@ import { buildWork } from '../game/places.js';
 const rooms = {
   home: {
     ids: ['fridge','kitchen','bed','sofa','plant'],
-    swatches: ['chairLeft','chairRight'],
+    swatches: ['chairs'],
     build: (portrait, models) => buildHome(portrait, {}, models),
     actions: [['bed','sleep'],['kitchen','cook'],['sofa','relax'],['books','read']]
   },
   school: {
-    ids: ['board','desks','meeting'],
+    ids: ['board','desks','meeting','officePlant'],
     build: buildWork,
     actions: [['classroom','teach'],['desks','type'],['meeting','meeting']]
   }
@@ -45,14 +45,12 @@ function checkTextiles({root,setDecor}) {
   for (const [material,original] of fabric) assert.notEqual(material.color.getHex(), original);
 }
 
-function checkChairs({root,spots,furnitureSpots}, left, right) {
+function checkChairs({root,spots,furnitureSpots}, [base,cushion]) {
   const seats = spots.find(spot => spot.id === 'books').seats;
-  for (const [i,id] of rooms.home.swatches.entries()) {
-    const [x,z] = seats[i];
-    const {at} = furnitureSpots.find(marker => marker.id === id);
-    assert.deepEqual([at[0],at[2]], [x,z]);
+  const {at} = furnitureSpots.find(marker => marker.id === 'chairs');
+  for (const i of [0,1]) assert.ok(Math.abs(at[i*2] - (seats[0][i]+seats[1][i])/2) < 1e-6);
+  for (const id of ['chairLeft','chairRight']) {
     const chair = root.getObjectByName(id);
-    const [base,cushion] = i ? right : left;
     assert.deepEqual(chair.children.map(mesh => mesh.material.color.getHex()),
       [base,base,cushion,base,base], id);
   }
@@ -95,20 +93,27 @@ for (const [zone,{ids,swatches=[],build,actions}] of Object.entries(rooms)) {
       const original = build(portrait);
       checkAnchors(original.furnitureSpots,[...ids,...swatches],portrait);
       if (zone === 'home') {
-        checkChairs(original,peach,honey);
+        checkChairs(original,peach);
         checkDoubleBed(original,portrait);
       }
       for (const style of [1,2]) {
         const used = new Set();
-        const models = zone === 'home' ? {chairLeft:style,chairRight:3-style} : {};
+        const models = zone === 'home' ? {chairs:style} : {};
         for (const id of ids) {
-          const {default: model} = await import(`../assets/furniture/${id}-${style}.js`);
+          const asset = id === 'officePlant' ? 'plant' : id;
+          const {default: model} = await import(`../assets/furniture/${asset}-${style}.js`);
           models[id] = (...args) => { used.add(id); return model(...args); };
         }
         const room = build(portrait,models);
         assert.deepEqual(used, new Set(ids));
         assert.deepEqual(room.spots, original.spots);
         assert.deepEqual(room.furnitureSpots, original.furnitureSpots);
+        // The projection desk/table variants have no decorative tabletop
+        // plants. Every other pot, including the washer's, uses the selection.
+        const pots = room.root.getObjectsByProperty('name','plant');
+        assert.equal(pots.length, zone === 'home' ? 7 : style === 1 ? 15 : 12);
+        assert.ok(pots.every(pot => pot.children[0].geometry === pots[0].children[0].geometry));
+        if (zone === 'home') assert.ok(pots.some(pot => pot.parent.name === 'washer' && pot.userData.dynamic));
         for (const [spot,action] of actions) {
           const actor = { zone,spot,action };
           room.update(1.5,{ppa:actor,tbv:actor});
@@ -116,7 +121,7 @@ for (const [zone,{ids,swatches=[],build,actions}] of Object.entries(rooms)) {
         if (zone === 'home') {
           checkDoubleBed(room,portrait);
           checkTextiles(room);
-          checkChairs(room,style === 1 ? honey : mint,style === 1 ? mint : peach);
+          checkChairs(room,style === 1 ? honey : mint);
         }
       }
     });

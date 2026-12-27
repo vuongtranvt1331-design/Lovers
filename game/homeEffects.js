@@ -301,24 +301,6 @@ export function homeEffects(root, layout) {
       cup.visible = players[owner(side)]?.id !== 'home_idle';
     });
   }
-  function steam(cup) {
-    // Keep steam behind the cup's own visibility gate.
-    const wisp = new T.Mesh(
-      new T.TubeGeometry(new T.CatmullRomCurve3([
-        new T.Vector3(0,0,0), new T.Vector3(-.054,.12,0),
-        new T.Vector3(.029,.25,0), new T.Vector3(-.027,.4,0)
-      ]),12,.016,5),
-      new T.MeshBasicMaterial({color:0xfff4dc,transparent:true,depthWrite:false})
-    );
-    dynamic(cup,wisp,0,.356,0);
-    effects.push(t => {
-      if (!cup.visible) return;
-      const age = (t*.64)%1;
-      wisp.position.y = .345+.14*age;
-      wisp.rotation.y = .8*Math.sin(t*1.2);
-      wisp.material.opacity = .75*Math.sin(Math.PI*age);
-    });
-  }
 
   function shower(fixture, seats) {
     // Local coordinates here rotate with the bathroom. All the water, including
@@ -431,5 +413,5 @@ export function homeEffects(root, layout) {
     for (const id of ids) lamps[id].intensity = 0;
     for (const effect of effects) effect(t, players);
   }
-  return { pot, reading, workstation, television, fan, coffee, washer, shower, basin, update, clock, curtain, contact, steam };
+  return { pot, reading, workstation, television, fan, coffee, washer, shower, basin, update, clock, curtain, contact };
 }

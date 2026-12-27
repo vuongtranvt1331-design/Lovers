@@ -24,24 +24,21 @@
   border-color: #fff8e433;
   text-shadow: var(--glass-type);
 }
-#panel #choices p, #panel .pause-version, #panel .chat-empty,
+#panel #choices p, #panel .chat-empty,
 #panel :is(.wx-credit, .wx-effect, .wx-sun, .wx-title), #toast,
 .furn-caption, .furn-head button:not([aria-pressed=true]):not(#saveFurniture) {
   color: var(--milk);
   text-shadow: var(--glass-type);
 }
-#panel #choices p, #panel .pause-version { line-height: 1.38; }
+#panel #choices p { line-height: 1.38; }
 .volume-fill, #markers .mark i { background: var(--cream); }
 #panel .choice.mixer { background: #0c20395e; }
-#panel .choice.mixer:focus-within { outline-color: var(--milk); }
 
 /* Filled actions use the same material across menus. In segmented controls
    only the selected option receives the full cream fill. */
 #zones button[aria-pressed=true],
 #panel .choice:not(.mixer),
-#panel[data-menu=pause] .choice:not(.mixer),
-#panel[data-menu=pause] .choice.active:not(.mixer),
-#panel :is(.album-grid, .studio-row) button,
+#panel .studio-row button,
 #panel .slot-btn, #panel .queue-cancel, #chatSend,
 #panel .push-settings button, #panel .push-settings[data-enabled=true] #pushToggle,
 #careRow #treeWater, #previewRow #exitPreview, #saveFurniture,
@@ -62,12 +59,20 @@
 #panel .slot-btn.cancel { background: var(--pane); }
 #panel .slot-picker { background: #12274233; border-color: #fff9e535; }
 #panel .queue-pill { background: #d6f2f9ed; border-color: var(--glass-edge); }
-#panel .fabrics { color: var(--ink); background: var(--pane); }
-#panel :is(#close,.return-pause), #notesClose, #cancelFurniture {
+#panel .return-pause, #cancelFurniture {
   color: var(--milk);
   background: #ffffff20;
   box-shadow: inset 0 0 0 1px #fff8df45;
 }
+#close, #notesClose {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: var(--milk);
+}
+#close svg, #notesClose svg { width: 24px; height: 24px; stroke-width: 3; }
+#close:focus-visible svg, #notesClose:focus-visible svg { transform: scale(1.12); color: #ffcdba; }
 #furnitureEditor .furn-pins [aria-pressed=true] svg { background: var(--cream); }
 .furn-styles button[aria-pressed=false] { background: #10294449; }
 
@@ -78,7 +83,17 @@
   border-color: #21385636;
 }
 #notesInput::placeholder, #chatInput::placeholder { color: #52647a; opacity: 1; }
-#notesDrawer input:not([type=checkbox]):focus, #chatInput:focus {
+#notesDrawer input:not([type=checkbox]):focus {
+  outline: none;
+  border-color: var(--glass-edge);
+  box-shadow: inset 0 0 0 1px #7e7a7180;
+}
+#notesDrawer button:not(#notesClose):focus-visible,
+#panel[data-menu=pause] button:not(#close):focus-visible {
+  outline: 2px solid var(--milk);
+  outline-offset: 1px;
+}
+#chatInput:focus {
   outline: none;
   border-color: #86d4ff;
   box-shadow: 0 0 0 2px #86d4ff33;
@@ -132,6 +147,96 @@
   #zones button[aria-pressed=false]:hover, #zones #notesOpen:hover { background: #fff8df27; }
 }
 
+/* Pause keeps paired actions together and leaves the two destinations at the bottom. */
+#panel[data-menu=pause] {
+  width: min(25em, calc(var(--play-width) - 24px));
+  --on-ink: #15753d;
+  --off-ink: #bf3038;
+}
+#panel[data-menu=pause] header { gap: .4em; padding: .68em .52em 0 .8em; border:0; background:none; }
+#panel[data-menu=pause] #panelTitle {display:none}
+#panel[data-menu=pause] #close { color:#ff9b9e }
+#panel[data-menu=pause] #choices {
+  padding: .72em .8em .12em;
+  gap: .56em;
+}
+#switch { padding: .38em .7em; min-width: 0; flex:1; }
+#switch img { height: 2.6em; width: 2.6em; flex: none; }
+#switch div { min-width: 0; }
+#switch b { font-weight: 950; }
+#switch span {
+  display: block;
+  font-size: .83em;
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#panel .sound-row .mixer { min-height: 44px; height: 44px; }
+.pause-settings, .pause-actions, .studio-row {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .55em;
+}
+.pause-settings > :last-child:nth-child(odd) { grid-column: 1/-1; }
+#panel :is(.pause-actions,.pause-settings) > button {
+  border-width: 1px;
+  border-radius: 1em;
+  padding: .48em .68em;
+  min-height: 46px;
+  font-size: .94em;
+  font-weight: 950;
+  gap: .5em;
+  line-height: 1.15;
+}
+.pause-settings > button, .pause-actions button { justify-content: center; text-align: center; }
+.pause-settings > button span { text-wrap: balance; }
+#panel .pause-settings > .pause-toggle { gap: .25em; padding-inline: .4em; }
+#panel .pause-settings svg:first-child { width: 1.23em; height: 1.23em; }
+#panel .pause-toggle svg, #resume svg { margin:0; width: 1.23em; height: 1.23em; stroke-width: 3.6; }
+.pause-toggle[aria-pressed=true] svg, #resume svg { color: var(--on-ink); }
+.pause-toggle[aria-pressed=false] svg { color: var(--off-ink); }
+.studio-row button {
+  min-height: 78px;
+  padding: .48em .28em;
+  flex-direction: column;
+  gap: .22em;
+  border-radius: 1.1em;
+  font-size: 1.04em;
+  font-weight: 1000;
+}
+.studio-row svg { width: 2.28em; height: 2.28em; }
+#panel[data-menu=pause] button:active { transform: scale(.975); }
+.pause-footer {
+  display: flex;
+  justify-content: center;
+  padding-bottom:.46em;
+}
+.pause-version { font-size:.78em; font-weight: 850; opacity: .85; user-select: text; }
+#panel[data-menu=gallery] #choices { text-align: center; gap: 0; padding: 1.6em 1em; }
+.gallery-art svg { margin: 0 auto .65em; width: 4em; height: 4em; }
+#panel[data-menu=gallery] #choices p:first-of-type { font-size: 1.06em; font-weight: 950; }
+@media (max-height: 530px) and (min-width: 560px) {
+  #panel[data-menu=pause] { width: min(44em, calc(var(--play-width) - 26px)); }
+  #panel[data-menu=pause] header { padding-block: .45em 0; }
+  #panel[data-menu=pause] #choices {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-areas: "audio options" "go options" "links links" "info info";
+    gap: .36em .72em;
+    padding-block: .5em .35em;
+  }
+  .sound-row { grid-area: audio; }
+  .pause-settings { grid-area: options; }
+  .pause-actions { grid-area: go; }
+  .studio-row { grid-area: links; }
+  .studio-row button {min-height: 64px; flex-direction:row; gap:.55em;}
+  .pause-footer { grid-area: info; padding:0; }
+  .pause-settings, .pause-actions, .studio-row { gap: .36em; }
+}
+@media (max-width: 365px) {
+  #panel[data-menu=pause] #choices { padding: .5em .6em 0; gap: .45em; }
+  #panel :is(.pause-actions,.pause-settings) > button { font-size: .88em; gap: .34em; }
+}
+
 /* A pending note takes priority over water progress, including a full area. */
 #markers {
   --pin-none: linear-gradient(#fff1a6, #ffc34c);
@@ -159,6 +264,6 @@
   background:#17284040;
   box-shadow: inset 0 2px 14px #c3cabc1c;
 }
-:root[data-theme=dark] .coffee-logo img { filter: brightness(.85) drop-shadow(0 .28em .35em #08111f45); }
+:root[data-theme=dark] .cofi-logo img { filter: brightness(.85) drop-shadow(0 .28em .35em #08111f45); }
 :root[data-theme=dark] #loading strong { color: #ebc296; text-shadow: 0 1px #0f192e; }
-:root[data-theme=dark] .coffee-trail { filter: invert(.8); }
+:root[data-theme=dark] .cofi-trail { filter: invert(.8); }

@@ -33,6 +33,7 @@ export function bindMoodPicker(dialog, currentProfile, online, report, play) {
     const owner = dialog.dataset.owner;
     const mine = owner === currentProfile();
     const mood = moodOf(owner);
+    bar.dataset.selected = String(Boolean(mood));
     bar.setAttribute('aria-label', mine ? 'Cảm xúc của bạn. Chạm lại để bỏ chọn.' : 'Cảm xúc của ' + owner.toUpperCase());
     bar.setAttribute('aria-busy', String(pending));
     for (const button of buttons) {

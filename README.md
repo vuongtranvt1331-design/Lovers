@@ -21,19 +21,19 @@ Mỗi hồ sơ có một dòng **Học bài** trong sổ nếu chưa bắt đầ
 
 - Dùng điện thoại dọc hoặc ngang. Bàn ghế và góc nhìn tự đổi theo màn hình. Đổi hướng không làm gián đoạn hoạt động.
 - Kéo để xem xung quanh. Chụm hai ngón hoặc lăn chuột để thu phóng. Kính lúp chuyển giữa cận cảnh và toàn cảnh. Mũi tên đưa bạn về đúng vị trí nhân vật của mình.
-- Thanh dưới cho phép xem khu vực khác mà vẫn giữ hoạt động đang chạy. Avatar tròn chỉ vị trí của từng người trên cả hai hồ sơ. Nếu cùng địa điểm, PPA ở bên trái, TBV ở bên phải, có một tim nhỏ ở giữa.
-- Trong **Tạm dừng**, dùng nút loa hoặc kéo thanh âm lượng. Thời gian hoạt động vẫn trôi khi mở menu.
+- Thanh dưới cho phép xem khu vực khác mà vẫn giữ hoạt động đang chạy. Hai người ở hai nơi sẽ có avatar riêng. Khi cùng địa điểm, một trái tim trong vòng tròn đại diện cho cả hai.
+- Trong **Tạm dừng**, kéo thanh âm lượng dưới nút đổi nhân vật. Kéo hết sang trái để tắt tiếng. Dấu ✓ xanh và × đỏ cho biết từng tùy chọn đang bật hay tắt. Tháng 12 có thêm trang phục và cây Noel.
 
-### Ngôi nhà và kỷ niệm
+### Trang trí và Gallery
 
 - Để xem cảnh hai người cùng uống trà, chọn **Phòng khách → Nghỉ ngơi** cho từng hồ sơ. Cofi cuộn tròn trong giỏ cạnh sofa. Dùng hai ngón để nhìn gần hơn.
 - Trên một màn hình tải duy nhất, game đồng thời tải cảnh 3D và tìm vị trí của PPA, TBV. Khi mất mạng, game dùng bản lưu trên máy nếu đã biết vị trí của cả hai. Lần mở đầu tiên trên máy mới cần kết nối mạng.
 - Vào **Tạm dừng → Trang trí**, chọn **Nhà** hoặc **Chỗ làm** rồi chạm biểu tượng con lăn sơn trên đồ vật. Mỗi món có 3 kiểu. Chạm **Lưu** để ghi lại cả hai khu vực, hoặc **×** để hủy và trở về góc nhìn trước đó. Thao tác trong chế độ này không đổi hoạt động của hai người.
-- Hai ghế lười ở góc đọc sách có thể phối màu riêng. Chọn một ghế rồi chọn hồng đào, vàng mật ong hoặc xanh bạc hà.
-- Mẫu nội thất lưu riêng cho PPA và TBV trên trình duyệt đang dùng. Khi vào game, chỉ các mẫu đã chọn được tải thêm từ `assets/furniture/`. Các mẫu khác được tải khi mở Trang trí. Xóa dữ liệu trang web sẽ đặt lại lựa chọn trên máy.
-- Trong **Tạm dừng → Màu vải**, đổi màu sofa, thảm và chăn. Hai bảng màu bổ sung mở ở cấp Bonsai 3 và 6. Tháng 12 có thêm tùy chọn trang phục và cây Noel.
-- **Kỷ niệm** lưu tối đa 40 ảnh trên trình duyệt hiện tại. Ảnh chỉ chứa cảnh 3D và thời tiết. Bạn có thể chụp, đặt ảnh lên kệ sách, xóa ảnh hoặc tắt tự chụp. Ảnh và màu nội thất được lưu riêng trên máy. Xóa dữ liệu trang web sẽ xóa chúng.
-- **Tặng quà** gửi một lời nhắn vào phòng chung. Quà mới nhất trong các tin nhắn gần đây xuất hiện trên bàn phòng khách tối đa 24 giờ.
+- Chọn cây để đổi tất cả chậu trang trí trong cùng khu sang mẫu mặc định, thông nhỏ hoặc đào. Cả ba mẫu đều có sẵn từ đầu. Nhà và Chỗ làm lưu lựa chọn riêng.
+- Hai ghế đọc sách dùng chung một nút màu. Nếu hai ghế đã có màu riêng, màu ghế trái được ưu tiên. Nếu trước đây chỉ đổi ghế phải, cả hai ghế dùng màu đó.
+- Chọn sofa hoặc giường để đổi màu đệm hoặc chăn. Màu thảm đã lưu được giữ nguyên. Màu mới mở ở cấp 3 và 6. Mỗi kiểu nội thất chưa mở đều ghi cấp Bonsai cần đạt.
+- Mẫu mới mở dần từ cấp 2 đến 9. Thiết bị ghi nhớ cấp cao nhất hai người đã đạt và giữ các mẫu đang dùng từ bản cũ. Lựa chọn được lưu riêng theo hồ sơ trên trình duyệt hiện tại. Lúc khởi động chỉ tải mẫu đã chọn, khi mở Trang trí chỉ tải thêm những mẫu đã mở khóa.
+- Khung trên kệ có ảnh Cofi. **Gallery** là màn hình giới thiệu thư viện ảnh chung, chưa hỗ trợ tải ảnh. Ứng dụng đã ngừng tự chụp cảnh và không xóa kho ảnh cũ trên thiết bị.
 
 ### Hoạt động theo khu vực
 
@@ -51,6 +51,8 @@ Mỗi hồ sơ có một dòng **Học bài** trong sổ nếu chưa bắt đầ
 ## Ghi chú và nước tưới
 
 Trong **Ghi chú**, chạm ảnh PPA hoặc TBV để đổi sổ. Cả hai có thể thêm, sắp xếp, tích và xóa việc. Lúc 0 giờ Hà Nội, sổ giữ lại các việc chưa xong và ẩn việc đã tích. Nếu ứng dụng đang đóng hoặc mất mạng, các việc còn dở được đồng bộ khi kết nối lại. Việc đã hẹn từ phiên bản cũ vẫn xuất hiện vào ngày đã chọn. Tích đủ 5 việc, chủ sổ tự nhận 2 giọt một lần trong ngày.
+
+Kéo dấu ba chấm để đổi vị trí ngay trong danh sách. Thả tay để lưu. Nếu một lần lưu thất bại, sổ báo lỗi và hoàn tác lần di chuyển đó. Những thay đổi sau vẫn được gửi theo thứ tự.
 
 Giao diện theo giờ mọc và lặn của mặt trời tại Hà Nội. Khi trời lạnh dưới 15 °C, có tuyết, giông hoặc mưa âm u, ứng dụng dùng tông tối. Nếu thiếu dữ liệu thời tiết, giờ sáng mặc định là 6–18 giờ Hà Nội.
 

@@ -1,11 +1,78 @@
 import { PocketDB } from "./db.js";
 import { today } from "./gameTime.js";
 
+// Keep moves relative to stable IDs. Remote additions, checks and deletions
+// remain visible even while an earlier drag is still saving.
+function moveBefore(tasks, id, before) {
+  const from = tasks.findIndex(t => t.id === id);
+  const to = before === null ? tasks.length : tasks.findIndex(t => t.id === before);
+  if (from < 0 || to < 0 || from === to || from + 1 === to) return false;
+  const [task] = tasks.splice(from, 1);
+  tasks.splice(to > from ? to - 1 : to, 0, task);
+  return true;
+}
+
+export function createNoteOrder(owner, date, notify) {
+  const queue = [];
+  let confirmed;
+  let superseded = -1;
+
+  function view() {
+    if (!confirmed || !queue.length) return confirmed;
+    const tasks = confirmed.tasks.slice();
+    for (const { id, before } of queue) moveBefore(tasks, id, before);
+    return { ...confirmed, tasks };
+  }
+
+  async function drain() {
+    while (queue.length) {
+      const { id, before } = queue[0];
+      let failed = false;
+      try {
+        const result = await PocketDB.notes.move(owner, date, id, before, { returnView: true });
+        if (result && result.updatedAt >= confirmed.updatedAt) {
+          // The write finished before its listener. A snapshot no newer than
+          // the transaction's input must not undo this acknowledged move.
+          superseded = result.updatedAt;
+          confirmed = result;
+        } else if (!result) {
+          failed = moveBefore(confirmed.tasks.slice(), id, before);
+        }
+      } catch {
+        failed = true;
+      }
+      queue.shift();
+      notify(order, failed);
+    }
+  }
+
+  const order = {
+    date, view,
+    get saving() { return queue.length > 0; },
+    receive(next) {
+      if (next.owner !== owner || next.date !== date || next.updatedAt <= superseded ||
+        next.updatedAt < confirmed?.updatedAt) return;
+      confirmed = next;
+      notify(order);
+    },
+    move(id, before) {
+      if (!confirmed || !moveBefore(view().tasks.slice(), id, before)) return false;
+      queue.push({ id, before });
+      notify(order);
+      if (queue.length === 1) void drain();
+      return true;
+    },
+  };
+  return order;
+}
+
 export function createNotesDrawer(currentProfile, canAct, onProgress) {
   const ui = Object.fromEntries([
     "drawer", "PPA", "TBV", "status", "scroll", "list", "compose", "input", "add", "close",
   ].map(key => [key, document.getElementById("notes" + key[0].toUpperCase() + key.slice(1))]));
   const drafts = { ppa: "", tbv: "" };
+  const orders = {};
+  let order;
   let owner = "ppa";
   let currentDay = today();
   let snapshot = { tasks: [], archived: false, fromCache: false };
@@ -61,7 +128,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     }
     const completed = snapshot.tasks.filter(note => note.done).length;
     onProgress?.(snapshot, completed, phase);
-    const text = message || (pending ? "Đang lưu…" : announcement) || (waiting ? "" : completed + "/" + snapshot.tasks.length + " việc đã xong.");
+    const text = message || (pending || order?.saving ? "Đang lưu…" : announcement) || (waiting ? "" : completed + "/" + snapshot.tasks.length + " việc đã xong.");
     ui.status.hidden = false;
     ui.status.classList.toggle("sr-only", !message);
     ui.status.dataset.error = String(Boolean(notice) || phase === "error");
@@ -95,29 +162,55 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     const index = snapshot.tasks.findIndex(note => note.id === id);
     if (index < 0 || index + direction < 0 || index + direction >= snapshot.tasks.length) return;
     const before = direction < 0 ? snapshot.tasks[index - 1].id : snapshot.tasks[index + 2]?.id ?? null;
-    void save((profile, date) => PocketDB.notes.move(profile, date, id, before), () => {
-      announcement = "Đã đổi thứ tự ghi chú.";
-    });
+    submitMove(id, before);
+  }
+
+  function submitMove(id, before) {
+    const token = selectionToken;
+    watchClock();
+    if (token !== selectionToken || !writable() || pending) return false;
+    notice = announcement = "";
+    return order.move(id, before);
+  }
+
+  function displayOrder(source, failed) {
+    if (order !== source || !ui.drawer.open) return;
+    if (failed) notice = "Chưa lưu được thứ tự ghi chú. Hãy thử lại.";
+    else if (failed === false && !source.saving) announcement = "Đã đổi thứ tự ghi chú.";
+    snapshot = source.view();
+    // Replacing the handle under a finger releases pointer capture. Keep
+    // the preview intact and merge any server changes when the drag ends.
+    if (drag && snapshot.tasks.some(task => task.id === drag.id)) drag.refresh = true;
+    else renderList();
   }
 
   function clearDrag() {
     if (!drag) return;
-    cancelAnimationFrame(drag.scrollFrame);
-    if (drag.handle.hasPointerCapture(drag.pointerId)) drag.handle.releasePointerCapture(drag.pointerId);
+    const { handle, pointerId, scrollFrame, row } = drag;
     drag = null;
-    ui.list.classList.remove("is-drop-end");
-    for (const row of ui.list.children) row.classList.remove("is-dragging", "notes-drop-before");
+    cancelAnimationFrame(scrollFrame);
+    if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+    row.classList.remove("is-dragging");
+  }
+
+  function cancelDrag(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const refresh = drag.started || drag.refresh;
+    clearDrag();
+    if (refresh) renderList();
   }
 
   function updateDragTarget(y) {
-    const others = [...ui.list.querySelectorAll(".notes-item")].filter(row => row.dataset.noteId !== drag.id);
-    const before = others.find(row => {
-      const box = row.getBoundingClientRect();
-      return y < box.top + box.height / 2;
-    });
-    drag.before = before?.dataset.noteId ?? null;
-    for (const row of others) row.classList.toggle("notes-drop-before", row === before);
-    ui.list.classList.toggle("is-drop-end", !before);
+    // Move neighbours past the held row so its handle never detaches.
+    const { row } = drag;
+    const center = item => {
+      const box = item.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    while (row.nextElementSibling && y >= center(row.nextElementSibling))
+      ui.list.insertBefore(row.nextElementSibling, row);
+    while (row.previousElementSibling && y < center(row.previousElementSibling))
+      ui.list.insertBefore(row.previousElementSibling, row.nextElementSibling);
   }
 
   function scrollWhileDragging() {
@@ -131,9 +224,11 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
   }
 
   function startDrag(event, handle, note) {
-    if (event.button !== 0 || pending || !writable()) return;
-    drag = { id: note.id, handle, pointerId: event.pointerId, token: selectionToken,
-      x: event.clientX, startY: event.clientY, y: event.clientY, started: false, before: null, scrollFrame: null };
+    if (drag || event.button !== 0 || pending || !writable()) return;
+    const row = handle.closest(".notes-item");
+    drag = { id: note.id, handle, row, pointerId: event.pointerId, token: selectionToken,
+      x: event.clientX, startY: event.clientY, y: event.clientY, started: false,
+      originalBefore: row.nextElementSibling?.dataset.noteId ?? null, scrollFrame: null };
     handle.setPointerCapture(event.pointerId);
   }
 
@@ -143,21 +238,22 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     if (!drag.started && Math.hypot(event.clientX - drag.x, event.clientY - drag.startY) < 7) return;
     if (!drag.started) showMenu(null);
     drag.started = true;
-    drag.handle.closest(".notes-item").classList.add("is-dragging");
-    updateDragTarget(drag.y);
+    drag.row.classList.add("is-dragging");
     if (drag.scrollFrame === null) scrollWhileDragging();
     event.preventDefault();
   }
 
   function finishDrag(event) {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    const { id, before, token, started } = drag;
+    const { id, row, token, started, originalBefore, refresh } = drag;
+    const before = row.nextElementSibling?.dataset.noteId ?? null;
     clearDrag();
-    if (!started) return;
+    if (!started) {
+      if (refresh) renderList();
+      return;
+    }
     suppressedClickUntil = performance.now() + 350;
-    if (token === selectionToken) void save((profile, date) => PocketDB.notes.move(profile, date, id, before), () => {
-      announcement = "Đã đổi thứ tự ghi chú.";
-    });
+    if (token === selectionToken && (before === originalBefore || !submitMove(id, before))) renderList();
   }
 
   function makeRow(note, index) {
@@ -196,7 +292,8 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     handle.addEventListener("pointerdown", event => startDrag(event, handle, note));
     handle.addEventListener("pointermove", trackDrag);
     handle.addEventListener("pointerup", finishDrag);
-    handle.addEventListener("pointercancel", clearDrag);
+    handle.addEventListener("pointercancel", cancelDrag);
+    handle.addEventListener("lostpointercapture", cancelDrag);
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "notes-delete";
@@ -257,7 +354,9 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     phase = "loading";
     notice = "";
     announcement = "";
-    snapshot = { tasks: [], archived: false, fromCache: false };
+    if (orders[owner]?.date !== currentDay) orders[owner] = createNoteOrder(owner, currentDay, displayOrder);
+    order = orders[owner];
+    snapshot = order.view() ?? { tasks: [], archived: false, fromCache: false };
     if (!keepInput) ui.input.value = drafts[owner];
     ui.scroll.scrollTop = 0;
     renderOwner();
@@ -270,9 +369,8 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     try {
       unsubscribe = PocketDB.notes.subscribe(owner, currentDay, next => {
         if (token !== selectionToken || !ui.drawer.open) return;
-        snapshot = next;
         phase = "ready";
-        renderList();
+        order.receive(next);
       }, failed);
     } catch {
       failed();

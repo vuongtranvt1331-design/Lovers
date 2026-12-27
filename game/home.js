@@ -14,8 +14,8 @@ const sides = [-1, 1];
 const halfPi = Math.PI / 2;
 const peach = [0xe07e69, 0xffad97], honey = [0xe69a3c, 0xffca69], mint = [0x59b79a, 0xa1e6c5];
 const readingChairs = [
-  { id:'chairLeft', seat:[-7.137, 2.189, .37], colors:[peach, honey, mint] },
-  { id:'chairRight', seat:[-5.289, 2.189, -.37], colors:[honey, peach, mint] }
+  { id:'chairLeft', seat:[-7.137, 2.189, .37] },
+  { id:'chairRight', seat:[-5.289, 2.189, -.37] }
 ];
 
 export const CLEAN_SPEED = 1.05;
@@ -131,7 +131,7 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
   const sphere = new THREE.SphereGeometry(1, 10, 6);
   const layout = roomLayout(root, portrait);
   const effects = homeEffects(root, layout);
-  const styling = homeDecor({ box, group, oval, cylinder });
+  const styling = homeDecor({ box, group });
 
   function part(parent, geometry, color, x, y, z) {
     if (!materials.has(color)) {
@@ -173,8 +173,11 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
     return result;
   }
 
+  // Share one plant model per room. Each copy retains the scale and parent
+  // of its original pot, including the one on the moving washing machine.
+  const planter = makeProp('plant', furniture.plant);
   function prop(id, x, y, z, size = 1, yaw = 0, parent = root, model) {
-    const item = makeProp(id, model);
+    const item = id === 'plant' ? planter.clone() : makeProp(id, model);
     if ((id === 'plant' || id === 'lamp') && parent === root) {
       effects.contact(x,z,1.32*size,1.13*size,false,y+(y === 0 ? .048 : .006));
     }
@@ -444,20 +447,21 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
     }
     box(shelf, pine, 0, 1.301, 0, 3.133, .105, .605, .024);
     prop('plant', -7.818, 1.852, -.022, .573);
-    for (let i=0;i<8;i++) {
-      oval(root, i%2 ? fern : 0x6c9e45, -7.818+.082*Math.sin(i*2.1),
-        2.025-.106*i,.17+Math.min(.23,i*.08),.106,.137,.061).rotation.z=.75*Math.cos(i*2.4);
+    if (!furniture.plant) {
+      for (let i=0;i<8;i++) {
+        oval(root, i%2 ? fern : 0x6c9e45, -7.818+.082*Math.sin(i*2.1),
+          2.025-.106*i,.17+Math.min(.23,i*.08),.106,.137,.061).rotation.z=.75*Math.cos(i*2.4);
+      }
     }
     effects.clock(shelf);
     styling.frame(root,-5.27,2.119,.059);
     rug(-6.13, 2.706, 4.323, 3.584, 0xb18ca7);
     prop('lamp', -8.303, 0, 1.027, 1.084);
-    for (const {id,seat:[x,z,yaw],colors} of readingChairs) {
+    const [color,cushion] = [peach,honey,mint][furniture.chairs] ?? peach;
+    for (const {id,seat:[x,z,yaw]} of readingChairs) {
       const seat = group(root, x, 0, z, yaw);
       seat.name = id;
       effects.contact(x,2.246,3.066,2.95);
-      const choice = furniture[id];
-      const [color,cushion] = colors[choice === 1 || choice === 2 ? choice : 0];
       oval(seat, color, 0, .292, -.089, .777, .321, .768);
       oval(seat, color, 0, .632, -.395, .661, .605, .393);
       oval(seat, cushion, 0, .487, .119, .57, .122, .549);
@@ -473,7 +477,7 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
   const basket = new THREE.Vector3(-1.95,.222,2.19);
   const loungePlant = portrait ? [-2.67,-.028] : [-2.99,.249];
   function lounge() {
-    prop('plant', loungePlant[0], 0, loungePlant[1], 1.09, 0, root, furniture.plant);
+    prop('plant', loungePlant[0], 0, loungePlant[1], 1.09);
     prop('lamp', portrait ? 1.397 : 1.682, 0, .531, .942);
     rug(-.54, 2.598, portrait ? 4.535 : 5.053, 3.854, 0x318f86, true);
     for (const s of sides) effects.contact(-.54+s*.847,1.18,3.95,2.58,true);
@@ -491,7 +495,6 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
     effects.contact(-.54,tableZ,4.22,2.15,true);
     prop('table', -.54, 0, tableZ, [.895, .473, .706]);
     bouquet(-.92, .459, tableZ+.069, .70);
-    effects.steam(styling.giftTable(root,-.49,.464,tableZ-.028));
     for (const s of sides) {
       const x = -.54 + s * .721;
       const cup = group(root, x, .539, tableZ-.11);
@@ -717,9 +720,7 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
     { id:'bed', at:layout.point('bed',new THREE.Vector3(-6.15,.56,-3.425)).toArray() },
     { id:'sofa', at:layout.point('sofa',new THREE.Vector3(-.54,.69,1.04)).toArray() },
     { id:'plant', at:layout.point('sofa',new THREE.Vector3(loungePlant[0],.97,loungePlant[1])).toArray() },
-    ...readingChairs.map(({id,seat:[x,z]}) => ({
-      id, at:layout.point('books', new THREE.Vector3(x,.62,z)).toArray()
-    }))
+    { id:'chairs', at:layout.point('books',new THREE.Vector3(-6.213,.62,2.189)).toArray() }
   ];
   return { root, spots, furnitureSpots, cofi, update, tvPoint, setDecor:styling.setDecor };
 }

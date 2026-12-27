@@ -7,7 +7,7 @@ import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from
 import { icon } from './icons.js';
 import { miniature } from './miniatures.js';
 import { markerProgress } from './markerProgress.js';
-import { keepsakes } from './keepsakes.js';
+import { isChristmasSeason } from '../js/gameTime.js';
 import { furnitureEditor } from './furniture.js';
 import { bindNotebook } from './notebook.js';
 import { partnerMood } from './moodPicker.js';
@@ -54,7 +54,7 @@ function showDockSoon() {
   clearTimeout(dockTimer);
   dockTimer = setTimeout(() => setDockHidden(false), 450);
 }
-let chat, atmosphere, studio, editor,
+let chat, atmosphere, editor,
   tree,
   book,
   weather = weatherAt(),
@@ -126,6 +126,7 @@ function updateAmbience() {
 }
 function showMenu(title, kind) {
   modal.querySelector('.return-pause')?.remove();
+  modal.querySelector('#switch')?.remove();
   pointers.clear();
   atmosphere.pause();
   el('panelTitle').textContent = title;
@@ -169,7 +170,6 @@ async function chooseProfile(id) {
   const loaded = await editor.load(id);
   profile = id;
   rememberProfile(id);
-  studio.refreshProfile();
   choices.inert = false;
   busy = false;
   dismiss();
@@ -235,14 +235,44 @@ const notifications = notificationClient(() => profile);
 function openNotifications() {
   showNotificationSettings({modal, choices, showMenu, pause, client: notifications});
 }
+function gallery() {
+  showMenu('Gallery', 'gallery');
+  const back = button('Về menu', pause, 'return-pause');
+  back.textContent = '‹';
+  modal.querySelector('header').prepend(back);
+  const picture = document.createElement('div');
+  picture.className = 'gallery-art';
+  picture.innerHTML = miniature('album');
+  choices.append(picture);
+  hint('Thư viện ảnh đang được xây dựng.');
+  hint('Sắp tới, hai bạn có thể lưu ảnh chung ở đây.');
+}
+
 function pause() {
-  showMenu('Pocket Space', 'pause');
-  studio.shortcuts();
+  showMenu('Tạm dừng', 'pause');
+  const other = profile === 'ppa' ? 'tbv' : 'ppa';
+  const summary = partnerSwitchLabel();
+  const switcher = button('Đổi sang ' + summary, () => chooseProfile(other), 'choice');
+  switcher.id = 'switch';
+  switcher.title = 'Đổi sang ' + summary;
+  switcher.append(portrait(other));
+  const details = document.createElement('div');
+  const label = document.createElement('span');
+  label.textContent = summary;
+  details.innerHTML = '<b>Đổi nhân vật</b>';
+  details.append(label);
+  switcher.append(details);
+  switcher.insertAdjacentHTML('beforeend', icon('swap'));
+  modal.querySelector('header').prepend(switcher);
+
+  const soundRow = document.createElement('div');
+  soundRow.className = 'sound-row';
   const audio = document.createElement('div');
   audio.className = 'choice mixer';
   audio.innerHTML =
-    '<div class="volume-fill"></div><input id="volume" type="range" min="0" max="100" step="1" aria-label="Âm thanh">';
-  choices.append(audio);
+    '<div class="volume-fill"></div><input id="volume" type="range" min="0" max="100" step="1" aria-label="Âm lượng">';
+  soundRow.append(audio);
+  choices.append(soundRow);
   const level = el('volume');
   function showLevel() {
     const gain = sound ? volume : 0;
@@ -250,9 +280,7 @@ function pause() {
     AudioEngine.setLevel(gain);
     level.value = pct;
     level.setAttribute('aria-valuetext', pct + '%');
-    audio.setAttribute('aria-label','Âm thanh · '+pct+'%');
     audio.style.setProperty('--level', pct + '%');
-    audio.title = 'Âm thanh ' + pct + '%';
     try {
       localStorage.setItem('pocket-3d-sound', sound ? 'on' : 'off');
       localStorage.setItem('pocket-3d-volume', String(volume));
@@ -306,48 +334,89 @@ function pause() {
   }, 'choice conn-indicator');
   conn.id = 'connectionIndicator';
   conn.innerHTML = '<i class="conn-dot" aria-hidden="true"></i><span class="conn-label"></span>';
-  choices.append(conn);
   updateConnectionIndicator(conn);
-  choice('Thông báo', null, openNotifications).id = 'openNotifications';
-  choice(
-    effects ? 'Hiệu ứng thời tiết · Bật' : 'Hiệu ứng thời tiết · Tắt',
-    null,
-    () => {
-      effects = !effects;
-      view.setWeather(weather, effects);
-      try {
-        localStorage.setItem('pocket-3d-effects', effects ? 'on' : 'off');
-      } catch {}
-      pause();
+  const settings = document.createElement('div');
+  settings.className = 'pause-settings';
+  choices.append(settings);
+  function toggle(id, title, enabled, apply) {
+    const control = button(title, () => {
+      if (apply(!enabled) === false) return;
+      enabled = !enabled;
+      paint();
       play();
-    },
-    effects
-  );
+    }, 'choice pause-toggle');
+    function paint() {
+      control.setAttribute('aria-pressed', String(enabled));
+      control.innerHTML = '<span>' + title + '</span>' + icon(enabled ? 'check' : 'x');
+    }
+    control.id = id;
+    paint();
+    settings.append(control);
+    return control;
+  }
+  toggle('toggleWeather', 'Hiệu ứng thời tiết', effects, value => {
+    effects = value;
+    view.setWeather(weather, effects);
+    try { localStorage.setItem('pocket-3d-effects', effects ? 'on' : 'off'); } catch {}
+  });
+  if (isChristmasSeason()) {
+    let festive = false;
+    try { festive = localStorage.getItem('pocket-3d-festive') === 'on'; } catch {}
+    const toggleOutfit = toggle('toggleFestive', 'Trang phục Noel', festive, value => {
+      try {
+        localStorage.setItem('pocket-3d-festive', value ? 'on' : 'off');
+        location.reload();
+      } catch { notify('Không lưu được tùy chọn.'); return false; }
+    });
+    toggleOutfit.title = 'Đổi trang phục và cây Noel, sau đó tải lại';
+    toggleOutfit.setAttribute('aria-label', toggleOutfit.title);
+  }
+  function setting(id, title, graphic, action) {
+    const control = button(title, action, 'choice');
+    control.id = id;
+    control.innerHTML = icon(graphic) + '<span>' + title + '</span>';
+    settings.append(control);
+  }
+  setting('openNotifications', 'Thông báo', 'bell', openNotifications);
   if (document.fullscreenEnabled) {
-    choice(document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình', null, async () => {
+    setting('fullscreen', document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình', 'expand', async () => {
       dismiss();
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
         else await document.documentElement.requestFullscreen();
-      } catch {
-        notify('Trình duyệt chưa cho phép toàn màn hình.');
-      }
+      } catch { notify('Trình duyệt chưa cho phép toàn màn hình.'); }
     });
   }
-  const other = profile === 'ppa' ? 'tbv' : 'ppa';
-  const summary = partnerSwitchLabel();
-  const switcher = choice(summary, null, () => chooseProfile(other));
-  switcher.id = 'switch';
-  switcher.title = 'Đổi sang ' + summary;
-  switcher.setAttribute('aria-label', 'Đổi sang ' + summary);
-  const resume = choice('Tiếp tục', null, dismiss, true);
+  const resume = button('Tiếp tục', dismiss, 'choice');
   resume.id = 'resume';
+  resume.innerHTML = '<span>Tiếp tục</span>' + icon('check');
+  const actions = document.createElement('div');
+  actions.className = 'pause-actions';
+  actions.append(conn,resume);
+  choices.append(actions);
+
+  const row = document.createElement('div');
+  row.className = 'studio-row';
+  for (const [id, name, image, open] of [
+    ['openGallery', 'Gallery', 'album', gallery],
+    ['openFurniture', 'Trang trí', 'sofa', editor.open],
+  ]) {
+    const control = button(name, () => { play(); open(); });
+    control.id = id;
+    control.innerHTML = miniature(image) + name;
+    row.append(control);
+  }
+  choices.append(row);
+  const footer = document.createElement('footer');
+  footer.className = 'pause-footer';
   const release = document.querySelector('meta[name="pocket-version"]')?.content
     || document.querySelector('meta[name="pocket-release"]')?.content || 'dev';
-  const ver = document.createElement('p');
+  const ver = document.createElement('small');
   ver.className = 'pause-version';
-  ver.textContent = 'Phiên bản · ' + release;
-  choices.append(ver);
+  ver.textContent = release.split(' · ')[0];
+  ver.title = release;
+  footer.append(ver);
+  choices.append(footer);
 }
 function weatherPanel() {
   showMenu('Thời tiết Hà Nội', 'weather');
@@ -640,14 +709,13 @@ function updatePresence() {
   for (const tab of el('zones').querySelectorAll('[data-zone]')) {
     const key = tab.dataset.zone;
     const bubble = tab.querySelector('.presence');
-    // Keep PPA on the left even when TBV is the active profile.
     const here = profiles.filter(id => players[id].zone === key);
     const occupants = here.join(' ');
     if (bubble.dataset.occupants !== occupants) {
       bubble.dataset.occupants = occupants;
       bubble.hidden = !here.length;
-      bubble.replaceChildren(...here.map(portrait));
-      if (here.length === 2) bubble.insertAdjacentHTML('beforeend', icon('heart'));
+      if (here.length === 2) bubble.innerHTML = icon('heart');
+      else bubble.replaceChildren(...here.map(portrait));
     }
     const details = here.map(id => id.toUpperCase() + ' · ' + players[id].title);
     tab.title = [zones[key], ...details].join(' · ');
@@ -666,7 +734,7 @@ function changed() {
   updatePresence();
   updateHud();
   chat.refresh();
-  studio?.sync();
+  editor?.unlock(FocusState.data?.plant?.currentStage);
   const latest = FocusState.data?.messages?.at(-1);
   if (lastMessage !== undefined && latest?.kind === 'text' && lastMessage !== latest.id && Date.now()-latest.at < 12000)
     view.received(latest.to.toLowerCase());
@@ -837,7 +905,6 @@ function frame(now) {
     const sec = Math.floor(now / 1000);
     if (sec !== lastHudSec) {
       lastHudSec = sec;
-      studio.tick(zone,weather,!el('previewRow').hidden);
       if (players.ppa?.zone === players.tbv?.zone && players.ppa?.id === players.tbv?.id) updateHud();
       const slot = Math.floor(Date.now() / 6000);
       if (slot !== lastNoteSlot && (book?.topNotes().length ?? 0) > 1) {
@@ -1082,31 +1149,7 @@ export async function boot(scene) {
   }
   view.resize();
   setup();
-  studio = keepsakes({
-    view, room, profile:()=>profile, showMenu, choice, hint, dismiss, notify, play, choices, modal, pause, changed,
-    editFurniture:editor.open,
-    scene: {
-      title:()=>zones[zone],
-      home:()=>switchZone('home'),
-      width:()=>canvas.clientWidth, height:()=>canvas.clientHeight
-    },
-    capture(photo, alreadyRendered = false) {
-      // Copy the WebGL frame before presentation, without retaining the GPU buffer.
-      if (!alreadyRendered) view.frame(time,players);
-      if (!photo) return;
-      const still=document.createElement('canvas');
-      const ratio=Math.min(1,1200/Math.max(canvas.width,canvas.height));
-      still.width=Math.round(canvas.width*ratio);
-      still.height=Math.round(canvas.height*ratio);
-      const ctx=still.getContext('2d');
-      ctx.fillStyle='#acd981';
-      ctx.fillRect(0,0,still.width,still.height);
-      ctx.drawImage(canvas,0,0,still.width,still.height);
-      const atmosphere=el('atmosphere');
-      if (atmosphere.width) ctx.drawImage(atmosphere,0,0,still.width,still.height);
-      return still.toDataURL('image/jpeg',.9);
-    }
-  });
+  editor.unlock(FocusState.data?.plant?.currentStage);
   chat = bindChat({ profile: () => profile, showMenu, notify, play, online: () => room.status === 'online', changed, recordError: room.recordError });
   setInterval(() => { if (!document.hidden) updateHud(); }, 5000);
   atmosphere = createAtmosphere(el('atmosphere'), () => {
