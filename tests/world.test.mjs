@@ -222,6 +222,8 @@ test('each area lists its activities once and keeps the correct physical destina
   }
 
   for (const profile of profiles) {
+    const gaming = optionsFor('home', 'sofa', profile).filter(a => a.id === 'home_gaming');
+    assert.deepEqual(gaming.map(a => [a.title, a.spot, a.action]), [['Chơi game', 'sofa', 'play']]);
     assert.deepEqual(optionsFor('home','kitchen',profile).map(a => [a.id, a.spot]),
       [['home_cooking','kitchen'], ['home_eating','dining'], ['home_chores','kitchen']]);
     const desks = [['home_desk_work','desk']];

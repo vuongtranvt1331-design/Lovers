@@ -29,7 +29,7 @@ function attach(parent, mesh) {
 }
 
 // Bake each rigid section into one mesh. Only the foliage pads move independently.
-function section(parent, x = 0, y = 0, z = 0) {
+export function section(parent, x = 0, y = 0, z = 0) {
   const positions = [], normals = [], colors = [], indices = [];
   const point = new T.Vector3(), tint = new T.Color(), matrix = new T.Matrix4();
   const normal = new T.Matrix3(), angles = new T.Euler(0, 0, 0, 'YXZ');
@@ -441,7 +441,10 @@ export function createBonsai() {
   function setState(state) {
     const next = T.MathUtils.clamp(Math.floor(state.stage ?? stage), 1, 9);
     const wilted = state.wilted ?? dry;
-    const xmas = isChristmasSeason();
+    let xmas = false;
+    if (!state.preview && isChristmasSeason()) {
+      try { xmas = localStorage.getItem('pocket-3d-festive') === 'on'; } catch {}
+    }
     if (xmas !== festive || (!xmas && (next !== stage || wilted !== dry))) {
       plant.traverse(obj => { if (obj.isMesh && obj.geometry) obj.geometry.dispose(); });
       plant.clear();

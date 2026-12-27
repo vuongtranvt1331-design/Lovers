@@ -35,10 +35,10 @@ export function garden() {
 
   function tree(x, z, size, blossom = false) {
     const colors = blossom
-      ? [0xd95d73, 0xf78b94, 0xffb2aa, 0xffc1b1]
+      ? [0xd67078, 0xf79b9e, 0xffb8ad, 0xffc8b9]
       : random() < 0.5
-        ? [0x1f7558, 0x37995d, 0x72b846, 0x95ce52]
-        : [0x227658, 0x369c60, 0x5aba65, 0x99d95b];
+        ? [0x427956, 0x659b60, 0x90bd64, 0xadce7b]
+        : [0x2f7f69, 0x4f9f76, 0x79c17d, 0x99d788];
     shape(pole, 0x9e5934, x, 0.66 * size - 0.2, z, 0.225 * size, 1.55 * size, 0.225 * size);
     for (let i = 0; i < 5; i++) {
       const a = i * 1.256;
@@ -82,10 +82,11 @@ export function garden() {
     }
   }
 
-  const lawn = 0x9cda73;
+  const lawn = 0xa8d683;
   shape(box, lawn, 0, -0.44, 0, 90, 0.46, 80, false);
-  for (const x of [-14, 14]) {
-    shape(box, 0x83949f, x, -0.22, 0, 4.5, 0.132, 42, false);
+  // The northern edge frames the portrait house with a little orchard.
+  for (const x of [14]) {
+    shape(box, 0x8b9795, x, -0.22, 0, 4.5, 0.132, 42, false);
     for (let z = -19; z <= 19; z++) {
       shape(box, 0xffebc8, x - Math.sign(x) * 2.13, -0.14, z, 1.25, 0.12, 0.982);
       if (z % 3 === 0) shape(box, 0xfff2ce, x, -0.14, z, 0.1, 0.034, 1.43, false);
@@ -93,6 +94,10 @@ export function garden() {
     shape(box, 0xfff2ce, x - Math.sign(x) * 1.18, -0.14, 0, 0.075, 0.033, 42, false);
   }
 
+  for (let i=-3;i<=3;i++) {
+    tree(-13.72-.46*Math.sin(i),i*2.32,1.32+.19*Math.cos(i+2),i===-1 || i===3);
+    tree(-11.53,i*2.36+1.14,.78+.12*Math.sin(i),i===1);
+  }
   // The road, cottage gates and winding footpaths frame the playable rectangle.
   for (const side of [-1, 1]) {
     for (let i = 0; i < 7; i++) {

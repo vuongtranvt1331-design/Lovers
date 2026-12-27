@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { roomLayout } from './layout.js';
+import { section } from './bonsai.js';
 
-const cream = 0xfff0cb, porcelain = 0xfff9ef, ink = 0x34445c;
-const oak = 0xd88950, honey = 0xf5ba69, walnut = 0x884933;
+const cream = 0xfff0d8, porcelain = 0xfff9ef, ink = 0x364e54;
+const oak = 0xce8552, honey = 0xedb579, walnut = 0x88503c;
 const pink = 0xff8b9b, gold = 0xffc548, jade = 0x288c7a, sky = 0x8adbe1;
 const books = [0x4999ba, 0xef7958, 0x5cb78b, 0xf6c558, 0x91669b, 0xf09199];
 const tau = Math.PI * 2;
@@ -279,13 +280,16 @@ export function buildWork(portrait = false) {
   function roomWall(x, z, w, d, h, paint) {
     box(paint, x, h / 2, z, w, h, d);
     box(sea, x, .11, z, w + .045, .22, d + .045);
-    box(honey, x, h, z, w + .065, .088, d + .065);
+    rounded(cream, x, h, z, w + .065, .105, d + .065, .039);
   }
   function rug(x, z, w, d, color, border) {
     box(color, x, .014, z, w, .025, d);
     for (const side of [-1, 1]) {
       box(border, x, .03, z + side * (d / 2 - .111), w - .187, .01, .036);
       box(border, x + side * (w / 2 - .111), .03, z, .036, .01, d - .197);
+      for (let i=1; i<=13; i++) {
+        box(border,x+w*(i/14-.5),.013,z+side*(d*.5+.041),.083,.017,.129);
+      }
     }
   }
   function windowFrame(x, w) {
@@ -337,12 +341,12 @@ export function buildWork(portrait = false) {
   function table(x, z, w, d, color) {
     legSet(x, .022, z, w - .27, d - .228, .65, walnut, .111);
     box(oak, x, .636, z, w - .169, .152, d - .126);
-    box(color, x, .734, z, w, .106, d);
+    rounded(color, x, .734, z, w, .106, d,.046);
   }
   // The classroom and library open onto a short central hall.
   box(oak, 0, -.17, 0, 18.054, .289, 10.028);
   for (let row = 0; row < 20; row++) {
-    const plankPalette = [0xf1c68d, 0xefbd83, 0xedb97a, 0xf4ca93];
+    const plankPalette = [0xe7bd90, 0xedc394, 0xe6b688, 0xf1ca9b];
     let left = -9;
     for (let col = 0; left < 8.99; col++) {
       const width = Math.min(9 - left, col === 0 && row % 2 ? 1.8 : 3.6);
@@ -372,6 +376,15 @@ export function buildWork(portrait = false) {
   box(walnut, -5.437, 1.718, -4.759, 4.952, 2.203, .145);
   box(0x28554e, -5.437, 1.718, -4.662, 4.772, 2.016, .073);
   box(honey, -5.437, .694, -4.579, 4.996, .127, .339);
+  // A row of colour-coded class pennants and a brass school bell.
+  for(let i=0;i<11;i++){
+    const x=-7.516+i*.412;
+    rod(walnut,[x-.206,2.995,-4.74],[x+.206,2.995,-4.74],.017);
+    box(books[i%6],x,2.946,-4.662,.218,.218,.034).rotation.z=Math.PI/4;
+  }
+  disk(gold,-8.446,2.108,-4.522,.213,.337);
+  disk(honey,-8.446,1.947,-4.522,.263,.087);
+  ball(walnut,-8.446,1.866,-4.522,.072,.093,.072);
   for (const [x, color] of [[-6.754, pink], [-6.355, porcelain], [-6.024, gold]]) {
     box(color, x, .791, -4.489, .226, .058, .065);
   }
@@ -395,7 +408,9 @@ export function buildWork(portrait = false) {
   chalk([[-5.439, 2.351], [-5.439, 1.973]], pink);
   chalk([[-4.997, 2.35], [-4.787, 2.461], [-4.787, 1.917]]);
   for (const y of [2.069, 2.254]) chalk([[-4.493, y], [-4.094, y]], pink);
+  const answerStart = root.children.length;
   chalk([[-3.855, 2.382], [-3.675, 2.482], [-3.462, 2.39], [-3.462, 2.262], [-3.861, 1.912], [-3.422, 1.912]]);
+  const answer = root.children.slice(answerStart).map(live);
   chalk([[-5.901, 1.674], [-5.901, 1.026], [-3.485, 1.026]], cream);
   const graph = [[-5.825, 1.143], [-5.169, 1.52], [-4.73, 1.276], [-4.205, 1.398], [-3.729, 1.735]];
   chalk(graph, gold);
@@ -520,6 +535,10 @@ export function buildWork(portrait = false) {
     studentChair(x, -.14, index === 1 ? 0xf48d51 : sea);
     notebook(x - .08, .66, -.96, books[index]);
     if (index === 2) bookPile(x + .32, .64, -.99, 2);
+    const backpack = books[index+2];
+    rounded(backpack,x+.463,.247,-.268,.272,.478,.359,.093);
+    rounded(cream,x+.463,.175,-.09,.234,.158,.098,.043);
+    rounded(walnut,x+.463,.493,-.273,.11,.076,.074,.028);
     studentCats.push(studentCat(x, -.16, studentPalettes[index], index));
   }
   layout.turn('classroom', classroom, -5.405, -2.05, -5.994, -2.05, .84);
@@ -543,7 +562,7 @@ export function buildWork(portrait = false) {
   layout.turn('library', library, .287, -2.372, -.334, -2.021);
 
   // Teachers' workstations. Monitors face the seated characters.
-  rug(5.683, portrait ? -2.327 : -2.161, 5.653, portrait ? 4.616 : 3.859, 0x84b8c1, cream);
+  rug(5.683, portrait ? -2.327 : -2.161, 5.653, portrait ? 4.616 : 3.859, 0x86b8ac, cream);
   plant(3.012, 0, -4.068, 1.306, 0xf6c15e);
   plant(8.303, 0, -4.019, 1.255, 0xe0845e);
   const desks = root.children.length;
@@ -559,6 +578,13 @@ export function buildWork(portrait = false) {
     box(0xdedbce, x, .821, -2.409, .701, .068, .249);
     for (let i = 0; i < 3; i++) box(sea, x, .858, -2.487 + i * .067, .645, .019, .03);
     mug(x + .676, .784, -2.365, x > 6 ? pink : jade);
+    // A stack of exercise books, a marking pen and the teachers' own colour tabs.
+    for(let i=0;i<3;i++) {
+      const dx=x-.691+i*.019;
+      rounded(i===1?paper:cream,dx,.812+i*.047,-2.351,.472,.044,.324,.017).rotation.y=.067*i;
+      box(user==='ppa'?pink:sky,dx+.159,.834+i*.047,-2.515,.073,.014,.087);
+    }
+    rod(0xd35e53,[x-.838,.948,-2.416],[x-.536,.948,-2.264],.022);
     workstation(x,user);
     plant(x + .871, .793, -1.882, .564, cream);
     box(oak, x + .847, .383, -2.094, .504, .703, .852);
@@ -568,6 +594,24 @@ export function buildWork(portrait = false) {
     }
   }
   layout.turn('desks', desks, 5.692, -2.081, 5.849, -2.327, .94);
+  // Copier by the staff room entrance. The tray extends as the first sheet prints.
+  const printer = root.children.length;
+  rounded(0x72928d,0,.389,0,.917,.745,.692,.065);
+  for (const y of [.228,.487]) {
+    rounded(cream,0,y,.351,.819,.229,.062,.023);
+    rounded(ink,0,y+.032,.389,.253,.057,.036,.015);
+  }
+  rounded(ink,0,.845,0,1.039,.195,.774,.049);
+  rounded(porcelain,0,1.038,0,1.059,.221,.801,.068);
+  rounded(sea,0,1.173,-.105,.784,.061,.446,.029);
+  rounded(gold,.344,1.165,.257,.141,.048,.08,.023);
+  const page=live(box(paper,0,.835,.417,.648,.021,.323));
+  page.name='Copier paper';
+  const copier = new THREE.Group();
+  copier.add(...root.children.slice(printer));
+  copier.position.set(2.977,.012,-.472);
+  if(portrait) copier.rotation.y=Math.PI/2;
+  root.add(copier);
   bookcase(8.102, -.144, 1.419, 1);
   plant(8.234, .724, -.145, .758);
   // The coffee counter has an espresso machine, stacked cups, baked goods and a café sofa.
@@ -630,10 +674,19 @@ export function buildWork(portrait = false) {
   }
   layout.turn('meeting', meeting, 5.782, 2.822, 5.82, 2.68, .96);
   plant(8.337, 0, 1.225, 1.462);
-  rug(.272, 2.605, 2.314, 4.061, 0xe58b62, 0xffd59a);
+  rug(.272, 2.605, 2.314, 4.061, 0xc98369, 0xffd59a);
   for (let i = 0; i < 3; i++) {
     box(cream, .273, .036, 1.41 + i * 1.166, .471, .013, .471).rotation.y = Math.PI / 4;
     box(gold, .273, .049, 1.41 + i * 1.166, .251, .014, .251).rotation.y = Math.PI / 4;
+  }
+  // A pair of potted reading lamps framing the entrance.
+  for(const x of [-1.388,1.91]) {
+    plant(x,0,4.341,1.039,cream);
+    disk(walnut,x,.85,4.341,.036,1.51);
+    disk(gold,x,1.634,4.341,.319,.241);
+    disk(cream,x,1.511,4.341,.328,.045);
+    ball(honey,x,1.763,4.341,.069,.073,.069);
+    glow(root,0xffb43a,x,1.519,4.401,1.4,1.5,.53);
   }
   let clockSecond;
   return {
@@ -648,13 +701,19 @@ export function buildWork(portrait = false) {
     update(t, players) {
       for (const station of stations) station(t,players);
       const teaching = activeAt(players,'classroom');
+      const printing = activeAt(players,'desks');
+      page.scale.z=printing ? .085+.505*((t*.348)%1) : .172;
+      page.position.z=.341+page.scale.z*.5;
+      for(let i=0;i<answer.length;i++) answer[i].visible=!teaching || t%5.7>i*.23;
       underline.visible = chalkTip.visible = chalkStick.visible = teaching;
       for (const s of studentCats) {
         s.cat.visible = teaching;
         if (!teaching) continue;
         const p = t + s.index * 1.9;
         const lookBoard = .5 + .5 * Math.sin(p * .72);
-        s.head.rotation.x = -.16 * lookBoard + .22 * (1 - lookBoard) + .04 * Math.sin(p * 3.1);
+        const nap=s.index===2 ? Math.max(0,Math.sin(p*.52))**5 : 0;
+        s.head.rotation.x = -.16 * lookBoard + .22 * (1 - lookBoard) + .04 * Math.sin(p * 3.1)+.58*nap;
+        s.head.position.y=.61-.112*nap;
         s.head.rotation.y = .14 * Math.sin(p * .95) + (s.index - 1) * -.12;
         s.head.rotation.z = .05 * Math.sin(p * 1.7);
         const raise = s.index === 1 ? Math.pow(Math.max(0, Math.sin(t * .55)), 6) : 0;
@@ -663,7 +722,7 @@ export function buildWork(portrait = false) {
         s.leftPaw.rotation.x = .05 * Math.sin(p * 2.4);
         s.tail.rotation.z = .28 * Math.sin(p * 2.2);
         const blink = Math.max(.08, Math.min(1, (1 + Math.cos(p * 1.85)) * 18));
-        for (const e of s.catEyes) e.scale.y = blink;
+        for (const e of s.catEyes) e.scale.y = blink*(1-.95*nap);
         const twitch = Math.max(0, Math.cos(p * 1.4)) ** 28 * Math.sin(p * 24);
         s.catEars[0].rotation.z = .28 + .18 * twitch;
         s.catEars[1].rotation.z = -.28 - .1 * twitch;
@@ -818,7 +877,7 @@ function buildScooter() {
 export function buildTown(portrait = false) {
   const {root, box, rounded, disk, rod, ball, tuft, plant, seat, legSet, bookPile} = workshop();
   const layout = roomLayout(root, portrait);
-  const coral = 0xe45a45, teal = 0x147767, lime = 0x92c947, stone = 0xe8cfac;
+  const coral = 0xd56e5e, teal = 0x347969, lime = 0x92c947, stone = 0xe8cfac;
   const lanterns = [];
   function lantern(x, y, z, color) {
     const group = new THREE.Group();
@@ -835,9 +894,9 @@ export function buildTown(portrait = false) {
     disk(walnut, x, s * .86, z, s * .134, 1.72 * s);
     for (const side of [-1, 1]) {
       rod(walnut, [x, s, z], [x + side * s * .5, 1.6 * s, z + .1], .082 * s);
-      tuft(side < 0 ? 0x51a558 : 0x6eb858, x + side * .38 * s, 1.9 * s, z, .743 * s, .831 * s, .773 * s);
+      ball(side < 0 ? 0x5e9766 : 0x7ab367, x + side * .38 * s, 1.9 * s, z, .743 * s, .831 * s, .773 * s);
     }
-    tuft(lime, x, 2.49 * s, z, .828 * s, .776 * s, .839 * s);
+    ball(0x91bd62, x, 2.49 * s, z, .828 * s, .776 * s, .839 * s);
     for (let i = 0; i < 7; i++) {
       const a = i * tau / 7;
       ball(0xf29b24, x + .663 * Math.sin(a) * s, (2.106 + .559 * Math.cos(a)) * s, z + .586 * s,
@@ -855,6 +914,31 @@ export function buildTown(portrait = false) {
     for (const side of [-1, 1]) {
       const x = cx + side * (width / 2 - .091);
       rod(walnut, [x, 1.887, -4.756], [x, 2.511, -3.377], .04);
+    }
+    // Bougainvillea trailing from narrow Old Quarter balconies.
+    const wall=main===coral ? 0xffdaa1 : 0xf8bd78;
+    box(wall,cx,3.94,-4.99,width,1.47,.284);
+    box(cream,cx,4.731,-4.99,width+.075,.13,.41);
+    for(const side of [-1,1]) {
+      const x=cx+side*1.433;
+      rounded(walnut,x,3.945,-4.799,1.907,1.227,.163,.092);
+      box(0x95cac6,x,3.945,-4.703,1.731,1.078,.061);
+      box(cream,x,3.945,-4.662,.064,1.077,.037);
+      for(const dir of [-1,1]) {
+        const shutter=x+dir*1.046;
+        rounded(teal,shutter,3.945,-4.703,.284,1.223,.153,.057);
+        for(let i=0; i<6; i++) box(0x71ae92,shutter,3.524+i*.168,-4.612,.222,.052,.045);
+      }
+      rounded(oak,x,3.424,-4.481,2.201,.347,.433,.054);
+      for(let i=0;i<13;i++){
+        const a=x-.971+.163*i;
+        ball(i%2?0x538855:0x86b562,a,3.586+.059*Math.cos(i*2),-4.323,.193,.179,.182);
+        ball(i%3?0xea7d8d:0xffbbad,a,3.673+.079*Math.sin(i),-4.203,.113,.117,.126);
+        if(i%5===0) for(let j=0;j<4;j++) {
+          ball(0x48945e,a,3.449-.122*j,-4.212+j*.069,.109,.129,.124);
+          ball(0xf78da8,a+.067,3.404-.12*j,-4.088+j*.07,.071,.079,.093);
+        }
+      }
     }
   }
   function groceryBin(x, z, color) {
@@ -881,12 +965,50 @@ export function buildTown(portrait = false) {
     box(cream, -8.5 + i, .009, 1.048, .979, .075, .177);
     box(cream, -8.5 + i, .009, 4.907, .979, .075, .177);
   }
-  box(0x758294, 0, -.056, 2.986, 18, .107, 3.74);
+  box(0x787f88, 0, -.056, 2.986, 18, .107, 3.74);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 3; i++) box(cream, side * (2.07 + i * 1.727), .004, 3.003, .982, .012, .089);
     for (let i = 0; i < 7; i++) box(cream, side * 7.207, .004, 1.541 + i * .475, 1.427, .011, .219);
     for (const z of [1.289, 4.632]) box(0xffdb86, side * 4.5, .004, z, 9, .011, .059);
   }
+  const reflections=[];
+  for (const x of [-7.9,-4.06,4.98,7.79]) {
+    const wet=glow(root,0xffde92,x,.025,2.635,1.09,4.012,.42,true);
+    wet.name='Wet pavement';
+    reflections.push(wet);
+  }
+  // Tree-lined stone pavement outside the scooter lane.
+  for(let i=0;i<22;i++){
+    box(i%2?0xf5dfbe:0xe7c9a2,-8.59+i*.818,-.104,5.564,.805,.209,1.153);
+  }
+  for(const x of [-7.76,-3.22,3.012,7.927]){
+    rounded(cream,x,.176,5.787,1.394,.413,.694,.093);
+    rounded(0x684b3a,x,.38,5.787,1.265,.077,.599,.035);
+    tree(x,5.79,.689);
+    for(let i=0;i<8;i++) {
+      ball(i%2?jade:lime,x-.499+.144*i,.473,5.786,.154,.123,.13);
+      ball(i%2?porcelain:gold,x-.509+.144*i,.601,5.809,.069,.071,.068);
+    }
+  }
+  // Passers-by take the far sidewalk and shelter under their hats in the rain.
+  const pedestrians = [0x5b92aa,0xf79f7b].map((colour,i)=>{
+    const passer = section(root);
+    const sphere = new THREE.SphereGeometry(1,9,6);
+    passer.add(sphere,colour,0,.439,0,.253,.309,.236);
+    passer.add(sphere,0xe9ae7f,.057,.832,0,.252,.24,.235);
+    passer.add(sphere,0x553f37,-.043,.91,0,.269,.224,.251);
+    for(const sign of [-1,1]){
+      passer.add(sphere,ink,.249,.856,sign*.106,.039,.048,.044);
+      passer.add(sphere,colour,.018,.471,sign*.21,.099,.196,.098);
+      passer.add(sphere,ink,sign*.079,.156,sign*.124,.123,.149,.091);
+      passer.add(sphere,cream,sign*.079+.043,.077,sign*.124,.144,.074,.103);
+    }
+    if(i===0) passer.add(new THREE.ConeGeometry(.443,.294,16),0xf8d287,.044,1.168,0);
+    else passer.add(sphere,0x823e2f,-.213,1.043,0,.188,.183,.18);
+    const model=passer.finish();
+    model.name='Pedestrian';
+    return model;
+  });
 
   // Produce shop. The fruit crates frame the open space under the awning.
   box(0xffc962, -5.993, 1.613, -4.889, 5.959, 3.23, .206);
@@ -1086,10 +1208,23 @@ export function buildTown(portrait = false) {
         [-passengerGap * Math.sin(yaw), roadZ - passengerGap * Math.cos(yaw), yaw], [0, roadZ, yaw]
       ]}
     ]),
-    update(t, players) {
+    update(t, players, weather={}) {
+      for (const wet of reflections) {
+        wet.visible=Boolean(weather.rain);
+        wet.material.opacity=weather.night ? .65 : .19;
+      }
+      pedestrians.forEach((person,i)=>{
+        const phase=t*(i===0 ? .112 : .085)+i*2.47;
+        const direction=Math.cos(phase);
+        const x=8.52*Math.sin(phase);
+        const pass=1-Math.min(Math.abs(x-8.52*Math.sin(t*(i===0 ? .085 : .112)+(1-i)*2.47))/1.31,1);
+        person.position.set(x,.045+.045*Math.abs(Math.sin(t*4)),5.095+(i ? 1 : -1)*.246*pass);
+        person.rotation.y=direction>=0 ? 0 : Math.PI;
+        person.rotation.x=.044*Math.sin(t*4);
+      });
       headlight.visible = tail.visible = beam.visible = activeAt(players,'car');
-      lamp.visible = shopGlow.visible = activeAt(players,'shop');
-      signGlow.visible = activeAt(players,'coffee');
+      lamp.visible = shopGlow.visible = Boolean(weather.night)||activeAt(players,'shop');
+      signGlow.visible = Boolean(weather.night)||activeAt(players,'coffee');
       signGlow.material.opacity = .42+.13*Math.sin(t*2.89);
       lanterns.forEach((light, i) => { light.rotation.z = Math.sin(t * 1.551 + i * .44) * .078; });
     }

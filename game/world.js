@@ -97,21 +97,51 @@ function sceneryCache(renderer, world, camera) {
     samples: Math.min(4, renderer.capabilities.maxSamples),
     colorSpace: T.SRGBColorSpace
   });
-  const backdrop = new T.Mesh(
-    new T.PlaneGeometry(2, 2),
-    new T.ShaderMaterial({
-      uniforms: { scenery: { value: target.texture }, depth: { value: target.depthTexture } },
-      vertexShader: `varying vec2 coord;
+  const plane = new T.PlaneGeometry(2, 2);
+  const screenVertex = `varying vec2 coord;
       void main() {
         coord=uv;
         gl_Position=vec4(position.xy,0.,1.);
+      }`;
+  // Bake a half-size soft occlusion map only when the room cache changes.
+  // Opposed depth samples cancel the slope of a flat floor or wall.
+  const shade = new T.WebGLRenderTarget(1,1, {depthBuffer:false});
+  const contact = new T.Mesh(plane, new T.ShaderMaterial({
+    uniforms:{depth:{value:target.depthTexture}, stepUV:{value:new T.Vector2()}},
+    vertexShader:screenVertex,
+    fragmentShader:`varying vec2 coord;
+      uniform sampler2D depth;
+      uniform vec2 stepUV;
+      float samplePair(vec2 offset, float d) {
+        float a=(d-texture2D(depth,coord+stepUV*offset).r)*95.;
+        float b=(d-texture2D(depth,coord-stepUV*offset).r)*95.;
+        float closeA=1.-smoothstep(.3,1.4,abs(a));
+        float closeB=1.-smoothstep(.3,1.4,abs(b));
+        return clamp((a*closeA+b*closeB-.024)*4.,0.,1.);
+      }
+      void main(){
+        float d=texture2D(depth,coord).r;
+        float ao=samplePair(vec2(1.,0.),d)+samplePair(vec2(0.,1.),d)
+          +samplePair(vec2(.54,.54),d)+samplePair(vec2(-.54,.54),d)
+          +samplePair(vec2(.42,.11),d)+samplePair(vec2(.11,-.42),d);
+        gl_FragColor=vec4(vec3(ao/6.),1.);
       }`,
+    depthWrite:false,depthTest:false
+  }));
+  contact.frustumCulled=false;
+  const backdrop = new T.Mesh(
+    plane,
+    new T.ShaderMaterial({
+      uniforms: { scenery: { value: target.texture }, depth: { value: target.depthTexture }, shade:{value:shade.texture} },
+      vertexShader: screenVertex,
       fragmentShader: `uniform sampler2D scenery;
       uniform sampler2D depth;
+      uniform sampler2D shade;
       varying vec2 coord;
       void main() {
         gl_FragDepth=texture2D(depth,coord).r;
         gl_FragColor=texture2D(scenery,coord);
+        gl_FragColor.rgb*=1.-texture2D(shade,coord).r*vec3(.39,.49,.54);
         #include <colorspace_fragment>
       }`,
       depthFunc: T.AlwaysDepth
@@ -127,6 +157,10 @@ function sceneryCache(renderer, world, camera) {
     camera.layers.set(0);
     renderer.setRenderTarget(target);
     renderer.render(world, camera);
+    shade.setSize(Math.ceil(size.x/2),Math.ceil(size.y/2));
+    contact.material.uniforms.stepUV.value.set(.32/(camera.right-camera.left),.32/(camera.top-camera.bottom));
+    renderer.setRenderTarget(shade);
+    renderer.render(contact,camera);
     renderer.setRenderTarget(null);
     camera.layers.set(1);
   };
@@ -191,8 +225,10 @@ export function createWorld(canvas) {
     faces[id] = canvas.toDataURL();
     actor.root.visible = false;
     actor.blob = shadow();
+    actor.seatShade = shadow();
+    actor.seatShade.visible = false;
     actor.blob.visible = false;
-    world.add(actor.blob);
+    world.add(actor.blob,actor.seatShade);
     actors[id] = actor;
   }
   world.add(batch(garden()));
@@ -203,10 +239,19 @@ export function createWorld(canvas) {
     for (const actor of Object.values(actors)) {
       actor.root.traverse((m) => m.layers.set(1));
       actor.blob.layers.set(1);
+      actor.seatShade.layers.set(1);
     }
   }
 
   const zones = new Map();
+  let decor = {};
+  const messages = { ppa: 0, tbv: 0 };
+  let petUntil = 0;
+  function setDecor(next) {
+    decor = next;
+    for (const key of ['home', 'home-portrait']) zones.get(key)?.setDecor?.(next);
+    viewChanged = true;
+  }
   const snow = createSnow();
   world.add(snow.mesh);
   if (cacheView) snow.mesh.layers.set(1);
@@ -215,6 +260,7 @@ export function createWorld(canvas) {
     treeState = { stage: 1, wilted: false, watered: false };
   function syncTree() {
     if (!area?.tree) return;
+    area.setStage?.(treeState.stage);
     area.setNight(Boolean(weather.night));
     area.tree.setState({ ...treeState, night: Boolean(weather.night), wind: weather.wind ?? 5 });
   }
@@ -243,7 +289,7 @@ export function createWorld(canvas) {
     // The portrait floor plan faces +X. A small roll keeps the long walls nearly
     // parallel to the display while the viewer can still see the sides of props.
     if (vertical) {
-      const requiredWidth = place === 'town' ? 14.2 : place === 'home' ? 11.95 : 12.3;
+      const requiredWidth = place === 'town' ? 14.2 : place === 'home' ? 11.42 : 12.3;
       frameWidth = Math.max(requiredWidth, 21.7 * width / height);
     } else if (place === 'home' && width > 1024) {
       frameWidth = Math.max(20.1, (10.55 * width) / height);
@@ -255,9 +301,9 @@ export function createWorld(canvas) {
     let roll = 0;
     if (vertical && place !== 'garden') {
       const proximity = T.MathUtils.smoothstep(zoom, 1, 1.35);
-      const azimuth = 1.37 - .17 * proximity;
-      roll = .16 * (1 - proximity);
-      camera.position.set(focusX + 18 * Math.sin(azimuth), 23.7 - 7.7 * proximity, focusZ + 18 * Math.cos(azimuth));
+      const azimuth = place === 'home' ? 1.42 + .105 * proximity : 1.42 - .15 * proximity;
+      roll = .11 * (1 - proximity);
+      camera.position.set(focusX + 18 * Math.sin(azimuth), (place === 'home' ? 21 : 23.7) - 6 * proximity, focusZ + 18 * Math.cos(azimuth));
     } else camera.position.set(focusX + 2.55, 16.7, focusZ + 19);
     camera.lookAt(center);
     if (roll) camera.rotateZ(roll);
@@ -270,7 +316,7 @@ export function createWorld(canvas) {
     height = canvas.clientHeight;
     const portrait = height > width;
     if (following) zoom = portrait ? 1.35 : 2.15;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2, Math.sqrt(2400000 / (width * height))));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt((phone ? 1500000 : 2400000) / (width * height))));
     renderer.setSize(width, height, false);
     if (place && wasPortrait !== portrait && place !== 'garden') {
       // Keep deliberate camera choices on rotation, but always open a fresh
@@ -318,7 +364,7 @@ export function createWorld(canvas) {
     const portrait = height > width && zone !== 'garden';
     const key = portrait ? zone + '-portrait' : zone;
     if (!zones.has(key)) {
-      const built = builders[zone](portrait);
+      const built = zone === 'home' ? buildHome(portrait, decor) : builders[zone](portrait);
       if (built.scooter) {
         const bike = built.scooter;
         bike.removeFromParent();
@@ -391,7 +437,9 @@ export function createWorld(canvas) {
       previousTbv = players.tbv.id;
       viewChanged = true;
     }
-    area.update?.(t, players);
+    area.update?.(t, players, weather);
+    const asleep = place === 'home' && players.ppa.action === 'sleep' && players.tbv.action === 'sleep';
+    if (lighting.rest(asleep)) viewChanged = true;
     area.tree?.update(t);
     if (area.scooter) {
       const driving = ids.some((id) => players[id].spot === 'car');
@@ -414,6 +462,7 @@ export function createWorld(canvas) {
       const spot = area.spots.find((s) => s.id === state.spot);
       actor.root.visible = !!spot;
       actor.blob.visible = false;
+      actor.seatShade.visible = false;
       if (!spot) continue;
       const sibling = players[ids[1 - i]];
       const together = state.spot === sibling.spot;
@@ -436,7 +485,7 @@ export function createWorld(canvas) {
         }
         const pull =
           action === 'sleep' && sibling.action === 'sleep' ? 0.235
-          : spot.id === 'sofa' ? 0.04 + 0.1 * kiss
+          : spot.id === 'sofa' ? (action === 'relax' && sibling.action === 'relax' ? .093 + .058*kiss : .04 + .1*kiss)
           : (spot.id === 'bench' || spot.id === 'pond') ? 0.06
           : action === 'shower' && sibling.action === 'shower' ? 0 : 0;
         if (pull) {
@@ -508,12 +557,30 @@ export function createWorld(canvas) {
       }
       const arrival = clamp((performance.now() - state.entered) / 460, 0, 1);
       const pop = spot.id === 'car' ? 0 : Math.sin(Math.PI * arrival);
-      actor.root.position.set(x, y + 0.19 * pop, z);
+      const seated = spot.id === 'sofa' && action !== 'football';
+      actor.root.position.set(x, y + 0.19 * pop - (seated ? .06 : 0), z);
       actor.root.rotation.y = yaw;
-      actor.root.scale.setScalar((1 + 0.07 * pop) * (spot.id === 'car' || action === 'sleep' ? 1 : 1.08));
-      actor.pose(action, t + i * (together ? 0.38 : 1.73), together, yaw, height > width, kiss);
+      const scale = seated ? 1.2 : spot.id === 'car' || action === 'sleep' ? 1
+        : ['bath','desk','dining','workshop','kitchen'].includes(spot.id) ? 1.08 : 1.14;
+      actor.root.scale.setScalar((1 + 0.07 * pop) * scale);
+      const now = performance.now();
+      const cat = area.cofi;
+      actor.pose(action, t + i * (together ? 0.38 : 1.73), together, yaw, height > width, kiss, {
+        sofa: spot.id === 'sofa',
+        cold: weather.temp != null && weather.temp < 15 && (place === 'park' || place === 'town'),
+        greeting: sibling.zone === place && sibling.entered > 0 ? clamp(1 - (now - sibling.entered) / 2200, 0, 1) : 0,
+        message: clamp((messages[id] - now) / 2400, 0, 1),
+        pet: cat?.visible && Math.hypot(cat.position.x - x, cat.position.z - z) < 1.45
+          ? Math.max(.4, clamp((petUntil - now) / 1800, 0, 1)) : 0
+      });
       actor.blob.visible = action !== 'sleep' && spot.id !== 'car';
       actor.blob.position.set(x, y + 0.057, z + 0.04);
+      if (seated) {
+        actor.seatShade.visible = true;
+        actor.seatShade.position.set(x,.513,z-.035);
+        actor.seatShade.rotation.z = -yaw;
+        actor.blob.position.set(x+.63*Math.sin(yaw),.06,z+.63*Math.cos(yaw));
+      }
       if (id === following && (Math.abs(x - focusX) > 0.025 || Math.abs(z - focusZ) > 0.025)) {
         focusX = x;
         focusZ = z;
@@ -552,7 +619,10 @@ export function createWorld(canvas) {
     const light = snowEnabled
       ? { ...weather, hot: false, rain: 0, storm: false, cloud: Math.max(75, weather.cloud ?? 0) }
       : weather;
-    if (lighting.setWeather(light)) viewChanged = true;
+    if (lighting.setWeather(light)) {
+      viewChanged = true;
+      renderer.shadowMap.needsUpdate = true;
+    }
     syncTree();
   }
   function setTree(state) {
@@ -564,10 +634,17 @@ export function createWorld(canvas) {
   }
   return {
     open,
+    setDecor,
+    received(id) { messages[id] = performance.now() + 2400; },
+    pet() {
+      area?.cofi?.userData.pet?.();
+      petUntil = performance.now() + 1800;
+    },
     frame,
     get zoomed() { return zoom > 1.05; },
     project,
     actorHit,
+    tvPoint: () => area.tvPoint,
     cofiPoint,
     faces,
     resize,

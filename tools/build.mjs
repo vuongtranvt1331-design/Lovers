@@ -26,7 +26,7 @@ const {outputFiles:[loader]} = await build({...options, entryPoints:['tools/load
   define:{SCENE:quote(basename(scene)), INTEGRITY:quote(integrity)}});
 const start = 'app/start-' + hash(loader.contents) + '.js';
 
-const sheets = ['game','notebook','chat','activities','forecast'].map(name => read('game/' + name + '.css'));
+const sheets = ['game','notebook','chat','activities','forecast','miniature'].map(name => read('game/' + name + '.css'));
 const {outputFiles:[css]} = await build({minify:true, write:false, charset:'utf8',
   target:options.target, stdin:{loader:'css',contents:sheets.join('\n')}});
 const styles = 'app/style-' + hash(css.contents) + '.css';
@@ -69,7 +69,8 @@ for (const name of readdirSync('app')) {
 }
 if (process.argv.includes('--zip')) {
   // Keep the offline launcher and all distribution notices in the runnable ZIP.
-  for (const name of ['Mo-Pocket-Space.bat','game/THREE-LICENSE.txt','game/NUNITO-OFL.txt','tools/FFLATE-LICENSE.txt'])
+  for (const name of ['Mo-Pocket-Space.bat','game/THREE-LICENSE.txt','game/NUNITO-OFL.txt','tools/FFLATE-LICENSE.txt',
+    'assets/audio/garden-loop.mp3'])
     files[name] = readFileSync(name);
   const zip = zipSync(Object.fromEntries(Object.entries(files).map(([path,bytes])=>
     ['Pocket-Space/'+path,[bytes,{level:/\.(bin|woff2|png)$/.test(path)?0:9}]])));

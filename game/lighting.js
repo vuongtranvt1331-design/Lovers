@@ -172,9 +172,23 @@ export function createLighting(world, sun, sky, fill, batch) {
     active.lights.visible = night;
     world.add(active.root);
   }
-  function setWeather({ night: dark = false, cloud = 0, rain = 0, storm = false, hot = false } = {}) {
+  function rest(both) {
+    if (!active || active.resting === (night && both)) return false;
+    active.resting = night && both;
+    for (const lamp of active.lights.children) {
+      if (lamp.isPointLight) {
+        lamp.userData.power ??= lamp.intensity;
+        lamp.intensity = lamp.userData.power * (active.resting ? lamp.position.x < -5 && lamp.position.z < 0 ? .47 : .09 : 1);
+      } else if (Math.abs(lamp.position.x) < 9 && lamp.position.z < 5) {
+        lamp.visible = !active.resting || lamp.position.z < 0;
+      }
+    }
+    return true;
+  }
+  function setWeather({ night: dark = false, cloud = 0, rain = 0, storm = false, hot = false, local = '' } = {}) {
+    const hour = Number(local.slice(11,13)) || 0;
     const overcast = T.MathUtils.clamp(Math.max(cloud / 100, rain / 4, storm ? 1 : 0), 0, 1);
-    const next = [dark, overcast, hot, storm].join('/');
+    const next = [dark, hour, overcast, hot, storm].join('/');
     if (signature === next) return false;
     signature = next;
     night = dark;
@@ -188,7 +202,19 @@ export function createLighting(world, sun, sky, fill, batch) {
     sky.intensity = strength * (night ? 0.73 : 1.82 + 0.14 * overcast);
     fill.color.set(night ? 0x7dbeff : 0xc8e7ff);
     fill.intensity = night ? 0.4 : 0.57;
+    if (!night) {
+      const morning = hour < 8, evening = hour >= 15;
+      const warm = (morning ? .54 : evening ? hour >= 17 ? .85 : .4 : .1) * (1 - overcast);
+      sun.color.lerp(new T.Color(morning ? 0xffaa93 : 0xff984a), warm);
+      sky.color.lerp(new T.Color(0xffe4df), warm);
+      sky.groundColor.set(0xffe7ca);
+      sun.position.set(hour < 12 ? -8 : 8, 15 - warm * 7, 5);
+    } else {
+      sun.position.set(-8, 14, 5);
+      if (hour === 17 || hour === 18) sky.color.set(0xb9a4ef);
+      if (hour >= 23 || hour < 5) fill.intensity = .3;
+    }
     return true;
   }
-  return { open, setWeather };
+  return { open, setWeather, rest };
 }

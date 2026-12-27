@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { workshop } from './places.js';
+import { section } from './bonsai.js';
 
 const cream = 0xfff0cb, porcelain = 0xfff9ef, ink = 0x34445c;
 const oak = 0xd88950, honey = 0xf5ba69, walnut = 0x884933;
 const pink = 0xff8b9b, gold = 0xffc548;
 const tau = 2 * Math.PI;
+const { sin, cos } = Math;
 const radius = 2.61;
 const turnX = 4.88, turnZ = .99;
 const bend = radius * Math.PI / 2;
@@ -82,8 +84,8 @@ function joggingTrack(root, box) {
     root.add(mesh);
   }
   strip(0xf2c88e, -1.336, 1.336, .017);
-  strip(0xd87355, -1.26, 0, .032);
-  strip(0xe07c5c, 0, 1.26, .032);
+  strip(0xcd806a, -1.26, 0, .032);
+  strip(0xda8e71, 0, 1.26, .032);
   strip(cream, -1.228, -1.173, .037);
   strip(cream, 1.173, 1.228, .037);
   for (let i = 0; i < 48; i++) strip(cream, -.024, .024, .039, i * lap / 48, lap / 89);
@@ -104,7 +106,7 @@ function joggingTrack(root, box) {
 }
 
 export function buildPark(portrait = false) {
-  const {root, box, disk, rod, ball, tuft, legSet} = workshop();
+  const {root, box, rounded, disk, rod, ball, tuft, legSet} = workshop();
   // Turn the furnishings in each clearing, keeping the surrounding running lanes fixed.
   // The quarter turn maps (x, z) to (z, -x) around the center of that clearing.
   function faceViewer(start, pivotX, centerX, ...spots) {
@@ -120,24 +122,29 @@ export function buildPark(portrait = false) {
       spot.seats = spot.seats.map(([x, z, yaw]) => [centerX + z, pivotX - x, yaw + Math.PI / 2]);
     }
   }
-  const grass = 0x95cf6a, bark = 0x925231;
-  const grassTints = [0x4da55e, 0x73be4c, 0x3b9764];
+  const grass = 0x9ccc79, bark = 0x925231;
+  const grassTints = [0x549967, 0x8bc260, 0x3f8860];
   let seed = 39621;
   function random() {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   }
   function tree(x, z, scale, blossoms = false) {
-    const colors = blossoms ? [0xf4869b, 0xffb9c1, 0xff9ba9] : grassTints;
+    const colors = blossoms ? [0xe88293, 0xffbdba, 0xf3989f] : grassTints;
     disk(bark, x, .9 * scale, z, .19 * scale, 1.8 * scale);
     disk(bark, x, .13 * scale, z, .25 * scale, .26 * scale);
     for (const s of [-1, 1]) {
       rod(bark, [x, scale, z], [x + .72 * s * scale, 1.8 * scale, z], .108 * scale);
-      tuft(colors[s === 1 ? 0 : 2], x + s * .56 * scale, 1.94 * scale, z + .1 * scale,
+      ball(colors[s === 1 ? 0 : 2], x + s * .56 * scale, 1.94 * scale, z + .1 * scale,
         .87 * scale, .79 * scale, .91 * scale);
     }
-    tuft(colors[1], x, 2.49 * scale, z, 1.08 * scale, 1.03 * scale, 1.09 * scale);
-    tuft(colors[0], x + .1 * scale, 2 * scale, z + .64 * scale, .8 * scale, .7 * scale, .69 * scale);
+    ball(colors[1], x, 2.49 * scale, z, 1.08 * scale, .972 * scale, 1.09 * scale);
+    ball(colors[0], x + .1 * scale, 2 * scale, z + .64 * scale, .8 * scale, .7 * scale, .69 * scale);
+    for(let i=0;i<6;i++) {
+      const a=i*tau/6;
+      ball(i%2 ? colors[1] : colors[0],x+.89*scale*cos(a),2.27*scale,z+.89*scale*sin(a),.414*scale,.438*scale,.464*scale);
+      if(blossoms) ball(cream,x+.91*scale*cos(a),2.67*scale,z+.88*scale*sin(a),.091,.084,.092);
+    }
     if (blossoms) {
       for (let i = 0; i < 17; i++) {
         const angle = random() * tau;
@@ -196,6 +203,57 @@ export function buildPark(portrait = false) {
   flowerBed(-2.47, 1.824, .95, 11);
   flowerBed(2.546, 1.648, .6, 9);
 
+  // A sugarcane-juice cart in the grass beyond the running lanes.
+  const cartStart=root.children.length;
+  const green=0x489f80;
+  rounded(green,0,.521,0,1.291,.65,.762,.092);
+  rounded(cream,0,.844,0,1.354,.103,.811,.046);
+  for(const s of [-1,1]){
+    disk(oak,s*.542,1.296,-.214,.043,1.035);
+    for(const [color,r,z] of [[ink,.226,.352],[cream,.157,.398],[oak,.072,.435]])
+      disk(color,s*.453,.221,z,r,.097).rotation.x=Math.PI/2;
+    for(let i=0;i<2;i++){
+      const x=s*(.127+i*.231);
+      disk(i ? 0x9dc963 : 0xe48a42,x,1.051,.134,.094,.309);
+      disk(cream,x,1.204,.134,.101,.048);
+      disk(pink,x,1.292,.134,.017,.139).rotation.z=s*.17;
+    }
+  }
+  for(let i=-3;i<=3;i++){
+    const color=i%2 ? 0xf5bb53 : cream;
+    rounded(color,i*.217,1.765,0,.22,.119,1.071,.042).rotation.x=.133;
+    rounded(color,i*.217,1.613,.499,.22,.242,.109,.052);
+  }
+  const cart=new THREE.Group();
+  cart.add(...root.children.slice(cartStart));
+  rounded(0xf2d9ac,8.11,-.075,4.622,1.85,.175,1.474,.075);
+  cart.position.set(8.11,.014,4.622);
+  cart.rotation.y=portrait ? 1.31 : -.34;
+  root.add(cart);
+
+  const pebble=new THREE.IcosahedronGeometry(1,1);
+  const birds=[-1,1].map((sign)=>{
+    const bird=section(root);
+    bird.add(pebble,0xae7249,0,.165,0,.168,.143,.127);
+    bird.add(pebble,cream,.081,.142,0,.124,.112,.117);
+    bird.add(pebble,0x8b5941,.104,.289,0,.109,.108,.119);
+    bird.add(pebble,gold,.207,.267,0,.071,.032,.048);
+    bird.add(pebble,0x815338,-.179,.17,0,.129,.048,.076,0,0,-.447);
+    for(const i of [-1,1]) {
+      bird.add(pebble,ink,.134,.303,.102*i,.023,.027,.019);
+      bird.add(pebble,0x875637,-.039,.178,.097*i,.132,.076,.048);
+    }
+    const mesh=bird.finish();
+    mesh.name='Sparrow';
+    mesh.rotation.y=sign;
+    return mesh;
+  });
+  const petals=new THREE.InstancedMesh(pebble,new THREE.MeshLambertMaterial({color:0xffc3bf}),21);
+  const stamp=new THREE.Object3D();
+  petals.userData.dynamic=true;
+  petals.frustumCulled=false;
+  root.add(petals);
+
   // Two seats on a wooden lookout, with an open view across the water.
   const pondStart = root.children.length;
   const lakeX = -4.08, lakeZ = -.683;
@@ -241,6 +299,10 @@ export function buildPark(portrait = false) {
     return group;
   }
   const ducks = [duck(.86), duck(.58)];
+  const fish=section(root);
+  fish.add(pebble,0xf38646,0,0,0,.18,.033,.087);
+  fish.add(pebble,cream,-.156,0,0,.063,.027,.096);
+  const koi=fish.finish();
   for (let i = 0; i < 8; i++) box(i % 3 ? oak : honey, lakeX, .029, .195 + i * .184, 2.91, .088, .171);
   for (const x of [lakeX - 1.408, lakeX + 1.408]) {
     for (const z of [.233, 1.487]) {
@@ -345,7 +407,30 @@ export function buildPark(portrait = false) {
       {id:'track', name:'Đường chạy', at:[.234,.14,3.6], seats:[[0,4.24,Math.PI/2],[0,2.96,Math.PI/2]]},
       gym
     ],
-    update(t, players) {
+    update(t, players, weather = {}) {
+      const wind=Math.min(1,(weather.wind??6)/40);
+      for(let i=0;i<petals.count;i++){
+        const f=(t*(.226+i%4*.025)+i*.639)%1;
+        stamp.position.set((portrait ? -1.58 : 2.098)+.74*Math.sin(i*7.39)+f*(1.178+wind),
+          2.2*(1-f)+.084,(portrait ? -1.953 : -1.387)+.779*Math.cos(2*f+i)+.331*Math.sin(6*f+i));
+        const k=Math.sin(Math.PI*f);
+        stamp.scale.set(.094*k,.032*k,.057*k);
+        stamp.rotation.set(6*f+i,3*f,5*f+i);
+        stamp.updateMatrix();
+        petals.setMatrixAt(i,stamp.matrix);
+      }
+      petals.instanceMatrix.needsUpdate=true;
+      const active=players?.ppa?.spot==='track'||players?.tbv?.spot==='track';
+      birds.forEach((bird,i)=>{
+        const u=(t+i*.26)%12;
+        const fly=active?Math.max(0,Math.sin(u*.82))**2:0;
+        const hop=Math.max(0,Math.sin(t*3.31+i))**6;
+        bird.position.set(i*.618+1.59-.53*fly,.059+.103*hop+1.657*fly,2.04+fly*.92);
+        bird.rotation.x=.264*Math.sin(u*16)*fly;
+        bird.rotation.z=.151*hop;
+      });
+      koi.position.set(lakeX+.653*Math.cos(.96*t),.076,lakeZ+.303*Math.sin(.96*t));
+      koi.rotation.y=-Math.atan2(.303*Math.cos(.96*t),-.653*Math.sin(.96*t));
       freeWeights[0].visible = players?.ppa?.spot !== 'gym';
       freeWeights[1].visible = players?.tbv?.spot !== 'gym';
       ducks.forEach((bird, index) => {

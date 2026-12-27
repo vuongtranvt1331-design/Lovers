@@ -49,7 +49,9 @@ export function bindTree({ view, profile, showMenu, choice, hint, dismiss, notif
       el(id + 'Water').style.width = (live ? (values[i] * 100) / Math.max(total, target) : 0) + '%';
     }
     const stage = plant.currentStage;
-    el('plantName').textContent = isChristmasSeason()
+    let festive = false;
+    try { festive = localStorage.getItem('pocket-3d-festive') === 'on'; } catch {}
+    el('plantName').textContent = festive && isChristmasSeason()
       ? 'Cây thông Noel'
       : loaded ? stage + ' · ' + levels[stage - 1] : 'Bonsai';
     el('treeAmount').textContent =
@@ -57,7 +59,7 @@ export function bindTree({ view, profile, showMenu, choice, hint, dismiss, notif
     el('careRow').hidden = Boolean(preview);
     el('previewRow').hidden = !preview;
     if (preview) el('previewLabel').textContent = 'Xem thử · ' + preview + '/9 · ' + levels[preview - 1];
-    view.setTree({ stage: preview || stage, wilted: !preview && plant.wilted, watered: !preview && total > 0 });
+    view.setTree({ stage: preview || stage, preview: Boolean(preview), wilted: !preview && plant.wilted, watered: !preview && total > 0 });
   }
 
   // The shared session already settles due activities and changes of day.

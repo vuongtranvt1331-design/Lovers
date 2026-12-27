@@ -7,7 +7,7 @@
 ## Chơi trên hai thiết bị
 
 1. Mở cùng đường dẫn trên cả hai máy. Lần đầu, game chọn PPA. Trên máy còn lại, vào **Tạm dừng → Đổi nhân vật → TBV**. Game nhớ hồ sơ đã chọn.
-2. Chạm nhân vật của mình để chọn nhanh hoạt động. Bạn cũng có thể chạm một đồ vật hoặc dấu **!** tại địa điểm muốn đến. Mỗi lệnh chỉ điều khiển hồ sơ đang chọn. Nếu hai người cùng chọn một chỗ, game tự ghép cảnh.
+2. Chạm một đồ vật hoặc biểu tượng tròn tại địa điểm muốn đến để chọn hoạt động. Chạm nhân vật của mình để mở ghi chú. Mỗi lệnh chỉ điều khiển hồ sơ đang chọn. Nếu hai người cùng chọn một chỗ, game tự ghép cảnh.
 3. Thanh trên chỉ hiện ảnh, hoạt động và thời lượng của người kia. Chạm ảnh hoặc nhân vật đó để mở trò chuyện, nhập tin nhắn rồi bấm **Gửi**. Bong bóng trên mỗi người hiện tin gần nhất họ tự nhập.
 
 ### Di chuyển và quan sát
@@ -17,11 +17,21 @@
 - Thanh dưới cho phép xem khu vực khác mà vẫn giữ hoạt động đang chạy. Khi hai người ở khác khu, ảnh nhỏ chỉ nơi người kia đang ở.
 - Trong **Tạm dừng**, dùng nút loa hoặc kéo thanh âm lượng. Thời gian hoạt động vẫn trôi khi mở menu.
 
+### Ngôi nhà và kỷ niệm
+
+- Để xem cảnh hai người cùng uống trà, chọn **Phòng khách → Nghỉ ngơi** cho từng hồ sơ. Cofi cuộn tròn trong giỏ cạnh sofa. Dùng hai ngón để nhìn gần hơn.
+- Trong **Tạm dừng → Trang trí**, đổi màu sofa, thảm và chăn. Hai bảng màu bổ sung mở ở cấp Bonsai 3 và 6. Tháng 12 có thêm tùy chọn trang phục và cây Noel.
+- **Kỷ niệm** lưu tối đa 40 ảnh trên trình duyệt hiện tại. Ảnh chỉ chứa cảnh 3D và thời tiết. Bạn có thể chụp, đặt ảnh lên kệ sách, xóa ảnh hoặc tắt tự chụp. Ảnh và màu nội thất được lưu riêng trên máy. Xóa dữ liệu trang web sẽ xóa chúng.
+- **Tặng quà** gửi một lời nhắn vào phòng chung. Quà mới nhất trong các tin nhắn gần đây xuất hiện trên bàn phòng khách tối đa 24 giờ.
+
+### Hoạt động theo khu vực
+
 | Khu vực | Có thể thử |
 | --- | --- |
 | Nhà | Chạm máy tính để làm việc. Đèn và màn hình sáng riêng ở từng bàn. Trong Phòng tắm, chọn Vệ sinh, Tắm rửa hoặc Giặt quần áo. Khi giặt, nhân vật đứng cạnh máy, lồng quay và thân máy rung nhẹ. PPA có thể chạm Cofi để chơi cùng mèo trên sofa. |
-| Nhà → Nhà bếp | Một dấu **!** chung cho Nấu ăn, Dùng bữa và Dọn nhà. Chạm bếp hoặc bàn ăn đều mở cùng danh sách. |
-| Nhà → Bàn làm việc | Dùng chung một dấu **!** cho Làm việc ở nhà và Hàn xì chế tạo. Chỉ TBV có thể chọn hàn. PPA vẫn dùng được máy tính khi TBV đang hàn. |
+| Nhà → Phòng khách | Chọn **Chơi game** trên sofa. Bấm T0 để nhân vật chơi trước TV ngay hoặc chọn T+1, T+2 để hẹn giờ như các hoạt động khác. |
+| Nhà → Nhà bếp | Một biểu tượng chung cho Nấu ăn, Dùng bữa và Dọn nhà. Chạm bếp hoặc bàn ăn đều mở cùng danh sách. |
+| Nhà → Bàn làm việc | Dùng chung một biểu tượng cho Làm việc ở nhà và Hàn xì chế tạo. Chỉ TBV có thể chọn hàn. PPA vẫn dùng được máy tính khi TBV đang hàn. |
 | Công viên | Đi bộ hoặc chạy quanh đường vòng, ngắm hồ, ngồi ghế, tập tạ, dã ngoại. |
 | Chỗ làm | Dạy học, tập trung trong phòng giáo viên, họp hoặc nghỉ uống cà phê. |
 | Ra ngoài | Đi học ở ghế gần cổng trường, ghé cửa hàng, hẹn cà phê, về quê hoặc đi xe máy. Khi đi chung, TBV cầm lái và PPA ngồi sau. |

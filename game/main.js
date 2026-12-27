@@ -4,12 +4,13 @@ import { FocusState } from '../js/state.js';
 import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js';
 import { createWorld } from './world.js';
 import { icon } from './icons.js';
+import { miniature } from './miniatures.js';
+import { keepsakes } from './keepsakes.js';
 import { bindNotebook } from './notebook.js';
 import { renderForecast } from './forecast.js';
 import { watchWeather, weatherAt, scorching } from './weather.js';
 import { createAtmosphere } from './atmosphere.js';
 import { bindTree } from './treePanel.js';
-import { createOverpackedHost } from './overpacked.js';
 import { activityAreas, getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js';
 import { AudioEngine } from '../js/audio.js';
 
@@ -43,16 +44,15 @@ let lastTick = 0,
 const clockFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
 function setDockHidden(hidden) {
   clearTimeout(dockTimer);
-  el('world').classList.toggle('dock-hidden', hidden || modal.open || notebook.open || Boolean(overpacked?.isOpen()));
+  el('world').classList.toggle('dock-hidden', hidden || modal.open || notebook.open);
 }
 function showDockSoon() {
   clearTimeout(dockTimer);
   dockTimer = setTimeout(() => setDockHidden(false), 450);
 }
-let chat, atmosphere,
+let chat, atmosphere, studio,
   tree,
   book,
-  overpacked,
   weather = weatherAt(),
   volume = 0.7,
   effects = true;
@@ -78,12 +78,19 @@ const hearts = new Map(profiles.map(id => {
   heart.innerHTML = icon('heart');
   return [id, heart];
 }));
-const catTarget = button('Chơi với Cofi', () => {
-  if (profile !== 'ppa' || zone !== 'home' || !view.cofiPoint()) return;
+const catTarget = button('Vuốt ve Cofi', () => {
+  if (zone !== 'home' || !view.cofiPoint()) return;
+  view.pet();
+  play();
+  if (profile !== 'ppa') return;
   const playWithCofi = optionsFor('home', 'sofa', profile).find(item => item.action === 'cofi');
-  if (playWithCofi) void selectAction(playWithCofi);
+  if (playWithCofi && players.ppa.id !== playWithCofi.id) {
+    showMenu('Cofi', 'cofi');
+    choice('Vuốt ve Cofi', 'Giữ hoạt động hiện tại', () => { view.pet(); dismiss(); });
+    actionChoice(playWithCofi);
+  }
 }, 'cofi');
-catTarget.title = 'Chơi với Cofi';
+catTarget.title = 'Vuốt ve Cofi';
 catTarget.hidden = true;
 const pointers = new Map();
 
@@ -118,11 +125,11 @@ function portrait(id) {
   return img;
 }
 function updateAmbience() {
-  const miniOpen = Boolean(overpacked?.isOpen());
-  AudioEngine.setCicadas(effects && scorching(weather) && !document.hidden && !modal.open && !notebook.open && !miniOpen);
-  AudioEngine.setGardenMusic(zone === 'garden' && !document.hidden && !miniOpen);
+  AudioEngine.setCicadas(effects && scorching(weather) && !document.hidden && !modal.open && !notebook.open);
+  AudioEngine.setGardenMusic(zone === 'garden' && !document.hidden);
 }
 function showMenu(title, kind) {
+  modal.querySelector('.return-pause')?.remove();
   pointers.clear();
   atmosphere.pause();
   el('panelTitle').textContent = title;
@@ -222,6 +229,7 @@ function updateConnectionIndicator(node = el('connectionIndicator')) {
 }
 function pause() {
   showMenu('Pocket Space', 'pause');
+  studio.shortcuts();
   const audio = document.createElement('div');
   audio.className = 'choice mixer';
   audio.innerHTML =
@@ -234,6 +242,7 @@ function pause() {
     AudioEngine.setLevel(gain);
     level.value = pct;
     level.setAttribute('aria-valuetext', pct + '%');
+    audio.setAttribute('aria-label','Âm thanh · '+pct+'%');
     audio.style.setProperty('--level', pct + '%');
     audio.title = 'Âm thanh ' + pct + '%';
     try {
@@ -377,7 +386,7 @@ function closeSlotPicker() {
   choices.querySelector('.slot-picker')?.remove();
   for (const b of choices.querySelectorAll('.choice.expanded')) b.classList.remove('expanded');
 }
-function openSlotPicker(item, trigger) {
+function openSlotPicker(item, trigger, restoring = false) {
   const already = trigger.classList.contains('expanded');
   closeSlotPicker();
   if (already) return;
@@ -387,6 +396,7 @@ function openSlotPicker(item, trigger) {
   const active = players[profile].id === item.id;
   const picker = document.createElement('div');
   picker.className = 'slot-picker';
+  picker.dataset.activity = item.id;
   picker.setAttribute('role', 'group');
   picker.setAttribute('aria-label', 'Chọn thời điểm cho ' + item.title);
   const makeSlotBtn = (label, sub, style, onClick, isSelected = false) => {
@@ -398,8 +408,7 @@ function openSlotPicker(item, trigger) {
     btn.append(b, small);
     return btn;
   };
-  const nowSub = item.id === 'home_gaming' ? (active ? 'Mở game' : 'Chơi ngay') : (active ? 'Đang làm' : 'Ngay bây giờ');
-  picker.append(makeSlotBtn('T0', nowSub, 'now', () => selectAction(item), active));
+  picker.append(makeSlotBtn('T0', active ? 'Đang làm' : 'Ngay bây giờ', 'now', () => selectAction(item), active));
   for (const slot of [1, 2]) {
     const match = entries.find(e => e.slot === slot);
     const same = match?.activity === item.id;
@@ -415,7 +424,7 @@ function openSlotPicker(item, trigger) {
     closeSlotPicker();
   }));
   trigger.after(picker);
-  picker.scrollIntoView({ block: 'nearest', behavior: reduced.matches ? 'auto' : 'smooth' });
+  if (!restoring) picker.scrollIntoView({ block: 'nearest', behavior: reduced.matches ? 'auto' : 'smooth' });
 }
 function actionChoice(item, detail) {
   const active = players[profile].id === item.id;
@@ -456,10 +465,17 @@ function interact(id) {
     chat.open();
   }
 }
-function activityPanel(area) {
+function activityPanel(area, refreshing = false) {
   if (!area) return;
   const available = optionsFor(zone, area.id, profile);
   if (!available.length) return;
+  // A room update can arrive between choosing an activity and tapping its time.
+  const expanded = refreshing && choices.querySelector('.slot-picker')?.dataset.activity;
+  const scrollTop = modal.scrollTop;
+  const add = (item, detail) => {
+    const trigger = actionChoice(item, detail);
+    if (expanded === item.id) openSlotPicker(item, trigger, true);
+  };
   currentArea = area;
   showMenu(profile.toUpperCase() + ' · ' + area.name, 'actions');
   queueStrip();
@@ -472,11 +488,12 @@ function activityPanel(area) {
     const active = players[profile].id === item.id;
     let detail = active ? elapsed(players[profile]) : join ? 'Tham gia cùng ' + other.toUpperCase() : null;
     if (item.spot === 'car' && shared) detail = 'TBV cầm lái · PPA ngồi sau';
-    actionChoice(item, detail);
+    add(item, detail);
   }
   if (players[profile].zone === zone && players[profile].area === area.id && area.id !== 'sofa') {
-    actionChoice(optionsFor('home', 'sofa', profile)[0], 'Về sofa');
+    add(optionsFor('home', 'sofa', profile)[0], 'Về sofa');
   }
+  if (refreshing) modal.scrollTop = scrollTop;
 }
 async function scheduleAction(item, slot) {
   if (busy) return;
@@ -517,27 +534,11 @@ async function cancelQueuedSlot(slot) {
     el('close').disabled = false;
   }
 }
-function overpackedModePanel() {
-  showMenu('Overpacked', 'overpacked');
-  const launch = (mode) => {
-    dismiss();
-    play('chime');
-    overpacked?.open(mode, { profile, sound });
-  };
-  choice('Chơi đơn', 'Một người · Chuyển nhà 3D', () => launch('solo'));
-  choice('Co-op', 'Hai máy · Chơi cùng nhau qua mã phòng', () => launch('coop'));
-  choice('Quay lại', null, dismiss);
-}
 async function selectAction(item) {
   if (busy) return;
   const owner = profile;
   const direct = !modal.open;
-  const isGaming = item.id === 'home_gaming';
   if (players[profile].id === item.id) {
-    if (isGaming) {
-      overpackedModePanel();
-      return;
-    }
     dismiss();
     follow(profile);
     return;
@@ -551,12 +552,6 @@ async function selectAction(item) {
     if (direct && (modal.open || zone !== item.zone || profile !== owner)) return;
     if (item.zone !== zone) switchZone(item.zone);
     busy = false;
-    if (isGaming) {
-      if (!isVisible(item.spot)) view.reset();
-      play('pop');
-      overpackedModePanel();
-      return;
-    }
     dismiss();
     if (!isVisible(item.spot)) view.reset();
     const together = players.ppa.spot === players.tbv.spot;
@@ -607,7 +602,7 @@ function updateHud() {
       ? String(min).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0')
       : min < 1 ? '00:' + String(sec).padStart(2, '0')
       : min < 60 ? min + ' phút' : Math.floor(min / 60) + 'h ' + min % 60 + 'p';
-    chip.querySelector('b').textContent = '';
+    chip.querySelector('b').textContent = player.title;
     chip.querySelector('small').textContent = sharedTime;
     chip.title = 'Cùng nhau · ' + player.title + ' · ' + sharedTime;
   } else {
@@ -631,6 +626,7 @@ function updateOwnNoteLabel() {
   if (label.firstChild.textContent !== text) label.firstChild.textContent = text;
   label.setAttribute('aria-label', text ? 'Mở ghi chú · ' + text : 'Mở ghi chú');
 }
+let lastMessage;
 function changed() {
   if (!view || !zone) return;
   book?.syncTopNotes();
@@ -653,6 +649,11 @@ function changed() {
   }
   updateHud();
   chat.refresh();
+  studio?.sync();
+  const latest = FocusState.data?.messages?.at(-1);
+  if (lastMessage !== undefined && latest?.kind === 'text' && lastMessage !== latest.id && Date.now()-latest.at < 12000)
+    view.received(latest.to.toLowerCase());
+  lastMessage = latest?.id || '';
   const exerciseAlert = Boolean(FocusState.data?.plant && FocusState.needsExercise(profile));
   if (room.status === 'online' && FocusState.data?.plant) book?.syncExerciseNote(true);
   for (const [id, marker] of markers) {
@@ -686,7 +687,7 @@ function changed() {
         switcher.setAttribute('aria-label', 'Đổi sang ' + summary);
       }
     }
-    if (menu === 'actions') activityPanel(currentArea);
+    if (menu === 'actions') activityPanel(currentArea, true);
     if (menu === 'chat') drawLabels();
   }
 }
@@ -709,7 +710,7 @@ function switchZone(key) {
         },
         'mark'
       );
-      marker.innerHTML = '<i></i>';
+      marker.innerHTML = '<i>' + miniature(s.id) + '</i>';
       marker.dataset.spot = s.id;
       marker.style.setProperty('--delay', -i * 0.43 + 's');
       markers.set(s.id, marker);
@@ -735,9 +736,14 @@ function drawLabels() {
     locate.setAttribute('aria-label', locateLabel);
   }
   const height = canvas.clientHeight;
-  const cat = profile === 'ppa' && zone === 'home' && view.cofiPoint();
+  const cat = zone === 'home' && view.cofiPoint();
   catTarget.hidden = !cat;
   if (cat) {
+    const title=profile==='ppa'?'Chơi với Cofi':'Vuốt ve Cofi';
+    if(catTarget.title!==title) {
+      catTarget.title=title;
+      catTarget.setAttribute('aria-label',title);
+    }
     place(catTarget, cat[0], cat[1]);
     const size = Math.max(44, Math.round(cat[2]));
     if (catTarget.style.width !== size + 'px') catTarget.style.width = catTarget.style.height = size + 'px';
@@ -766,19 +772,20 @@ function drawLabels() {
     actors.push({ id, x, y, w: size, h, label });
     if (!heart.hidden) {
       const side = id === 'ppa' ? -1 : 1;
-      place(heart, x + side * size * .4, y - h / 2 + 5);
+      place(heart, x + side * size * .46, y - h / 2 - 2);
     }
   }
   for (const s of areas) {
     const m = markers.get(s.id);
-    const present = !s.grouped && s.id !== 'track' && profiles.some((id) => players[id].spot === s.id);
+    const present = !s.grouped && s.id !== 'track' && s.id !== 'sofa' && profiles.some((id) => players[id].spot === s.id);
     m.hidden = present;
     if (!present) {
       const [x, h, z] = s.at;
       const ceiling = s.id === 'books' || s.id === 'desk' ? 1.05 : 1.36;
-      const anchor = view.project(x, Math.min(h, ceiling), z);
+      const anchor = s.id === 'sofa' && profiles.some(id=>players[id].spot === 'sofa')
+        ? view.project(...view.tvPoint()) : view.project(x, Math.min(h, ceiling), z);
       // Use the stationary furniture point, not a pin adjusted for screen edges.
-      obstacles.push({ x: anchor[0], y: anchor[1] - 14, w: 37, h: 40, cost: 16, marker: m, grouped: s.grouped });
+      obstacles.push({ x: anchor[0], y: anchor[1] - 14, w: 37, h: 40, cost: 16, marker: m, grouped: s.grouped || s.id==='sofa' });
     }
   }
   const positioned = placeCaptions(actors, obstacles);
@@ -800,7 +807,7 @@ function drawLabels() {
 }
 function frame(now) {
   request = 0;
-  if (document.hidden || notebook.open || overpacked?.isOpen()) return;
+  if (document.hidden || notebook.open) return;
   if (now - lastTick >= 1000 / 40) {
     time += Math.min((now - lastTick) / 1000, 0.1);
     lastTick = now;
@@ -810,6 +817,7 @@ function frame(now) {
     const sec = Math.floor(now / 1000);
     if (sec !== lastHudSec) {
       lastHudSec = sec;
+      studio.tick(zone,weather,!el('previewRow').hidden);
       if (players.ppa?.zone === players.tbv?.zone && players.ppa?.id === players.tbv?.id) updateHud();
       const slot = Math.floor(Date.now() / 6000);
       if (slot !== lastNoteSlot && (book?.topNotes().length ?? 0) > 1) {
@@ -821,7 +829,7 @@ function frame(now) {
   if (!modal.open || menu === 'actions') schedule();
 }
 function schedule() {
-  if (!request && !document.hidden && !notebook.open && !overpacked?.isOpen()) request = requestAnimationFrame(frame);
+  if (!request && !document.hidden && !notebook.open) request = requestAnimationFrame(frame);
 }
 function bindInput() {
   function distance() {
@@ -892,10 +900,6 @@ function bindInput() {
     { passive: false }
   );
   document.addEventListener('keydown', (e) => {
-    if (overpacked?.isOpen()) {
-      if (e.key === 'Escape') overpacked.close();
-      return;
-    }
     if (modal.open || notebook.open || e.repeat) return;
     if (e.key === 'Escape') pause();
     if (e.key === '+' || e.key === '=') view.scale(1.25);
@@ -904,6 +908,16 @@ function bindInput() {
   });
 }
 function setup() {
+  let quietTimer;
+  const pins = el('markers');
+  const reveal = () => {
+    clearTimeout(quietTimer);
+    pins.classList.remove('subtle');
+    quietTimer = setTimeout(()=>pins.classList.add('subtle'),6200);
+  };
+  document.addEventListener('pointerdown',reveal,{passive:true});
+  document.addEventListener('keydown',reveal);
+  reveal();
   for (const element of document.querySelectorAll('[data-icon]')) {
     element.innerHTML = icon(element.dataset.icon);
     if (element.ariaLabel) element.title = element.ariaLabel;
@@ -1022,6 +1036,30 @@ function setup() {
 try {
   setup();
   view = createWorld(canvas);
+  studio = keepsakes({
+    view, room, profile:()=>profile, showMenu, choice, hint, dismiss, notify, play, choices, modal, pause, changed,
+    scene: {
+      title:()=>zones[zone],
+      home:()=>{ initialCloudView=false; switchZone('home'); },
+      width:()=>canvas.clientWidth, height:()=>canvas.clientHeight
+    },
+    capture(photo, alreadyRendered = false) {
+      // Copy the WebGL frame before presentation, without retaining the GPU buffer.
+      if (!alreadyRendered) view.frame(time,players);
+      if (!photo) return;
+      const still=document.createElement('canvas');
+      const ratio=Math.min(1,1200/Math.max(canvas.width,canvas.height));
+      still.width=Math.round(canvas.width*ratio);
+      still.height=Math.round(canvas.height*ratio);
+      const ctx=still.getContext('2d');
+      ctx.fillStyle='#acd981';
+      ctx.fillRect(0,0,still.width,still.height);
+      ctx.drawImage(canvas,0,0,still.width,still.height);
+      const atmosphere=el('atmosphere');
+      if (atmosphere.width) ctx.drawImage(atmosphere,0,0,still.width,still.height);
+      return still.toDataURL('image/jpeg',.9);
+    }
+  });
   chat = bindChat({ profile: () => profile, showMenu, notify, play, online: () => room.status === 'online', changed, recordError: room.recordError });
   setInterval(() => { if (!document.hidden) updateHud(); }, 5000);
   atmosphere = createAtmosphere(el('atmosphere'), () => {
@@ -1040,23 +1078,6 @@ try {
     () => { updateAmbience(); schedule(); },
     () => { updateOwnNoteLabel(); if (areas) drawLabels(); }
   );
-  overpacked = createOverpackedHost({
-    onOpen() {
-      pointers.clear();
-      cancelAnimationFrame(request);
-      request = 0;
-      atmosphere.pause();
-      setDockHidden(true);
-      updateAmbience();
-    },
-    onClose() {
-      setDockHidden(false);
-      updateAmbience();
-      lastTick = 0;
-      schedule();
-    },
-    notify,
-  });
   room.start();
   switchZone(players[profile].zone);
   if (autoFollow.matches) view.locate(profile, true);

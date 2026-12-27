@@ -103,6 +103,16 @@ function radialTexture() {
 export function homeEffects(root, layout) {
   const effects = [];
   const map = radialTexture();
+  const shade = new T.MeshBasicMaterial({ map, color:0x46211a, transparent:true, depthWrite:false, opacity:.55 });
+  // Soft contact shadows on textiles stay attached to the furniture on phone rotation.
+  function contact(x,z,width,depth,live = false,y=.049) {
+    const shadow = new T.Mesh(panel,shade);
+    shadow.rotation.x = -Math.PI/2;
+    shadow.position.set(x,y,z);
+    shadow.scale.set(width,depth,1);
+    shadow.userData.dynamic = live;
+    root.add(shadow);
+  }
   const lamps = {};
   for (const id of ids) lamps[id] = dynamic(root, new T.PointLight(0xffe495, 0, 2.1, 1.4), 0, 0, 0);
 
@@ -239,6 +249,48 @@ export function homeEffects(root, layout) {
       if (ids.some((id) => players[id]?.spot === 'desk')) hub.rotation.z = t * 11;
     });
   }
+  function curtain(piece, side) {
+    piece.userData.dynamic = true;
+    piece.castShadow = false;
+    const depth = piece.position.z;
+    effects.push(t => {
+      const breeze = Math.sin(t*1.05 + side*.31);
+      piece.rotation.z = side * (.084 + .014*breeze);
+      piece.position.z = depth + .016*breeze;
+    });
+  }
+
+  function clock(shelf) {
+    const face = new T.Group();
+    face.name = 'shelfClock';
+    face.position.set(.056,1.587,.056);
+    face.rotation.x = -.48;
+    shelf.add(face);
+    const shape = (geometry,color,z) => {
+      const node = new T.Mesh(geometry,new T.MeshLambertMaterial({color}));
+      node.position.z = z;
+      face.add(node);
+      return node;
+    };
+    shape(new T.CylinderGeometry(.253,.253,.12,24),0xb57444,0).rotation.x=Math.PI/2;
+    shape(new T.CircleGeometry(.212,24),0xfff4ce,.063);
+    const hand = (width, length, color, z) => {
+      const node = shape(new T.BoxGeometry(width,length,.01).translate(0,length/2,0),color,z);
+      node.userData.dynamic = true;
+      return node;
+    };
+    const minute = hand(.019,.175,0xa34532,.081);
+    const hour = hand(.028,.118,0x442c20,.096);
+    let last = -1;
+    effects.push(() => {
+      const now = Math.floor(Date.now()/60000);
+      if (last === now) return;
+      last = now;
+      const hanoi = now + 7 * 60;
+      minute.rotation.z = -(hanoi % 60)*Math.PI/30;
+      hour.rotation.z = -(hanoi % 720)*Math.PI/360;
+    });
+  }
 
   function coffee(cup, side) {
     cup.traverse((item) => {
@@ -247,6 +299,24 @@ export function homeEffects(root, layout) {
     });
     effects.push((t, players) => {
       cup.visible = players[owner(side)]?.id !== 'home_idle';
+    });
+  }
+  function steam(cup) {
+    // Keep steam behind the cup's own visibility gate.
+    const wisp = new T.Mesh(
+      new T.TubeGeometry(new T.CatmullRomCurve3([
+        new T.Vector3(0,0,0), new T.Vector3(-.054,.12,0),
+        new T.Vector3(.029,.25,0), new T.Vector3(-.027,.4,0)
+      ]),12,.016,5),
+      new T.MeshBasicMaterial({color:0xfff4dc,transparent:true,depthWrite:false})
+    );
+    dynamic(cup,wisp,0,.356,0);
+    effects.push(t => {
+      if (!cup.visible) return;
+      const age = (t*.64)%1;
+      wisp.position.y = .345+.14*age;
+      wisp.rotation.y = .8*Math.sin(t*1.2);
+      wisp.material.opacity = .75*Math.sin(Math.PI*age);
     });
   }
 
@@ -361,5 +431,5 @@ export function homeEffects(root, layout) {
     for (const id of ids) lamps[id].intensity = 0;
     for (const effect of effects) effect(t, players);
   }
-  return { pot, reading, workstation, television, fan, coffee, washer, shower, basin, update };
+  return { pot, reading, workstation, television, fan, coffee, washer, shower, basin, update, clock, curtain, contact, steam };
 }

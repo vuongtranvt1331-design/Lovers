@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from './RoundedBoxGeometry.js';
+import {createGardenMilestones} from './gardenMilestones.js';
 
 const bark = 0x894734, oak = 0xd98348, honey = 0xfab65c, canvas = 0xffefc7;
 const iron = 0x334353, sage = 0x398976, orange = 0xe46a3f, red = 0xc94f3e;
@@ -96,7 +97,26 @@ export function buildCamp() {
   }
 
   // The turf gently rounds off into the shared yard, with a level centre for the bonsai.
-  cushion(0x9ad66e, 0, -.212, 0, 18.45, .418, 10.45, .208);
+  cushion(0xa1cd79, 0, -.212, 0, 18.45, .418, 10.45, .208);
+  // Soft hills above the orchard and a path to the gate on tall screens.
+  const hillShape = new THREE.IcosahedronGeometry(1,1);
+  for(let i=0;i<9;i++) {
+    const hill=part(hillShape,[0x80b58a,0x6ca788,0x8bb88a][i%3],
+      -12+i*3,-.746,-14.3-2.1*Math.sin(i*2.72),4.85,3.26+Math.sin(i),4.472);
+    hill.castShadow=false;
+  }
+  for(let i=0;i<15;i++){
+    const z=6.728+i*.677, x=(i%2-.5)*.336+1.103*Math.sin(i*.37);
+    part(round,i%2 ? 0xffedc1:0xffe2a5,x,-.193,z,.509,.087,.299).rotation.y=.31*Math.sin(i);
+    for (const sign of sides) {
+      const offset=x+sign*(1.939+.375*Math.sin(i*2.83+sign));
+      rock(i%2 ? 0x78ad5a:0x7ab86e,offset,-.102,z,.641,.423,.519);
+      for(let j=0;j<4;j++) {
+        rock([0xfba2ad,0xffdda3,0xfff0c2,0xe87c83][j],offset+.252*Math.sin(i+j),
+          .218,z+.196*Math.cos(i+j),.115,.111,.131);
+      }
+    }
+  }
   for (let i = 0; i < 188; i++) {
     const x = random() * 17.7 - 8.85, z = random() * 9.68 - 4.84;
     if (Math.hypot(x, z) < 2.58) continue;
@@ -343,6 +363,7 @@ export function buildCamp() {
     tongues.push(mesh);
   }
   const sparks = moving(new THREE.InstancedMesh(leaf, new THREE.MeshBasicMaterial({color:0xffce64}), 12));
+  const milestones = createGardenMilestones(root, glow);
   let night = false;
   function setNight(value) {
     night = value;
@@ -352,6 +373,7 @@ export function buildCamp() {
     tentLight.material.opacity = value ? .61 : .094;
   }
   function update(t) {
+    milestones.update(t, night);
     const flicker = Math.sin(t * 5.71) * .067 + Math.sin(t * 11.92) * .042;
     groundLight.material.opacity = (night ? .93 : .233) * (1 + flicker);
     fireGlow.material.opacity = (night ? .8 : .31) * (1 + flicker);
@@ -372,5 +394,5 @@ export function buildCamp() {
   }
   setNight(false);
   update(0);
-  return {root, setNight, update};
+  return {root, setNight, update, setStage: milestones.setStage};
 }

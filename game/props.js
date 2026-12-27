@@ -7,7 +7,7 @@ const navy = 0x233858, ink = 0x162845, steel = 0x617B91, silver = 0xACC7D4, ice 
 const milk = 0xFFF5DF, chalk = 0xFFFEF6, gold = 0xFFB52E, sun = 0xFFDA64, orange = 0xF77C26;
 const coral = 0xF05C54, rust = 0xB83D45, mint = 0x39C7AC, deepMint = 0x13877C, jade = 0x0C6165;
 const blue = 0x3578E2, cobalt = 0x254C9D, sky = 0x7FCFF5, glass = 0x306182, plum = 0x7756B6;
-const oak = 0xCE824C, birch = 0xF2B666, wood = 0x985335, maple = 0xE09950, cocoa = 0x683C31;
+const oak = 0xC68050, birch = 0xEEB577, wood = 0x91583D, maple = 0xDB9961, cocoa = 0x673D30;
 const P = Math.PI, H = P/2, both = [-1, 1];
 
 export function makeProp(id) {
@@ -43,9 +43,10 @@ export function makeProp(id) {
     piece.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
   }
   function throwPillow(c,button,x,y,z,roll) {
-    b(c,x,y,z,.43,.41,.19,.088,-.20,0,roll);
-    cyl(button,x,y,z+.096,.035,.026,.035,H,0,10);
+    b(c,x,y,z,.45,.46,.28,.135,-.32,0,roll);
+    cyl(button,x,y,z+.138,.039,.022,.035,H,0,10);
   }
+  const fabric = (node, shade) => { node.userData.fabric = shade; };
   function feet(xs,zs,h=.13,r=.055) {
     for(const x of both)for(const z of both)cyl(wood,x*xs,h*.5,z*zs,r,h,r*.84);
   }
@@ -121,16 +122,22 @@ export function makeProp(id) {
     }
     case 'sofa':{
       feet(.986,.346,.194,.084);
-      b(jade,0,.285,0,2.41,.318,.935,.097);
-      b(deepMint,0,.749,-.372,2.374,.92,.254,.108,-.088);
+      b(wood,0,.168,0,2.314,.088,.87,.033);
+      fabric(b(0x418875,0,.305,0,2.41,.318,.963,.13),0);
+      fabric(b(0x509a89,0,.774,-.392,2.398,.95,.297,.137,-.088),0);
       for(const s of both) {
-        b(0x22AF99,s*1.12,.572,.016,.26,.613,1.045,.116);
-        b(0x73DFBD,s*.496,.5,.094,.985,.256,.878,.105);
-        b(mint,s*.491,.922,-.277,.973,.661,.273,.128,-.15);
-        for(const dx of [-.183,.183])cyl(deepMint,s*.491+dx,.964,-.144,.036,.023,.036,H,0,10);
+        fabric(b(0x71ba98,s*1.121,.577,.016,.31,.69,1.08,.144),1);
+        fabric(b(0x95d5b6,s*.492,.498,.096,.979,.261,.892,.126),2);
+        fabric(b(0x71ba98,s*.491,.93,-.247,.973,.747,.342,.15,-.17),1);
+        for(const dx of [-.183,.183])cyl(milk,s*.491+dx,.964,-.081,.024,.023,.024,H,0,10);
       }
-      throwPillow(gold,orange,-.689,.819,.021,.245);
-      throwPillow(milk,birch,.691,.829,-.013,-.183);
+      throwPillow(0xf5b747,orange,-.847,.83,.139,.266);
+      throwPillow(milk,birch,.847,.831,.113,-.221);
+      // A folded throw over the arm, three short fringes at the edge.
+      b(milk,-1.113,.931,-.052,.36,.077,.511,.036);
+      b(milk,-1.278,.718,-.052,.068,.464,.507,.031);
+      for(const s of both)b(0xe7b780,-1.113,.971,-.052+s*.174,.336,.01,.02);
+      for(let i=-1;i<=1;i++)b(milk,-1.288,.452,-.052+i*.17,.05,.116,.05,.015);
       break;
     }
     case 'table':{
@@ -141,7 +148,7 @@ export function makeProp(id) {
       for(const s of both)b(oak,0,.756,s*.418,2.02,.174,.093,.019);
       b(maple,0,.881,0,2.45,.134,1.143,.058);
       for(const s of both) b(birch,0,.946,s*.26,2.391,.018,.515,.008);
-      b(mint,.593,.959,0,.306,.012,1.066);
+      b(0x9bc0a3,.593,.959,0,.306,.012,1.066);
       for(const z of both)b(milk,.593,.968,z*.415,.311,.008,.041);
       break;
     }
@@ -170,15 +177,16 @@ export function makeProp(id) {
       b(oak,0,.628,-1.07,1.423,1.032,.155,.063);
       b(birch,0,.856,-.992,1.252,.355,.062,.027);
       b(milk,0,.495,.054,1.334,.318,2.046,.153);
-      b(blue,0,.619,.381,1.394,.271,1.479,.114);
-      b(sky,0,.706,-.232,1.397,.164,.264,.076);
-      for(const z of [.68,.788])b(milk,0,.758,z,1.232,.013,.047,.005);
-      b(chalk,0,.715,-.695,1.064,.23,.508,.105,-.09);
+      fabric(b(0x638fd3,0,.619,.381,1.403,.271,1.479,.129),0);
+      fabric(b(0x8fbaf3,0,.706,-.232,1.401,.18,.294,.088),1);
+      for(const z of [.68,.749])b(milk,0,.758,z,1.212,.013,.023);
+      b(0xf1dab7,0,.665,-.68,1.128,.172,.564,.084,-.09);
+      b(chalk,0,.746,-.695,1.113,.264,.557,.127,-.17);
       break;
     }
     case 'plant':{
-      cyl(0xE87647,0,.244,0,.314,.488,.225);
-      cyl(0xF39D68,0,.469,0,.349,.118);
+      cyl(0xb35a39,0,.244,0,.314,.488,.225);
+      cyl(0xda8558,0,.469,0,.349,.118);
       cyl(cocoa,0,.529,0,.303,.019);
       ring(milk,0,.284,0,.275,.016,H);
       for(let i=0;i<8;i++){
@@ -186,7 +194,7 @@ export function makeProp(id) {
         const d=.198-.018*i;
         const x=Math.sin(a)*d,z=Math.cos(a)*d;
         rod(0x317E55,[0,.486,0],[x,y,z],.022,7);
-        const leaf=oval([0x1B995D,0x80C95C,0x40B16E,0x93D359][i%4],x*1.359,y+.071,z*1.359,.143,.297,.051);
+        const leaf=oval([0x3e8351,0x92bf5e,0x66a14c,0x4e8d55][i%4],x*1.507,y+.071,z*1.507,.159,.34,.071);
         leaf.rotation.order='YXZ';leaf.rotation.set(.919-.08*i,a,0,'YXZ');
       }
       break;
@@ -195,9 +203,9 @@ export function makeProp(id) {
       cyl(navy,0,.045,0,.256,.09,.287);
       cyl(gold,0,.11,0,.185,.062,.228);
       cyl(wood,0,.88,0,.042,1.573,.058);
-      cyl(gold,0,1.673,0,.249,.496,.437,0,0,22);
-      cyl(sun,0,1.435,0,.435,.051,.447,0,0,22);
-      ring(orange,0,1.912,0,.259,.016,H);
+      cyl(0xffcd72,0,1.673,0,.249,.496,.437,0,0,22);
+      cyl(milk,0,1.435,0,.435,.051,.447,0,0,22);
+      ring(0xe69234,0,1.912,0,.259,.016,H);
       cyl(milk,0,1.926,0,.222,.012);
       rod(cocoa,[.184,1.456,0],[.184,1.185,0],.008,6);
       oval(coral,.184,1.181,0,.038,.047,.038);
@@ -217,15 +225,20 @@ export function makeProp(id) {
       break;
     }
     case 'fridge':{
-      b(jade,0,.096,0,.911,.193,.736,.043);
-      b(deepMint,0,1.029,-.059,1.027,1.911,.801,.103);
-      b(mint,0,.744,.369,1.036,1.295,.222,.093);
-      b(0x6ADAC1,0,1.689,.367,1.036,.566,.222,.086);
+      b(0x316557,0,.096,0,.911,.193,.736,.043);
+      b(0x478e77,0,1.029,-.059,1.027,1.911,.801,.103);
+      b(0x85caa6,0,.744,.369,1.036,1.295,.222,.093);
+      b(0x95d5b6,0,1.689,.367,1.036,.566,.222,.086);
       for(const y of [1.557,1.206])b(milk,-.273,y,.501,.327,.07,.088,.027);
       b(milk,.187,1.083,.487,.273,.325,.017,0,0,0,-.173);
       b(orange,.215,1.214,.511,.089,.081,.043,.018);
       for(let i=0;i<3;i++)b(steel,.188-.01*i,1.126-.059*i,.499,.154,.012,.005,0,0,0,-.173);
       cyl(gold,.228,1.746,.488,.073,.047,.073,H);
+      for (const s of both) oval(0xd05259,-.302+s*.037,1.759,.496,.046,.08,.023,0,0,-s*.68);
+      b(milk,-.198,.844,.488,.324,.398,.02,0,0,0,.136);
+      b(sky,-.198,.875,.501,.279,.268,.01,0,0,0,.136);
+      for(const s of both) oval(s>0?ink:rust,-.198+s*.064,.851,.516,.062,.072,.01);
+      cyl(mint,-.212,1.021,.51,.043,.04,.043,H);
       break;
     }
     case 'washer':{
