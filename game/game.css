@@ -439,10 +439,6 @@ button.tile:active,
 .actor[data-id='tbv'] {
   --label: #3387ce;
 }
-.actor[data-me='true'] {
-  border-color: #fffadc;
-  outline: 2px solid #ffbd3d;
-}
 #markers .together-heart {
   translate: -50% -50%;
   pointer-events: none;
