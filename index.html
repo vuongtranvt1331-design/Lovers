@@ -10,12 +10,17 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
-  <meta name="pocket-version" content="PPA0.5.1 · 11:08 27 DEC 26">
-  <meta name="pocket-release" content="PPA0.5.1-192b20da6644">
-  <link rel="stylesheet" href="./app/style-87c21f329054.css">
+  <meta name="pocket-version" content="PPA0.5.2 · 12:01 27 DEC 26">
+  <meta name="pocket-release" content="PPA0.5.2-aae15c374982">
+  <link rel="stylesheet" href="./app/style-2412ca96b9e9.css">
 </head>
 <body>
-  <main id="world" aria-label="Pocket Space">
+  <div id="loading">
+    <strong>Pocket Space</strong>
+    <span role="status">Đang tải game…</span>
+    <button type="button" hidden>Thử lại</button>
+  </div>
+  <main id="world" aria-label="Pocket Space" aria-busy="true" inert>
     <canvas id="scene" tabindex="0" aria-label="Thế giới 3D. Kéo để di chuyển, lăn chuột hoặc chụm hai ngón để thu phóng."></canvas>
     <canvas id="atmosphere" aria-hidden="true"></canvas>
     <div id="markers"></div>
@@ -63,7 +68,6 @@
       <header><h2 id="panelTitle"></h2><button id="close" aria-label="Đóng" data-icon="x"></button></header>
       <div id="choices"></div>
     </dialog>
-    <div id="loading" role="status"><strong>Pocket Space</strong><span>Đang tìm vị trí của hai bạn…</span></div>
   </main>
   <dialog id="notesDrawer" aria-labelledby="notesTitle">
     <header>
@@ -98,6 +102,6 @@
       <ul id="notesList" aria-label="Việc trong ngày"></ul>
     </div>
   </dialog>
-  <script type="module" src="./app/start-9f19f0bb33e5.js"></script>
+  <script type="module" src="./app/start-cdec3a638e44.js"></script>
 </body>
 </html>

@@ -9,7 +9,8 @@ const {createHash} = require('node:crypto');
 const app = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(app, 'sw.js'), 'utf8');
 const assets = fs.readdirSync(path.join(app, 'app')).map(name => 'app/' + name);
-const game = assets.find(name => name.endsWith('.bin'));
+const game = assets.find(name => name.startsWith('app/scene-'));
+const core = assets.find(name => name.startsWith('app/core-'));
 const loader = assets.find(name => name.endsWith('.js'));
 const styles = assets.find(name => name.endsWith('.css'));
 const mime = name => name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
@@ -131,11 +132,20 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     assert.ok(html.includes('id="notesInput"'));
     assert.ok(html.includes('id="gardenBar"'));
     assert.ok(html.includes(f.VERSION) && html.includes(loader) && html.includes(styles));
-    const bin = Buffer.from(await (await f.request(game)).arrayBuffer());
-    assert.equal('sha384-' + createHash('sha384').update(bin).digest('base64'), f.BUNDLE_INTEGRITY);
+    assert.equal(html.match(/id="loading"/g)?.length, 1);
     const script = await (await f.request(loader)).text();
-    assert.ok(script.includes(path.basename(game)) && script.includes(f.BUNDLE_INTEGRITY));
-    const gameCode = gunzipSync(bin).toString();
+    const parts = {};
+    for (const name of [core,game]) {
+      const bin = Buffer.from(await (await f.request(name)).arrayBuffer());
+      const integrity = 'sha384-' + createHash('sha384').update(bin).digest('base64');
+      assert.equal(integrity, f.BUNDLE_INTEGRITY[name]);
+      assert.ok(script.includes(path.basename(name)) && script.includes(integrity));
+      parts[name] = gunzipSync(bin).toString();
+    }
+    const gameCode = parts[core] + parts[game];
+    assert.ok(parts[core].includes('firebase-firestore.js'));
+    assert.ok(!parts[game].includes('firebase-firestore.js'), 'the world must not open a second room');
+    assert.ok(parts[game].includes('createWorld'));
     for (const token of ['home_showering','home_welding','home_play_with_cofi','gardenBar','notesDrawer','notes_state','firebase-firestore.js','open-meteo.com','AudioContext']) {
       assert.ok(gameCode.includes(token), 'compiled game includes ' + token);
     }

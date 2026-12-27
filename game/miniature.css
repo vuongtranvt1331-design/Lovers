@@ -1,12 +1,4 @@
 /* Preserve the miniature controls, using the same glass panes as the HUD. */
-#loading strong {font-size:2.2em;letter-spacing:-.045em}
-#loading:before {
-  content:'';
-  width:40px;height:40px;
-  background:url('../assets/icons/icon.svg') center / contain no-repeat;
-  border-radius:12px;
-  animation:float 2s infinite;
-}
 #hud {gap:clamp(6px,1.8vw,12px)}
 #hud #weather .weather-text b {font-weight:950}
 #hud #weather,#partner {border-radius:calc(var(--size) * .5)}

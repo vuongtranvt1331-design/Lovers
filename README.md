@@ -26,7 +26,7 @@ Mỗi hồ sơ có một dòng **Học bài** trong sổ nếu chưa bắt đầ
 ### Ngôi nhà và kỷ niệm
 
 - Để xem cảnh hai người cùng uống trà, chọn **Phòng khách → Nghỉ ngơi** cho từng hồ sơ. Cofi cuộn tròn trong giỏ cạnh sofa. Dùng hai ngón để nhìn gần hơn.
-- Game chờ có vị trí của cả hai người trước khi hiện cảnh. Khi mất mạng, game dùng bản lưu trên máy nếu đã biết vị trí của cả hai. Lần mở đầu tiên trên máy mới cần kết nối mạng.
+- Trên một màn hình tải duy nhất, game đồng thời tải cảnh 3D và tìm vị trí của PPA, TBV. Khi mất mạng, game dùng bản lưu trên máy nếu đã biết vị trí của cả hai. Lần mở đầu tiên trên máy mới cần kết nối mạng.
 - Vào **Tạm dừng → Trang trí**, chọn **Nhà** hoặc **Chỗ làm** rồi chạm biểu tượng con lăn sơn trên đồ vật. Mỗi món có 3 kiểu. Chạm **Lưu** để ghi lại cả hai khu vực, hoặc **×** để hủy và trở về góc nhìn trước đó. Thao tác trong chế độ này không đổi hoạt động của hai người.
 - Hai ghế lười ở góc đọc sách có thể phối màu riêng. Chọn một ghế rồi chọn hồng đào, vàng mật ong hoặc xanh bạc hà.
 - Mẫu nội thất lưu riêng cho PPA và TBV trên trình duyệt đang dùng. Khi vào game, chỉ các mẫu đã chọn được tải thêm từ `assets/furniture/`. Các mẫu khác được tải khi mở Trang trí. Xóa dữ liệu trang web sẽ đặt lại lựa chọn trên máy.

@@ -5,9 +5,9 @@
  */
 'use strict';
 
-const VERSION = 'PPA0.5.1-192b20da6644';
-const BUNDLE = ["app/scene-b6d197e69985.bin","app/start-9f19f0bb33e5.js","app/style-87c21f329054.css"];
-const BUNDLE_INTEGRITY = 'sha384-odRtAnEfKYl3QKusPLSLTCQ4KZ+VPLArA/QF+/IPMpAbrn+DmAgXqYrTPQe8uzCE';
+const VERSION = 'PPA0.5.2-aae15c374982';
+const BUNDLE = ["app/core-1c5f68362cbd.bin","app/scene-c0d835e1dd14.bin","app/start-cdec3a638e44.js","app/style-2412ca96b9e9.css"];
+const BUNDLE_INTEGRITY = {"app/core-1c5f68362cbd.bin":"sha384-cCVcJaNylBzD1t5qSlpuQoy7Uq2fd9FeOK06p2ZNZ9DGFYCvdGC3araIdGJr9CXk","app/scene-c0d835e1dd14.bin":"sha384-G+9y1owU9ZlngKbT5jc0OFLutUeBz7twDblppB3lXSWkZ9t1eRoki7ZU7EE8Tyzr"};
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
@@ -34,7 +34,7 @@ function shellRequest(url) {
 function previousAsset(url) {
   if (!inScope(url)) return false;
   const file = url.pathname.slice(SCOPE.pathname.length);
-  return /^(?:app\/(?:scene|start|style)-[a-f0-9]{12}\.(?:js|css|bin)|(?:game|js)\/[\w.-]+\.(?:js|css|ttf))$/.test(file);
+  return /^(?:app\/(?:core|scene|start|style)-[a-f0-9]{12}\.(?:js|css|bin)|(?:game|js)\/[\w.-]+\.(?:js|css|ttf))$/.test(file);
 }
 async function fetchWithTimeout(request, timeout) {
   const controller = new AbortController();
@@ -58,7 +58,7 @@ function requestFor(url) {
   // Reuse the browser's first download of immutable files during installation.
   const immutable = isFirebase(url) || url.pathname.startsWith(SCOPE.pathname + 'app/');
   return new Request(url, { cache: immutable ? 'force-cache' : 'reload',
-    integrity: url.pathname.endsWith('.bin') ? BUNDLE_INTEGRITY : '',
+    integrity: BUNDLE_INTEGRITY[url.pathname.slice(SCOPE.pathname.length)] || '',
     credentials: url.origin === SCOPE.origin ? 'same-origin' : 'omit',
     mode: url.origin === SCOPE.origin ? 'same-origin' : 'cors' });
 }

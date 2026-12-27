@@ -2,7 +2,6 @@ import { placeAreaMarker, placeCaptions } from './captions.js';
 import { bindChat } from './chat.js';
 import { FocusState } from '../js/state.js';
 import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js';
-import { createWorld } from './world.js';
 import { icon } from './icons.js';
 import { miniature } from './miniatures.js';
 import { keepsakes } from './keepsakes.js';
@@ -1040,28 +1039,38 @@ function setup() {
   });
   canvas.onwebglcontextrestored = () => location.reload();
 }
-async function boot() {
+export async function boot(scene) {
   const loading = el('loading');
+  const retry = loading.querySelector('button');
   const sync = room.start();
-  view = createWorld(canvas);
-  editor = furnitureEditor({
-    view, zone:()=>zone, visit:switchZone, dismiss, notify, play,
-    redraw() { view.frame(time,players); if (!editor.active) drawLabels(); }
-  });
-  const retry = button('Thử lại', async () => {
+  registerOffline();
+  async function reconnect() {
     retry.disabled = true;
-    await room.reconnect();
-    retry.disabled = false;
-  });
-  retry.textContent = 'Thử lại';
+    try { await room.reconnect(); }
+    finally { retry.disabled = false; }
+  }
+  retry.onclick = reconnect;
   const slow = setTimeout(() => {
-    if (room.isReady) return;
-    loading.querySelector('span').textContent = 'Chưa lấy đủ vị trí của hai bạn. Hãy kiểm tra kết nối.';
-    loading.append(retry);
+    if (!room.isReady) retry.hidden = false;
   },6500);
-  // Do not mount the world, camera, input handlers or labels on provisional players.
-  const [,loaded] = await Promise.all([sync,editor.load(profile)]);
-  clearTimeout(slow);
+  sync.then(() => {
+    if (retry.onclick === reconnect) retry.hidden = true;
+  });
+  // Start building the world as soon as its own download finishes. Never
+  // select a map or mount controls until both players have a known location.
+  let loaded;
+  try {
+    const {createWorld} = await scene;
+    try { view = createWorld(canvas); }
+    catch (error) { throw Object.assign(new Error('WebGL initialization failed',{cause:error}),{name:'WebGLError'}); }
+    editor = furnitureEditor({
+      view, zone:()=>zone, visit:switchZone, dismiss, notify, play,
+      redraw() { view.frame(time,players); if (!editor.active) drawLabels(); }
+    });
+    [,loaded] = await Promise.all([sync,editor.load(profile)]);
+  } finally {
+    clearTimeout(slow);
+  }
   view.resize();
   setup();
   studio = keepsakes({
@@ -1119,17 +1128,15 @@ async function boot() {
   });
   view.frame(0, players);
   drawLabels();
+  el('world').removeAttribute('inert');
+  el('world').removeAttribute('aria-busy');
   loading.hidden = true;
   if (!loaded) notify('Một số mẫu chưa tải được. Đang dùng đồ mặc định.');
 }
 function registerOffline() {
   if ('serviceWorker' in navigator) {
-    let reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloaded) return;
-      reloaded = true;
-      location.reload();
-    });
+    // Keep this document on its current immutable assets. The updated
+    // worker serves the new release on the next visit without a mid-boot reload.
     navigator.serviceWorker.register('./sw.js').then((reg) => {
       const activate = (worker) => worker?.postMessage({ type: 'SKIP_WAITING' });
       if (reg.waiting && navigator.serviceWorker.controller) activate(reg.waiting);
@@ -1142,9 +1149,3 @@ function registerOffline() {
     }).catch(() => {});
   }
 }
-registerOffline();
-boot().catch(error => {
-  console.error(error);
-  el('loading').innerHTML =
-    '<strong>Chưa mở được cảnh 3D</strong><span>Hãy bật WebGL và tải lại trang.</span><a href="">Tải lại</a>';
-});

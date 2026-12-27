@@ -1,8 +1,9 @@
-// Build-time constants name the immutable, integrity-checked game module.
+// Start both downloads now. The room can begin syncing while Three.js is
+// still in flight, without a second document or a second loading screen.
 import { gunzipSync } from 'fflate';
 
-async function start() {
-  const response = await fetch(new URL(SCENE, import.meta.url), {integrity: INTEGRITY});
+async function loadModule(file, integrity) {
+  const response = await fetch(new URL(file, import.meta.url), {integrity});
   if (!response.ok) throw new Error('Game download failed: ' + response.status);
   // GitHub Pages serves .bin as binary. On hosts that already decoded the
   // response, leave those bytes untouched. Older WebKit can use the JS decoder.
@@ -18,14 +19,26 @@ async function start() {
   }
   const url = URL.createObjectURL(new Blob([source], {type: 'text/javascript'}));
   try {
-    await import(url);
+    return await import(url);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-start().catch(error => {
+let failed = false;
+const scene = loadModule(SCENE, SCENE_INTEGRITY);
+const game = loadModule(CORE, CORE_INTEGRITY).then(core => {
+  if (!failed) return core.boot(scene);
+});
+Promise.all([scene,game]).catch(error => {
+  failed = true;
   console.error(error);
-  document.getElementById('loading').innerHTML =
-    '<strong>Chưa tải được Pocket Space</strong><span>Kiểm tra kết nối rồi thử lại nhé.</span><a href="">Tải lại</a>';
+  const loading = document.getElementById('loading');
+  const retry = loading.querySelector('button');
+  loading.querySelector('span').textContent = error.name === 'WebGLError'
+    ? 'Chưa mở được cảnh 3D. Hãy bật WebGL rồi thử lại.'
+    : 'Chưa tải được trò chơi. Hãy kiểm tra kết nối.';
+  retry.hidden = false;
+  retry.disabled = false;
+  retry.onclick = () => location.reload();
 });
