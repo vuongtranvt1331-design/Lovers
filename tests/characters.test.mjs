@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCharacter } from '../game/characters.js';
 import { createCofi } from '../game/cofi.js';
+import { actorSeat } from '../game/layout.js';
 import { Color, Mesh, Raycaster, Vector3 } from 'three';
 
 test('Studio details stay on the animated rig across outfit and expression changes', () => {
@@ -38,6 +39,27 @@ test('Studio details stay on the animated rig across outfit and expression chang
         assert.ok(obj.matrixWorld.elements.every(Number.isFinite));
       });
     }
+  }
+});
+
+test('TBV rests a hand over PPA throughout each breath, then brings it back when sleeping alone', () => {
+  const ppa = createCharacter('PPA'), tbv = createCharacter('TBV');
+  const hand = tbv.root.getObjectByName('leftHand');
+  for (const yaw of [0, Math.PI / 2]) {
+    const bed = {id:'bed', seats:[-.6, .6].map(x => [x * Math.cos(yaw), -x * Math.sin(yaw), yaw])};
+    for (const [i, actor] of [ppa,tbv].entries()) {
+      const [x,z] = actorSeat(bed,'sleep','sleep',i);
+      actor.root.position.set(x,0,z);
+      actor.root.rotation.y = yaw;
+    }
+    for (let i = 0; i < 16; i++) {
+      ppa.pose('sleep', i / 4, true);
+      tbv.pose('sleep', i / 4 + .38, true);
+      const grip = ppa.root.worldToLocal(hand.getWorldPosition(new Vector3()));
+      assert.ok(Math.abs(grip.x) < .1 && Math.abs(grip.z) < .15 && grip.y > 1 && grip.y < 1.1);
+    }
+    tbv.pose('sleep', 5, false);
+    assert.ok(Math.abs(tbv.root.worldToLocal(hand.getWorldPosition(new Vector3())).x) < .15);
   }
 });
 

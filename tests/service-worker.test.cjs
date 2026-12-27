@@ -115,7 +115,7 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     const shell = f.stores.get(f.SHELL_CACHE);
     assert.deepEqual(await f.caches.keys(), [f.SHELL_CACHE], 'one game shell per release');
     const expected = new Set(['index.html', 'manifest.webmanifest', 'game/nunito.woff2', ...assets,
-      ...['icon.svg', 'cofi-wordmark.webp', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(name => 'assets/icons/' + name),
+      ...['icon.svg', 'cofi-wordmark.webp', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'moods.webp'].map(name => 'assets/icons/' + name),
     ]);
     for (const name of expected) assert.ok(shell.has(new URL(name, scope).href), name + ' canonical file');
     for (const href of f.network.filter(url => url.startsWith(scope))) {
@@ -155,7 +155,7 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     const manifest = await (await f.request('manifest.webmanifest')).json();
     assert.equal(manifest.orientation, 'any');
     for (const icon of manifest.icons) assert.ok((await f.request(icon.src)).ok, 'offline PWA icon ' + icon.src);
-    for (const icon of ['icon.svg', 'apple-touch-icon.png']) assert.ok((await f.request('assets/icons/' + icon)).ok);
+    for (const icon of ['icon.svg', 'apple-touch-icon.png', 'moods.webp']) assert.ok((await f.request('assets/icons/' + icon)).ok);
     assert.equal(shell.get('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js').headers.get('x-pocket-cache'), 'gzip');
     assert.ok((await (await f.request('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')).text()).includes('cachedSDK'));
     assert.equal(f.state.skip, 0);

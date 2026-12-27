@@ -1,21 +1,13 @@
 import { PocketDB } from "./db.js";
-import { DAY_MS, GAME_TIME_ZONE, dateStart, offsetDay, today } from "./gameTime.js";
-
-const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-const RESERVED_ROWS = 8;
-const longDate = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: GAME_TIME_ZONE, weekday: "long", day: "numeric", month: "long", year: "numeric",
-});
+import { today } from "./gameTime.js";
 
 export function createNotesDrawer(currentProfile, canAct, onProgress) {
   const ui = Object.fromEntries([
-    "drawer", "days", "prev", "previousDate", "PPA", "centerDate", "TBV", "nextDate", "next",
-    "dateFallback", "datePicker", "dateApply", "status", "scroll", "list", "compose", "input", "add", "close",
+    "drawer", "PPA", "TBV", "status", "scroll", "list", "compose", "input", "add", "close",
   ].map(key => [key, document.getElementById("notes" + key[0].toUpperCase() + key.slice(1))]));
-  const returnToday = document.getElementById("notesToday");
+  const drafts = { ppa: "", tbv: "" };
   let owner = "ppa";
   let currentDay = today();
-  let selected = currentDay;
   let snapshot = { tasks: [], archived: false, fromCache: false };
   let phase = "loading";
   let notice = "";
@@ -34,48 +26,13 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
   let drag = null;
   let suppressedClickUntil = 0;
 
-  const editable = () => selected >= currentDay && !snapshot.archived;
-  const writable = () => editable() && canAct() && phase === "ready" && !snapshot.fromCache;
+  const writable = () => !snapshot.archived && canAct() && phase === "ready" && !snapshot.fromCache;
 
-  function renderCalendar() {
-    ui.days.dataset.owner = owner;
-    ui.days.setAttribute("aria-label", "Lịch ghi chú " + owner.toUpperCase());
+  function renderOwner() {
+    ui.drawer.dataset.owner = owner;
     ui.PPA.setAttribute("aria-pressed", String(owner === "ppa"));
     ui.TBV.setAttribute("aria-pressed", String(owner === "tbv"));
-    const previous = offsetDay(selected, -1);
-    const next = offsetDay(selected, 1);
-    ui.prev.disabled = previous === null;
-    ui.next.disabled = next === null;
-    for (const [button, date] of [[ui.previousDate, previous], [ui.centerDate, selected], [ui.nextDate, next]]) {
-      const isToday = date === currentDay;
-      button.disabled = date === null;
-      button.dataset.day = date ?? "";
-      button.setAttribute("aria-pressed", String(date === selected));
-      if (isToday) button.setAttribute("aria-current", "date");
-      else button.removeAttribute("aria-current");
-      if (date === null) {
-        button.textContent = "—";
-        button.removeAttribute("aria-label");
-        continue;
-      }
-      const start = dateStart(date);
-      const weekday = WEEKDAYS[new Date(start + DAY_MS / 2).getUTCDay()];
-      const weekdayLabel = document.createElement("span");
-      weekdayLabel.className = "notes-weekday";
-      weekdayLabel.textContent = (isToday ? "*" + weekday + "*" : weekday) + " ";
-      const dateLabel = document.createElement("span");
-      dateLabel.className = "notes-short-date";
-      dateLabel.textContent = date.slice(8) + "/" + date.slice(5, 7);
-      button.replaceChildren(weekdayLabel, dateLabel);
-      if (button === ui.centerDate && date.slice(0, 4) !== currentDay.slice(0, 4)) {
-        const year = document.createElement("span");
-        year.className = "notes-year";
-        year.textContent = date.slice(0, 4);
-        button.append(year);
-      }
-      button.setAttribute("aria-label", longDate.format(start) + (isToday ? " · Hôm nay" : "")
-        + (button === ui.centerDate ? " · Chọn ngày khác" : ""));
-    }
+    ui.input.placeholder = "Thêm việc cho " + owner.toUpperCase() + "…";
   }
 
   function resetWaiting() {
@@ -96,12 +53,11 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
       }, 5000);
     }
     let message = notice;
-    if (!message && !editable() && returnToday) message = "Ngày đã qua chỉ có thể xem.";
-    if (!message && showWaiting && !canAct()) message = "Bạn có thể nhập trước. Cần kết nối để lưu.";
+    if (!message && showWaiting && !canAct()) message = "Bạn có thể nhập trước. Kết nối lại để đồng bộ và lưu việc.";
     if (!message && phase === "error" && canAct()) message = "Chưa tải được ghi chú. Hãy mở lại sổ để thử.";
     if (!message && showWaiting) message = "Đang tải ghi chú… Bạn có thể nhập trước.";
     if (!message && remainingByOwner[owner] > 0) {
-      message = "Còn " + remainingByOwner[owner] + " việc cũ đang chờ chuyển. Xóa bớt việc hôm nay để dành chỗ.";
+      message = "Còn " + remainingByOwner[owner] + " việc đang chờ. Xóa bớt việc trong sổ để dành chỗ.";
     }
     const completed = snapshot.tasks.filter(note => note.done).length;
     onProgress?.(snapshot, completed, phase);
@@ -114,11 +70,8 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
 
   function renderControls() {
     const canWrite = writable();
-    ui.compose.hidden = !editable();
-    if (returnToday) returnToday.hidden = editable();
     // Draft entry must stay native and focusable while the server catches up.
     // Only committed actions depend on connection/snapshot readiness.
-    ui.input.disabled = !editable();
     ui.add.disabled = !canWrite || pending;
     for (const control of ui.list.querySelectorAll("input, button")) {
       control.disabled = !canWrite || control.dataset.unavailable === "true";
@@ -207,91 +160,75 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     });
   }
 
-  function makeRow(note, canEdit, index) {
+  function makeRow(note, index) {
     const row = document.createElement("li");
-    const entry = document.createElement(canEdit ? "label" : "span");
+    const entry = document.createElement("label");
     const text = document.createElement("span");
     row.className = "notes-item";
     row.dataset.noteId = note.id;
     entry.className = "notes-entry";
     text.className = "notes-text";
     text.textContent = note.text;
-    if (canEdit) {
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = note.done;
+    checkbox.addEventListener("change", () => {
+      const checked = checkbox.checked;
       checkbox.checked = note.done;
-      checkbox.addEventListener("change", () => {
-        const checked = checkbox.checked;
-        checkbox.checked = note.done;
-        void save((profile, date) => PocketDB.notes.setDone(profile, date, note.id, checked));
-      });
-      entry.append(checkbox);
-    } else {
-      const mark = document.createElement("span");
-      mark.className = "notes-mark";
-      mark.setAttribute("aria-hidden", "true");
-      if (note.done) {
-        mark.textContent = "✓";
-        const description = document.createElement("span");
-        description.className = "sr-only";
-        description.textContent = "Đã xong. ";
-        entry.append(description);
-      }
-      entry.append(mark);
-    }
+      void save((profile, date) => PocketDB.notes.setDone(profile, date, note.id, checked));
+    });
+    entry.append(checkbox);
     entry.append(text);
     row.append(entry);
-    if (canEdit) {
-      const tools = document.createElement("div");
-      tools.className = "notes-row-tools";
-      const handle = document.createElement("button");
-      handle.type = "button";
-      handle.className = "notes-handle";
-      handle.dataset.noteAction = "menu";
-      handle.textContent = "⋯";
-      handle.setAttribute("aria-label", "Đổi thứ tự " + note.text);
-      handle.setAttribute("aria-expanded", String(expandedId === note.id));
-      handle.addEventListener("click", () => {
-        if (performance.now() < suppressedClickUntil) return;
-        showMenu(expandedId === note.id ? null : note.id);
-      });
-      handle.addEventListener("pointerdown", event => startDrag(event, handle, note));
-      handle.addEventListener("pointermove", trackDrag);
-      handle.addEventListener("pointerup", finishDrag);
-      handle.addEventListener("pointercancel", clearDrag);
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "notes-delete";
-      remove.dataset.noteAction = "delete";
-      remove.textContent = "Xóa";
-      remove.setAttribute("aria-label", "Xóa " + note.text);
-      remove.addEventListener("click", () => void save((profile, date) => PocketDB.notes.remove(profile, date, note.id), () => {
-        if (selected === currentDay) ensureRollover(true);
-      }));
-      tools.append(handle, remove);
-      const menu = document.createElement("div");
-      menu.className = "notes-row-menu";
-      menu.id = "notes-menu-" + note.id;
-      handle.setAttribute("aria-controls", menu.id);
-      menu.hidden = expandedId !== note.id;
-      menu.setAttribute("role", "group");
-      menu.setAttribute("aria-label", "Sắp xếp ghi chú");
-      const actions = [
-        ["up", "↑ Lên", index === 0, () => moveTask(note.id, -1)],
-        ["down", "↓ Xuống", index === snapshot.tasks.length - 1, () => moveTask(note.id, 1)],
-      ];
-      for (const [action, label, unavailable, callback] of actions) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "button";
-        button.dataset.noteAction = action;
-        button.dataset.unavailable = String(unavailable);
-        button.textContent = label;
-        button.addEventListener("click", callback);
-        menu.append(button);
-      }
-      row.append(tools, menu);
+    const tools = document.createElement("div");
+    tools.className = "notes-row-tools";
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "notes-handle";
+    handle.dataset.noteAction = "menu";
+    handle.textContent = "⋯";
+    handle.setAttribute("aria-label", "Đổi thứ tự " + note.text);
+    handle.setAttribute("aria-expanded", String(expandedId === note.id));
+    handle.addEventListener("click", () => {
+      if (performance.now() < suppressedClickUntil) return;
+      showMenu(expandedId === note.id ? null : note.id);
+    });
+    handle.addEventListener("pointerdown", event => startDrag(event, handle, note));
+    handle.addEventListener("pointermove", trackDrag);
+    handle.addEventListener("pointerup", finishDrag);
+    handle.addEventListener("pointercancel", clearDrag);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "notes-delete";
+    remove.dataset.noteAction = "delete";
+    remove.textContent = "Xóa";
+    remove.setAttribute("aria-label", "Xóa " + note.text);
+    remove.addEventListener("click", () => void save((profile, date) => PocketDB.notes.remove(profile, date, note.id), () => {
+      ensureRollover(true);
+    }));
+    tools.append(handle, remove);
+    const menu = document.createElement("div");
+    menu.className = "notes-row-menu";
+    menu.id = "notes-menu-" + note.id;
+    handle.setAttribute("aria-controls", menu.id);
+    menu.hidden = expandedId !== note.id;
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", "Sắp xếp ghi chú");
+    const actions = [
+      ["up", "↑ Lên", index === 0, () => moveTask(note.id, -1)],
+      ["down", "↓ Xuống", index === snapshot.tasks.length - 1, () => moveTask(note.id, 1)],
+    ];
+    for (const [action, label, unavailable, callback] of actions) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "button";
+      button.dataset.noteAction = action;
+      button.dataset.unavailable = String(unavailable);
+      button.textContent = label;
+      button.addEventListener("click", callback);
+      menu.append(button);
     }
+    row.append(tools, menu);
     return row;
   }
 
@@ -301,14 +238,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     const activeRow = active?.closest(".notes-item");
     const focusId = activeRow && ui.list.contains(activeRow) ? activeRow.dataset.noteId : null;
     const focusAction = active?.dataset.noteAction;
-    const canEdit = editable();
-    const rows = snapshot.tasks.map((note, index) => makeRow(note, canEdit, index));
-    for (let i = rows.length; i < RESERVED_ROWS; i++) {
-      const blank = document.createElement("li");
-      blank.className = "notes-placeholder";
-      blank.setAttribute("aria-hidden", "true");
-      rows.push(blank);
-    }
+    const rows = snapshot.tasks.map(makeRow);
     ui.list.replaceChildren(...rows);
     renderControls();
     if (focusId) {
@@ -328,10 +258,9 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     notice = "";
     announcement = "";
     snapshot = { tasks: [], archived: false, fromCache: false };
-    if (!keepInput) ui.input.value = "";
+    if (!keepInput) ui.input.value = drafts[owner];
     ui.scroll.scrollTop = 0;
-    renderCalendar();
-    renderComposerHint(Date.now());
+    renderOwner();
     renderList();
     const failed = () => {
       if (token !== selectionToken || !ui.drawer.open) return;
@@ -339,7 +268,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
       renderControls();
     };
     try {
-      unsubscribe = PocketDB.notes.subscribe(owner, selected, next => {
+      unsubscribe = PocketDB.notes.subscribe(owner, currentDay, next => {
         if (token !== selectionToken || !ui.drawer.open) return;
         snapshot = next;
         phase = "ready";
@@ -350,14 +279,9 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     }
   }
 
-  function selectDate(date, keepInput = false) {
-    if (date === selected || dateStart(date) === null) return;
-    selected = date;
-    loadSelection(keepInput);
-  }
-
   function selectOwner(profile) {
     if (profile === owner) return;
+    drafts[owner] = ui.input.value;
     owner = profile;
     loadSelection();
   }
@@ -377,7 +301,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
         if (ui.drawer.open) renderStatus();
       })
       .catch(() => {
-        if (ui.drawer.open && selected === currentDay) {
+        if (ui.drawer.open && day === currentDay) {
           notice = "Chưa chuyển được việc dở sang hôm nay. Hãy mở lại sổ để thử.";
           renderStatus();
         }
@@ -390,27 +314,14 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
       });
   }
 
-  function renderComposerHint(now) {
-    const late = selected === currentDay && now - dateStart(currentDay) >= DAY_MS - 3600000;
-    const hint = late ? "23:00 · Xem lại ghi chú" : returnToday ? "Thêm việc cho " + owner.toUpperCase() + "…" : "Thêm một việc…";
-    if (ui.input.placeholder !== hint) ui.input.placeholder = hint;
-  }
-
+  // Day keys remain internal so rewards, archive integrity and old scheduled notes
+  // keep working. Always follow Hanoi midnight, including on a resumed tab.
   function watchClock(now = Date.now()) {
     const day = today(now);
-    if (day !== currentDay) {
-      const followedToday = selected === currentDay;
-      currentDay = day;
-      ensureRollover();
-      if (ui.drawer.open) {
-        if (followedToday) selectDate(day, true);
-        else {
-          renderCalendar();
-          renderList();
-        }
-      }
-    }
-    if (ui.drawer.open) renderComposerHint(now);
+    if (day === currentDay) return;
+    currentDay = day;
+    if (ui.drawer.open) loadSelection(true);
+    ensureRollover();
   }
 
   async function save(action, onSaved) {
@@ -422,7 +333,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     announcement = "";
     renderControls();
     try {
-      const result = await action(owner, selected);
+      const result = await action(owner, currentDay);
       if (result && ui.drawer.open && token === selectionToken) onSaved?.();
     } catch {
       if (ui.drawer.open && token === selectionToken) {
@@ -434,83 +345,20 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     }
   }
 
-  function hideDatePicker(restoreFocus = false) {
-    ui.dateFallback.hidden = true;
-    ui.dateFallback.classList.remove("is-native");
-    ui.dateFallback.removeAttribute("aria-hidden");
-    ui.datePicker.removeAttribute("tabindex");
-    ui.dateApply.removeAttribute("tabindex");
-    ui.centerDate.setAttribute("aria-expanded", "false");
-    if (restoreFocus) ui.centerDate.focus({ preventScroll: true });
-  }
-
-  function openDatePicker() {
-    if (!ui.dateFallback.hidden && !ui.dateFallback.classList.contains("is-native")) {
-      hideDatePicker(true);
-      return;
-    }
-    ui.datePicker.value = selected;
-    ui.datePicker.setCustomValidity("");
-    ui.dateFallback.hidden = false;
-    if (typeof ui.datePicker.showPicker === "function") {
-      ui.dateFallback.classList.add("is-native");
-      ui.dateFallback.setAttribute("aria-hidden", "true");
-      ui.datePicker.tabIndex = -1;
-      ui.dateApply.tabIndex = -1;
-      try {
-        ui.datePicker.showPicker();
-        return;
-      } catch {
-        hideDatePicker();
-        ui.dateFallback.hidden = false;
-      }
-    }
-    ui.centerDate.setAttribute("aria-expanded", "true");
-    ui.datePicker.focus({ preventScroll: true });
-  }
-
-  function applyDate() {
-    const date = ui.datePicker.value;
-    if (dateStart(date) === null) {
-      ui.datePicker.setCustomValidity("Chọn ngày hợp lệ.");
-      ui.datePicker.reportValidity();
-      return;
-    }
-    hideDatePicker(true);
-    selectDate(date);
-  }
-
   function mount() {
-    ui.datePicker.min = "1970-01-02";
-    ui.datePicker.max = "9999-12-30";
-    if (ui.datePicker.type === "text") ui.datePicker.placeholder = "YYYY-MM-DD";
-    ui.centerDate.setAttribute("aria-controls", "notesDateFallback");
-    ui.centerDate.setAttribute("aria-expanded", "false");
-    for (const [button, offset] of [[ui.prev, -1], [ui.previousDate, -1], [ui.nextDate, 1], [ui.next, 1]]) {
-      button.addEventListener("click", () => { hideDatePicker(); selectDate(offsetDay(selected, offset)); });
-    }
-    for (const [button, profile] of [[ui.PPA, "ppa"], [ui.TBV, "tbv"]]) {
-      button.addEventListener("click", () => { hideDatePicker(); selectOwner(profile); });
-    }
-    ui.centerDate.addEventListener("click", openDatePicker);
-    ui.dateApply.addEventListener("click", applyDate);
-    returnToday?.addEventListener("click", () => { hideDatePicker(); selectDate(today()); });
-    ui.datePicker.addEventListener("input", () => ui.datePicker.setCustomValidity(""));
-    ui.datePicker.addEventListener("change", () => {
-      if (ui.dateFallback.classList.contains("is-native")) applyDate();
-    });
-    ui.datePicker.addEventListener("keydown", event => {
-      if (event.key !== "Enter") return;
-      event.preventDefault();
-      applyDate();
-    });
+    ui.PPA.addEventListener("click", () => selectOwner("ppa"));
+    ui.TBV.addEventListener("click", () => selectOwner("tbv"));
     ui.compose.addEventListener("submit", event => {
       event.preventDefault();
       const raw = ui.input.value;
       const text = raw.trim();
       if (!text) return;
-      void save((profile, date) => PocketDB.notes.add(profile, date, text), () => {
-        if (ui.input.value === raw) ui.input.value = "";
+      void save(async (profile, date) => {
+        const saved = await PocketDB.notes.add(profile, date, text);
+        // The drawer may have switched profiles while the write was in flight.
+        if (saved && drafts[profile] === raw) drafts[profile] = "";
+        if (saved && owner === profile && ui.input.value === raw) ui.input.value = "";
+        return saved;
       });
     });
     ui.close.addEventListener("click", () => ui.drawer.close());
@@ -522,10 +370,6 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
         event.preventDefault();
         return;
       }
-      if (!ui.dateFallback.hidden && !ui.dateFallback.classList.contains("is-native")) {
-        event.preventDefault();
-        hideDatePicker(true);
-      }
     });
     ui.drawer.addEventListener("close", () => {
       if (ui.drawer.open) return;
@@ -535,7 +379,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
       selectionToken++;
       unsubscribe?.();
       unsubscribe = null;
-      hideDatePicker();
+      drafts[owner] = ui.input.value;
     });
     ui.drawer.addEventListener("click", event => {
       if (!event.target.closest(".notes-handle, .notes-row-menu")) showMenu(null);
@@ -546,11 +390,9 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     if (ui.drawer.open) return;
     currentDay = today();
     owner = currentProfile() === "tbv" ? "tbv" : "ppa";
-    selected = currentDay;
-    hideDatePicker();
     ui.drawer.showModal();
     loadSelection();
-    ui.centerDate.focus({ preventScroll: true });
+    ui[owner.toUpperCase()].focus({ preventScroll: true });
     ensureRollover(true);
   }
 
@@ -567,5 +409,10 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
     else renderControls();
   }
 
-  return { mount, open, watchClock, connectionChanged };
+  function report(message) {
+    notice = message;
+    if (ui.drawer.open) renderStatus();
+  }
+
+  return { mount, open, watchClock, connectionChanged, report };
 }

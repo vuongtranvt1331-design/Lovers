@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forecastURL, scorching, snowing, watchWeather, weatherAt } from '../game/weather.js';
+import { forecastURL, interfaceTheme, scorching, snowing, watchWeather, weatherAt } from '../game/weather.js';
 import { createAtmosphere } from '../game/atmosphere.js';
 
 const instant = Date.parse('2026-12-22T17:15:00+07:00');
@@ -14,6 +14,31 @@ function report(current = {}) {
     }
   };
 }
+
+test('interface follows Hanoi sunrise and sunset, including on a different device timezone', () => {
+  const at = time => Date.parse('2026-12-22T' + time + '+07:00');
+  for (const [time, name] of [['06:28','dark'], ['06:29','light'], ['17:19','light'], ['17:20','dark']]) {
+    const saved = report();
+    saved.at = at(time);
+    assert.equal(interfaceTheme(weatherAt(saved, at(time))), name, time);
+  }
+  for (const [time, name] of [['05:59','dark'], ['06:00','light'], ['17:59','light'], ['18:00','dark']]) {
+    assert.equal(interfaceTheme(weatherAt(null, at(time))), name, time);
+  }
+});
+
+test('dark interface for cold, storm or gloomy rain but not ordinary sun showers', () => {
+  const tone = data => interfaceTheme(weatherAt(report(data), instant));
+  assert.equal(tone({temperature_2m:14.9}), 'dark');
+  assert.equal(tone({temperature_2m:15}), 'light');
+  assert.equal(tone({weather_code:95}), 'dark');
+  assert.equal(tone({cloud_cover:90, precipitation:1, uv_index:1}), 'dark');
+  assert.equal(tone({cloud_cover:90, precipitation:1, uv_index:4}), 'light');
+  assert.equal(tone({weather_code:0, temperature_2m:29, uv_index:8}), 'light');
+  const expired = report({temperature_2m:8});
+  expired.at -= 91 * 60_000;
+  assert.equal(interfaceTheme(weatherAt(expired, instant)), 'light');
+});
 
 function week() {
   const saved = report();

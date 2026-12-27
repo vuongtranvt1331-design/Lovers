@@ -1,5 +1,4 @@
-#notesOpen i,
-#notesTitle i {
+#notesOpen i {
   display: flex;
 }
 #zones #notesOpen {
@@ -13,14 +12,11 @@
   --view-width: var(--play-width);
   --view-height: var(--play-height);
   --book-width: 37em;
-  --paper: #fffcf1;
-  --rule: #e7deca;
   position: fixed;
   width: min(var(--book-width), calc(var(--view-width) - 24px));
-  height: min(34.5em, calc(var(--view-height) - 26px));
+  height: min(36em, calc(var(--view-height) - 26px));
   max-height: none;
   overflow: hidden;
-  background: var(--paper);
   touch-action: auto;
 }
 #notesDrawer[open] {
@@ -31,15 +27,6 @@
   gap: 0.65em;
   padding: 0.54em 0.82em;
 }
-#notesTitle {
-  display: flex;
-  gap: 0.4em;
-  align-items: center;
-  flex: 1;
-}
-#notesTitle i {
-  font-size: 1.2em;
-}
 #notesClose {
   width: 44px;
   height: 44px;
@@ -48,16 +35,19 @@
   background: #ffffff24;
 }
 .book-owners {
-  display: flex;
-  gap: 0.24em;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1;
+  gap: 0.5em;
 }
 .book-owners button {
   min-height: 44px;
-  border: 2px solid transparent;
+  border: 1px solid #fff8df45;
   border-radius: 2em;
   gap: 0.42em;
   padding: 0 0.69em 0 0.3em;
-  color: #ecf4ff;
+  color: var(--milk);
+  background: #ffffff12;
 }
 .book-owners img {
   width: 2.05em;
@@ -70,70 +60,25 @@
   background: #aedfff;
 }
 .book-owners button[aria-pressed='true'] {
-  background: #fff5d8;
-  color: var(--ink);
-  border-color: var(--gold);
+  text-shadow: none;
   box-shadow: 0 2px #0002;
 }
-#notesDays {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 44px repeat(3, minmax(0, 1fr)) 44px;
-  gap: 0.22em;
-  background: #f4ecd5;
-  padding: 0.34em 0.58em;
-  border-bottom: 1px solid var(--rule);
-}
-#notesDays button {
-  min-height: 44px;
-  border-radius: 1em;
-  color: #506180;
-  flex-wrap: wrap;
-  align-content: center;
-  gap: 0.27em;
-}
-#notesDays button:hover,
-#notesClose:hover {
-  background: #bdb69638;
-}
-#notesDays button[aria-pressed='true'],
-#notesAdd,
-#notesDateApply {
-  background: linear-gradient(#ffe682, #ffc641);
-  box-shadow: inset 0 -3px 0 #dc8e28;
-  color: #322f38;
-}
-#notesDays button[aria-current='date'] .notes-weekday {
-  font-weight: 1000;
-}
-.notes-year {
-  font-size: 0.76em;
-}
-#notesPrev svg {
-  transform: rotate(180deg);
-}
+#notesClose:hover { background: #bdb69638; }
 #notesDrawer input {
   font: inherit;
   font-size: max(16px, 1em);
-  border-radius: 0.82em;
-  outline-offset: 1px;
-  color: var(--ink);
-  background: #fff;
-  border: 2px solid #d8d4c2;
+  border-radius: 15px;
+  border: 2px solid var(--glass-edge);
+  color: var(--milk);
+  background: #10203266;
   min-width: 0;
   user-select: text;
   -webkit-user-select: text;
 }
-#notesDrawer input:focus-visible {
-  outline: 2px solid #6798c6;
+#notesDrawer input[type=checkbox]:focus-visible {
+  outline: 2px solid #86d4ff;
+  outline-offset: 2px;
 }
-#notesDateFallback {
-  display: flex;
-  gap: 0.6em;
-  padding: 0.3em 1em;
-  justify-content: center;
-}
-#notesDateFallback.is-native,
 .sr-only {
   position: absolute !important;
   width: 1px;
@@ -147,11 +92,12 @@
 #notesStatus {
   padding: 0.48em 1em;
   font-size: 0.9em;
-  background: #ffefc9;
-  color: #804b2c;
+  color: #ffedd1;
+  text-shadow: var(--glass-type);
 }
 #notesStatus[data-error='true'] {
-  color: #ab3649;
+  color: #ffcbcb;
+  background: #4b2c38ba;
 }
 #notesScroll {
   min-height: 0;
@@ -168,7 +114,7 @@
 }
 #notesList li {
   min-height: 2.94em;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid #fff8df33;
 }
 .notes-item {
   display: flex;
@@ -190,9 +136,9 @@ label.notes-entry {
 }
 .notes-text {
   overflow-wrap: anywhere;
+  text-shadow: var(--glass-type);
 }
-#notesDrawer input[type='checkbox'],
-.notes-mark {
+#notesDrawer input[type='checkbox'] {
   margin: 0;
   display: grid;
   place-items: center;
@@ -204,11 +150,10 @@ label.notes-entry {
   -webkit-appearance: none;
   cursor: pointer;
 }
-#notesDrawer input:checked,
-.notes-mark:not(:empty) {
+#notesDrawer input:checked {
   color: white;
-  background: #39a57f;
-  border-color: #258967;
+  background: #357560;
+  border-color: #8bcaaf;
 }
 #notesDrawer input:checked:before {
   content: '';
@@ -218,9 +163,8 @@ label.notes-entry {
   border-left: 0.16em solid;
   transform: translateY(-1px) rotate(-45deg);
 }
-.notes-entry input:checked + span,
-.notes-mark:not(:empty) + span {
-  color: #798784;
+.notes-entry input:checked + span {
+  color: #c1cedc;
   text-decoration: line-through;
 }
 .notes-row-tools,
@@ -233,16 +177,16 @@ label.notes-entry {
   min-height: 44px;
   min-width: 44px;
   border-radius: 0.75em;
-  color: #657189;
+  color: var(--milk);
 }
 .notes-row-tools button:hover,
 .notes-row-menu button:hover {
-  background: #f3eedf;
+  background: #ffffff1c;
 }
 .notes-row-tools .notes-delete {
   font-size: 0.84em;
-  color: #a3354e;
-  background: #ffe4e5;
+  color: #ffd0dc;
+  text-shadow: var(--glass-type);
   font-weight: 950;
   padding-inline: .8em;
   min-height: 44px;
@@ -259,7 +203,6 @@ label.notes-entry {
 }
 .notes-row-menu button {
   padding-inline: 0.85em;
-  background: #f3eedf;
 }
 .notes-item.is-dragging {
   opacity: 0.45;
@@ -270,45 +213,31 @@ label.notes-entry {
 #notesList.is-drop-end .notes-item:not(:has(~ .notes-item)) {
   box-shadow: inset 0 -3px var(--gold);
 }
-#notesDrawer .note-tools,
 #notesCompose {
   display: flex;
-  gap: 0.66em;
+  gap: 6px;
   align-items: center;
-}
-#notesDrawer .note-tools {
-  padding: 0.7em 0.94em;
-  border-bottom: 1px solid var(--rule);
-  background: #f6f0df;
-  flex: none;
-}
-#notesCompose {
-  flex: 1;
+  padding: 9px 11px 5px;
   min-width: 0;
 }
 #notesInput {
   flex: 1;
   height: 44px;
-  padding: 0 0.84em;
+  padding: 0 12px;
+  touch-action: manipulation;
 }
-#notesAdd,
-#notesDateApply {
+#notesAdd {
   min-height: 44px;
+  min-width: 62px;
   padding: 0 1em;
-  border-radius: 0.88em;
-}
-#bookProgress {
-  margin-inline: auto;
-  color: #33755f;
-  white-space: nowrap;
+  border-radius: 15px;
+  border: 2px solid var(--cream-edge);
 }
 @media (max-height: 500px), (max-width: 500px) {
   #notesDrawer {
     --book-width: 44em;
   }
-  #notesDrawer header,
-  #notesDays,
-  #notesDrawer .note-tools {
+  #notesDrawer header {
     padding: 0.21em 0.69em;
   }
   #notesList li {
@@ -317,17 +246,12 @@ label.notes-entry {
 }
 #notesDrawer.narrow {
   width: calc(var(--view-width) - 16px);
-  height: min(40em, calc(var(--view-height) - 26px));
+  height: min(38.5em, calc(var(--view-height) - 26px));
   font-size: 14px;
 }
-#notesDrawer.narrow header,
-#notesDrawer.narrow .note-tools {
+#notesDrawer.narrow header {
   gap: 0.36em;
   padding: 0.35em 0.5em;
-}
-.narrow #notesDays {
-  padding: 0.28em 0.16em;
-  gap: 0.12em;
 }
 .narrow .book-owners button {
   gap: 0.24em;
@@ -337,45 +261,13 @@ label.notes-entry {
   width: 1.8em;
   height: 1.8em;
 }
-.narrow #notesDays button {
-  font-size: 0.93em;
-  gap: 0 0.26em;
-}
 .narrow #notesList {
   padding-inline: 0.6em;
 }
-.narrow .notes-entry,
-.narrow #notesCompose {
+.narrow .notes-entry {
   gap: 0.42em;
 }
-.narrow #notesInput {
-  padding-inline: 0.52em;
-}
-@media (max-width: 374px) {
-  #notesTitle i,
-  #notesAdd span {
-    display: none;
-  }
-  #notesTitle {
-    font-size: 1.07em;
-  }
-  #notesDays .notes-weekday {
-    width: 100%;
-  }
-  #bookProgress {
-    font-size: 0.89em;
-  }
-}
-
-#notesAdd {
-  gap: 0.15em;
-}
-#notesToday {
-  min-height: 44px;
-  color: #244f71;
-  text-decoration: underline;
-}
-#notesDrawer.compact #notesDays, #notesDrawer.tiny header {
+#notesDrawer.tiny header {
   display: none;
 }
 #notesDrawer.compact #notesStatus {
@@ -389,3 +281,40 @@ label.notes-entry {
 #notesDrawer.narrow #notesAdd {
   padding-inline: .65em;
 }
+
+/* Only the list scrolls. Keep the five faces within thumb reach. */
+#moodPicker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 66px));
+  flex: none;
+  justify-content: space-evenly;
+  padding: 5px 6px;
+  border-top: 1px solid #fff8df33;
+}
+#moodPicker button {
+  position: relative;
+  min-height: 48px;
+  border-radius: 1.5em;
+}
+#moodPicker button[aria-pressed=true] { opacity: 1; }
+#moodPicker button[aria-pressed=true] i {
+  box-shadow: 0 0 0 2px #20324e, 0 0 0 4px var(--milk);
+}
+#moodPicker button:enabled:active i { transform: scale(.92); }
+#moodPicker[aria-busy=true] { cursor: wait; }
+#notesDrawer.compact:focus-within #moodPicker { padding-block: 0; }
+#notesDrawer.tiny #moodPicker,
+#notesDrawer.compact:has(#notesInput:focus) #moodPicker { display: none; }
+.mood-face {
+  display: block;
+  width: 36px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  background: url('../assets/icons/moods.webp') var(--mood-x,0%) 50% / 500% 100% no-repeat;
+  filter: drop-shadow(0 2px 2px #09182a47);
+}
+[data-mood=sleepy] { --mood-x: 25%; }
+[data-mood=sad] { --mood-x: 50%; }
+[data-mood=angry] { --mood-x: 75%; }
+[data-mood=stressed] { --mood-x: 100%; }

@@ -582,6 +582,35 @@ export function createCharacter(id) {
   const elbow = new THREE.Vector3();
   let previous;
 
+  // Sleeping elbows and hands are placed relative to the mattress. Convert
+  // back to the tilted torso so the sleeves always start at the shoulders.
+  function restArm(limb, ex, ey, ez, hx, hy, hz) {
+    elbow.set(ex,ey,ez).applyQuaternion(inverseTorso);
+    grip.set(hx,hy,hz).applyQuaternion(inverseTorso);
+    limb.arm(grip.x, grip.y, grip.z, false, elbow);
+  }
+
+  function sleepPose(paired, breath) {
+    hips.position.set(0, .714, .184);
+    body.position.y = 0;
+    body.rotation.set(.393 + .006 * breath, paired ? (ppa ? -.12 : -.38) : 0,
+      paired ? (ppa ? .34 : -.34) : 0, 'ZXY');
+    face.rotation.set(.084, paired ? (ppa ? .326 : -.25) : .11, paired ? (ppa ? -.36 : .365) : 0);
+    left.leg(-.20, .73, .09, false);
+    right.leg(-.23, .775, .09, false);
+    inverseTorso.copy(body.quaternion).invert();
+    if (!paired) {
+      restArm(left, -.286, .116, .081, -.075, .105, .286);
+      restArm(right, .286, .116, .081, .075, .105, .286);
+    } else if (ppa) {
+      restArm(left, -.342, .111, .078, -.149, .036, .255);
+      restArm(right, .235, .146, -.038, .231, -.084, .024);
+    } else {
+      restArm(left, -.244, .151, .300, -.556, .131, .329);
+      restArm(right, .373, .113, .084, .161, .032, .22);
+    }
+  }
+
   // The rear saddle is 0.55 behind the front saddle and 0.045 higher. All contact
   // points are expressed in seat space, then transformed back to the torso.
   function scooterPose(passenger, t, yaw, santa = false) {
@@ -681,10 +710,10 @@ export function createCharacter(id) {
     locks.rotation.z = sleeping ? 0 : .018*nod + (moving ? .046*swing : 0);
     locks.position.y = moving ? .024 * Math.abs(swing) : 0;
     hips.rotation.set(sleeping ? -PI / 2 : 0, 0, 0);
-    hips.position.set(0, sleeping ? .98 : seated ? .57 : moving ? strideHeight : .551, sleeping ? .337 : 0);
+    hips.position.set(0, seated ? .57 : moving ? strideHeight : .551, 0);
     body.position.y = .009 * breath;
     body.rotation.set(running ? .178 : action === 'type' ? .078 : 0, moving ? .13 * swing : 0,
-      moving ? .049 * swing : .012 * nod);
+      moving ? .049 * swing : .012 * nod, 'XYZ');
     // Widen the relaxed jacket without stretching the face or the two-handed grip.
     const lounge = sofa && action === 'relax';
     body.scale.set(lounge ? 1.2 : 1, lounge ? 1.06 : 1, lounge ? 1.1 : 1);
@@ -692,12 +721,13 @@ export function createCharacter(id) {
     face.scale.setScalar(sofa ? (lounge ? .897 : .956) - kiss*.085 : 1).divide(body.scale);
     clothes.scale.z = santaClothes.scale.z = 1;
     face.rotation.set(
-      sleeping ? .035 : page ? .134 + .029 * nod : action === 'cook' ? .082 : -.244 + .033 * breath,
-      sleeping ? .11 : .089 * sin(phase * 1.53) + (ppa ? .48 : -.48) * look,
-      sleeping ? 0 : .041 * nod + .076 * look,
+      page ? .134 + .029 * nod : action === 'cook' ? .082 : -.244 + .033 * breath,
+      .089 * sin(phase * 1.53) + (ppa ? .48 : -.48) * look,
+      .041 * nod + .076 * look,
     );
     lids.visible = sleeping || phase % 3.69 > 3.55;
     eyes.visible = !lids.visible;
+    if (sleeping) return sleepPose(paired, breath);
 
     if (action === 'shower') {
       face.position.y = .721;
@@ -737,24 +767,6 @@ export function createCharacter(id) {
     }
 
     switch (action) {
-      case 'sleep':
-        if (paired) {
-          body.rotation.y = ppa ? -.45 : -.48;
-          body.rotation.z = 0;
-          face.rotation.set(.05, ppa ? -.22 : -.26, 0);
-          if (ppa) {
-            left.arm(-.14, .17, .22);
-            right.arm(.02, .14, .25);
-          } else {
-            left.arm(-.28, .18, .3);
-            right.arm(.04, .14, .24);
-          }
-        } else {
-          body.rotation.y = 0;
-          left.arm(-.089, .144, .215);
-          right.arm(.068, .131, .228);
-        }
-        break;
       case 'read': {
         const y = .306 + .015 * breath;
         left.arm(-.194, y, .378);

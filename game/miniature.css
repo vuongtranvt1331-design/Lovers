@@ -8,15 +8,17 @@
 #partner small {font-weight:880;color:#ffd6e4}
 #partner[data-id='tbv'] small {color:#c4eeff}
 #hud #partner.together small {color:#ffdd83}
-#partner.together {padding-inline:.32em;gap:.12em}
-#partner.together b {
+#partner.with-mood {padding-inline:.32em;gap:.32em}
+#partner.with-mood span {flex:1;text-align:center}
+#partnerMood {width:calc(var(--size)*.63)}
+#partner.together b, #partner.with-mood b {
   display:block;
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
   font-size:.87em;
 }
-#partner.together img {width:calc(var(--size)*.63);height:calc(var(--size)*.63)}
+#partner.with-mood img {width:calc(var(--size)*.63);height:calc(var(--size)*.63)}
 #weather .weather-text b {gap:.33em;letter-spacing:-.03em}
 #weather[data-stale=true] #temperature {color:#e3edf6}
 #hud #weather {gap:.45em;padding:0 .86em 0 .65em}
@@ -47,7 +49,6 @@
   transition:opacity .45s,scale .2s;
 }
 .mark i svg {width:68%;height:68%;margin-bottom:2px;filter:drop-shadow(0 1px 0 #fff)}
-#markers .mark[data-urgent=true] i {box-shadow:0 0 0 3px #f65753,0 2px 7px #722c2f6e}
 #markers.subtle .mark:not(:hover,:focus-visible,[data-urgent=true]) i {opacity:.78;animation-play-state:paused}
 #markers.subtle .actor[data-compact=true]:not(:focus-visible,:hover) {opacity:0;pointer-events:none}
 #markers .actor {background:#bf3169eb;border-radius:1em;box-shadow:0 2px 5px #13263f4f}
@@ -118,13 +119,6 @@
 #panel .choice .reward.disabled {font-size:.75em;color:#526177}
 #panel .slot-btn {min-height:48px}
 .queue-cancel {width:44px;height:44px}
-#notesDrawer {--paper:var(--paper-glass);--rule:#304f7326}
-#notesDrawer .note-tools,#notesDays {background:#fffdf47a}
-#notesDrawer input,#chatInput {background:#ffffffc9;border-color:#7f93a859}
-#notesDrawer .notes-entry input:checked + span,.notes-mark:not(:empty) + span {color:#516574}
-#notesDrawer .notes-row-tools button:not(.notes-delete) {color:#344f70}
-#notesScroll {background:rgba(255,253,246,.34)}
-#notesDrawer .book-owners button[aria-pressed=true] {text-shadow:none}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
   :root {--hud-glass:#213856ed;--paper-glass:#fbf5e5f7}
 }
@@ -133,17 +127,16 @@
   #zones button {border-radius:32%}
   #zones button span {display:none}
   #zones button svg {width:clamp(30px,9vw,42px);height:clamp(30px,9vw,42px)}
-  #zones .presence {width:24px;height:24px;top:-12px}
 }
 @media (max-width:590px) {
   #hud {grid-template-columns:var(--size) minmax(0,.96fr) minmax(0,1.04fr)}
   #hud #weather {padding:0 4px;gap:4px;font-size:clamp(11px,3.24vw,15px)}
   #skyIcon svg {width:clamp(21px,7.4vw,31px);height:auto}
   #partner {gap:5px;padding-inline:4px}
-  #partner.together {gap:3px}
+  #partner.with-mood {gap:3px}
   #partner.together small {font-size:1em}
-  #partner.together b {font-size:.8em}
-  #partner.together img {width:clamp(23px,7.6vw,32px);height:auto}
+  #partner.with-mood b {font-size:.87em}
+  #partner.with-mood img,#partnerMood {width:clamp(23px,7.6vw,32px);height:auto;aspect-ratio:1}
   #partner span {overflow:hidden}
   #partner b {white-space:nowrap;display:block}
   #panel {font-size:15px}
@@ -153,7 +146,7 @@
   #hud #weather {font-size:10.7px}
   #weather .weather-text b {gap:.18em}
   #skyIcon {display:block}
-  #partner.together img {width:23px}
+  #partner.with-mood img,#partnerMood {width:23px}
 }
 @media (orientation:landscape) and (max-width:730px) {
   #zones button span {display:none}

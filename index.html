@@ -11,9 +11,21 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
-  <meta name="pocket-version" content="PPA0.5.8 · 17:08 27 DEC 26">
-  <meta name="pocket-release" content="PPA0.5.8-a32eb6b495aa">
-  <link rel="stylesheet" href="./app/style-259194a42c47.css">
+  <meta name="pocket-version" content="PPA0.5.9 · 17:32 27 DEC 26">
+  <meta name="pocket-release" content="PPA0.5.9-387fbba28720">
+  <script>
+    // Set the splash before first paint, even while the 3D scene is offline.
+    {
+      const now = Date.now(), hour = (new Date(now).getUTCHours() + 7) % 24;
+      let dark = hour < 6 || hour >= 18;
+      try {
+        const last = JSON.parse(localStorage.getItem('pocket-ui-tone'));
+        if (last && now >= last.at && now < last.until) dark = last.dark;
+      } catch {}
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    }
+  </script>
+  <link rel="stylesheet" href="./app/style-6b1d985d15fa.css">
 </head>
 <body>
   <div id="loading">
@@ -39,7 +51,7 @@
         </span>
       </button>
       <button id="partner" class="player-chip" aria-haspopup="dialog">
-        <img alt=""><span><b></b><small></small></span>
+        <img alt=""><span><b></b><small></small></span><i id="partnerMood" class="mood-face" aria-hidden="true" hidden></i>
       </button>
     </header>
     <section id="treeTools" hidden aria-label="Chăm cây">
@@ -74,39 +86,24 @@
       <div id="choices"></div>
     </dialog>
   </main>
-  <dialog id="notesDrawer" aria-labelledby="notesTitle">
+  <dialog id="notesDrawer" aria-label="Ghi chú">
     <header>
-      <h2 id="notesTitle"><i data-icon="notes"></i>Ghi chú</h2>
       <div class="book-owners" aria-label="Chọn sổ" role="group">
         <button id="notesPPA" aria-label="Sổ của PPA" aria-pressed="false"><img alt="">PPA</button>
         <button id="notesTBV" aria-label="Sổ của TBV" aria-pressed="false"><img alt="">TBV</button>
       </div>
       <button id="notesClose" aria-label="Đóng sổ ghi chú" data-icon="x"></button>
     </header>
-    <nav id="notesDays" aria-label="Lịch ghi chú">
-      <button id="notesPrev" aria-label="Ngày trước" data-icon="arrow"></button>
-      <button class="notes-date" id="notesPreviousDate"></button>
-      <button class="notes-date" id="notesCenterDate" title="Chọn ngày khác"></button>
-      <button class="notes-date" id="notesNextDate"></button>
-      <button id="notesNext" aria-label="Ngày sau" data-icon="arrow"></button>
-    </nav>
-    <div id="notesDateFallback" hidden>
-      <input id="notesDatePicker" type="date" aria-label="Ngày ghi chú">
-      <button id="notesDateApply">Đến ngày</button>
-    </div>
-    <div class="note-tools">
-      <form id="notesCompose">
-        <input id="notesInput" type="text" inputmode="text" enterkeyhint="done" maxlength="100" autocomplete="off" aria-describedby="notesStatus" aria-label="Việc cần làm" placeholder="Thêm một việc…" required>
-        <button id="notesAdd" type="submit"><span aria-hidden="true">＋</span> Thêm</button>
-      </form>
-      <button id="notesToday" type="button" hidden>Về hôm nay</button>
-      <span id="bookProgress" aria-label="Số việc đã xong"></span>
-    </div>
+    <form id="notesCompose">
+      <input id="notesInput" type="text" inputmode="text" enterkeyhint="done" maxlength="100" autocomplete="off" aria-describedby="notesStatus" aria-label="Việc cần làm" placeholder="Thêm một việc…" required>
+      <button id="notesAdd" type="submit">Thêm</button>
+    </form>
     <p id="notesStatus" role="status" hidden></p>
     <div id="notesScroll" tabindex="0" aria-label="Danh sách ghi chú">
-      <ul id="notesList" aria-label="Việc trong ngày"></ul>
+      <ul id="notesList" aria-label="Việc cần làm"></ul>
     </div>
+    <footer id="moodPicker" role="group" aria-label="Cảm xúc"></footer>
   </dialog>
-  <script type="module" src="./app/start-c8e38992325b.js"></script>
+  <script type="module" src="./app/start-1c40f3e2d0a0.js"></script>
 </body>
 </html>

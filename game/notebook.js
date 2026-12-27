@@ -3,11 +3,12 @@ import { matchesReminder, NOTE_LIMIT, PocketDB } from '../js/db.js';
 import { FocusState } from '../js/state.js';
 import { DAILY_QUESTS } from '../js/catalog.js';
 import { requiredActivities } from './markerProgress.js';
+import { bindMoodPicker } from './moodPicker.js';
+import { dateStart, DAY_MS, today } from '../js/gameTime.js';
 
 // Both devices edit the same owner/day document.
-export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onNotesChange) {
+export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onNotesChange, play) {
   const dialog = document.getElementById('notesDrawer');
-  const progress = document.getElementById('bookProgress');
   const reward = DAILY_QUESTS.find((quest) => quest.id === 'complete_5_notes');
   const claimed = new Map();
   const syncing = new Set();
@@ -131,8 +132,8 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
   }
 
   function updateProgress(snapshot, count, phase) {
+    refreshMoods();
     const { owner, date, tasks, fromCache, archived } = snapshot;
-    progress.textContent = phase === 'ready' ? '✓ ' + count + '/' + tasks.length : '…';
     if (phase === 'ready') {
       if (owner === currentProfile() && date === FocusState.today()) liveSnap = snapshot;
       setTopFrom(owner, date, tasks);
@@ -154,6 +155,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
     FocusState.completeNotesQuest(owner, date).catch(() => claimed.delete(owner));
   }
   const notes = createNotesDrawer(currentProfile, () => online, updateProgress);
+  const refreshMoods = bindMoodPicker(dialog, currentProfile, () => online, notes.report, play);
   notes.mount();
   for (const owner of ['ppa', 'tbv']) {
     document.querySelector('#notes' + owner.toUpperCase() + ' img').src = faces[owner];
@@ -173,7 +175,11 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
     dialog.style.left = offsetLeft + width / 2 + 'px';
   }
   function tick() {
-    if (dialog.open && !document.hidden) notes.watchClock();
+    clearTimeout(clock);
+    if (!dialog.open || document.hidden) return;
+    const now = Date.now();
+    notes.watchClock(now);
+    clock = setTimeout(tick, dateStart(today(now)) + DAY_MS - now + 25);
   }
   function openNotes() {
     if (dialog.open) return;
@@ -183,7 +189,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
     window.visualViewport?.addEventListener('resize', fitKeyboard);
     window.visualViewport?.addEventListener('scroll', fitKeyboard);
     document.addEventListener('visibilitychange', tick);
-    clock = setInterval(tick, 10000);
+    window.addEventListener('pageshow', tick);
     stop = PocketDB.subscribe((feed) => {
       const ready = feed.status === 'online';
       if (online === ready) return;
@@ -191,11 +197,13 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
       notes.connectionChanged();
     });
     notes.open();
+    tick();
   }
   document.getElementById('notesOpen').onclick = openNotes;
   dialog.addEventListener('close', () => {
     stop?.();
-    clearInterval(clock);
+    clearTimeout(clock);
+    window.removeEventListener('pageshow', tick);
     window.removeEventListener('resize', fitKeyboard);
     document.removeEventListener('visibilitychange', tick);
     window.visualViewport?.removeEventListener('resize', fitKeyboard);
@@ -215,6 +223,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
   });
   function syncActivityNotes(isOnline) {
     roomOnline = Boolean(isOnline);
+    refreshMoods();
     if (!roomOnline) return;
     syncTopNotes();
     if (liveSnap) void reconcileReminders(liveSnap, true);

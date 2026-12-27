@@ -75,9 +75,9 @@ export function cofiPlaces(portrait) {
 
 // Stop outside the bathroom and the workshop. These are viewing points,
 // not shortcuts through a partition or onto an occupied chair.
-export function deliveryPlace(player) {
+export function deliveryPlace(player, sharingBed = false) {
   if (!atHome(player)) return null;
   if (player.spot === 'sofa') return 'company';
-  if (player.spot === 'bed') return 'bedside';
+  if (player.spot === 'bed') return sharingBed ? 'bedside' : 'sleep';
   return companion(player) || 'entrance';
 }

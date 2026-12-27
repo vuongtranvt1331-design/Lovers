@@ -4,6 +4,7 @@ import { ACTIVITY_TITLES, BALANCE_VERSION, DAILY_WATER_MAX, DAILY_WATER_MAX_BY_P
   STAGE_DAILY_INCREASES, STAGE_GROWTH_DAY_CAP, STAGE_MAINTENANCE_RATIO, STAGE_TARGETS } from '../js/catalog.js';
 import { PocketDB, splitLog } from '../js/db.js';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, today } from '../js/gameTime.js';
+import { MOODS } from '../js/moods.js';
 import { FocusState } from '../js/state.js';
 import { FocusState as PeerState } from '../js/state.js?peer';
 import { chatMessages } from '../game/chat.js';
@@ -79,6 +80,79 @@ test('Firestore map key order does not cause a false queue repair', async () => 
   await FocusState.refresh(noon + MINUTE);
   assert.equal(room.users.ppa.scheduleVersion, version + 1);
   assert.deepEqual(Object.keys(room.users.ppa.activitySchedule[0]).sort(), ['activity', 'slot', 'startsAt']);
+});
+
+test('moods validate shared IDs, normalize legacy profiles and allow clearing without a duplicate write', async () => {
+  room.users.ppa = { mood: 'invalid', moodVersion: -1 };
+  await FocusState.open(noon);
+  assert.deepEqual(Object.values(FocusState.data.users).map(u => [u.mood, u.moodVersion]), [['', 0], ['', 0]]);
+  const initial = structuredClone(room);
+  for (const bad of ['unknown', 'HAPPY', 'calm', 'love', null, undefined, 3, {}, ['happy']]) {
+    assert.equal(await FocusState.setMood('ppa', bad, noon), false);
+  }
+  assert.equal(await FocusState.setMood('else', 'happy', noon), false);
+  assert.deepEqual(room, initial);
+  for (const {id} of MOODS) {
+    assert.equal(await FocusState.setMood('PPA', id, noon), true);
+    assert.equal(FocusState.data.users.ppa.mood, id);
+    assert.equal(room.users.tbv.mood, '');
+  }
+  assert.equal(await FocusState.setMood('ppa', '', noon), true);
+  assert.equal(room.users.ppa.mood, '');
+  const cleared = structuredClone(room);
+  assert.equal(await FocusState.setMood('ppa', '', noon), true);
+  assert.deepEqual(room, cleared);
+  assert.deepEqual(logs, []);
+});
+
+test('a mood lasts through activity switches, rewards, Hanoi midnight and reopening the room', async () => {
+  await FocusState.open(noon);
+  await FocusState.changeActivity('tbv', 'home_cooking', noon);
+  const before = structuredClone(room.users.tbv);
+  assert.equal(await FocusState.setMood('tbv', 'happy', noon + MINUTE), true);
+  assert.deepEqual(room.users.tbv, { ...before, mood: 'happy', moodVersion: 1 });
+  assert.deepEqual(logs, []);
+  await FocusState.refresh(noon + COOKING);
+  assert.equal(room.users.tbv.waterDropsAvailable, 4);
+  assert.equal(room.users.tbv.mood, 'happy');
+  await FocusState.changeActivity('tbv', 'home_idle', noon + COOKING);
+  await FocusState.setMood('ppa', 'sleepy', midnight - MINUTE);
+  FocusState.clearRemote();
+  await FocusState.open(midnight + MINUTE);
+  assert.equal(FocusState.data.plant.date, nextDay(day));
+  assert.equal(FocusState.data.users.tbv.waterDropsAvailable, 0);
+  assert.equal(FocusState.data.users.tbv.mood, 'happy');
+  assert.equal(FocusState.data.users.ppa.mood, 'sleepy');
+});
+
+test('two devices can set independent moods, but stale writes cannot replace a newer choice or clear', async () => {
+  await FocusState.open(noon);
+  PeerState.applyRemote(room);
+  assert.equal(await FocusState.setMood('ppa', 'sleepy', noon), true);
+  assert.equal(await PeerState.setMood('tbv', 'happy', noon), true);
+  assert.deepEqual(Object.values(room.users).map(u => u.mood), ['sleepy', 'happy']);
+  await PeerState.setMood('ppa', 'sad', noon);
+  const latest = structuredClone(room);
+  assert.equal(await FocusState.setMood('ppa', 'angry', noon), false);
+  assert.deepEqual(room, latest);
+  assert.equal(FocusState.data.users.ppa.mood, 'sad');
+  // The same visible mood can still be a newer choice.
+  await PeerState.setMood('ppa', 'happy', noon);
+  await PeerState.setMood('ppa', 'sad', noon);
+  assert.equal(await FocusState.setMood('ppa', 'angry', noon), false);
+  await PeerState.setMood('ppa', '', noon);
+  assert.equal(await FocusState.setMood('ppa', 'angry', noon), false);
+  assert.equal(FocusState.data.users.ppa.mood, '');
+  assert.equal(FocusState.data.users.tbv.mood, 'happy');
+});
+
+test('a failed mood write never appears in the confirmed state', async () => {
+  await FocusState.open(noon);
+  await FocusState.setMood('ppa', 'happy', noon);
+  PocketDB.mutate = async () => { throw new Error('offline'); };
+  await assert.rejects(FocusState.setMood('ppa', 'sad', noon), /offline/);
+  assert.equal(FocusState.data.users.ppa.mood, 'happy');
+  assert.equal(room.users.ppa.mood, 'happy');
 });
 
 test('fresh profiles are idle and legacy default clocks do not earn passive rewards', async () => {

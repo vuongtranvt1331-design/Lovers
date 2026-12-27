@@ -10,8 +10,9 @@ import { markerProgress } from './markerProgress.js';
 import { keepsakes } from './keepsakes.js';
 import { furnitureEditor } from './furniture.js';
 import { bindNotebook } from './notebook.js';
+import { partnerMood } from './moodPicker.js';
 import { renderForecast } from './forecast.js';
-import { watchWeather, weatherAt, scorching } from './weather.js';
+import { watchWeather, weatherAt, scorching, applyTheme } from './weather.js';
 import { createAtmosphere } from './atmosphere.js';
 import { bindTree } from './treePanel.js';
 import { activityAreas, getProfile, optionsFor, profiles, rememberProfile, session, zones } from './session.js';
@@ -582,28 +583,16 @@ function updateHud() {
   const me = players[profile];
   if (!player || !me || !view) return;
   const chip = el('partner');
-  const partnerImg = chip.querySelector('img:not(.me-avatar)');
+  const partnerImg = chip.querySelector('img');
   if (chip.dataset.id !== id) {
     chip.dataset.id = id;
     partnerImg.src = view.faces[id];
   }
-  let meImg = chip.querySelector('.me-avatar');
-  if (!meImg) {
-    meImg = document.createElement('img');
-    meImg.className = 'me-avatar';
-    meImg.alt = '';
-    chip.append(meImg);
-  } else if (meImg !== chip.lastElementChild) {
-    chip.append(meImg);
-  }
+  const moodLabel = partnerMood(id);
+  chip.classList.toggle('with-mood', !!moodLabel);
   const together = me.zone === player.zone && me.id === player.id;
   chip.classList.toggle('together', together);
-  meImg.hidden = !together;
   if (together) {
-    if (meImg.dataset.id !== profile) {
-      meImg.dataset.id = profile;
-      meImg.src = view.faces[profile];
-    }
     const sec = Math.max(0, Math.floor((Date.now() - Math.max(me.start, player.start)) / 1000));
     const min = Math.floor(sec / 60);
     const sharedTime = me.id === 'out_running'
@@ -620,7 +609,7 @@ function updateHud() {
     chip.querySelector('small').textContent = time;
     chip.title = player.title + ' · ' + time;
   }
-  chip.setAttribute('aria-label', 'Nhắn tin · ' + id.toUpperCase() + ' · ' + chip.title);
+  chip.setAttribute('aria-label', 'Nhắn tin · ' + id.toUpperCase() + ' · ' + chip.title + (moodLabel ? ' · ' + moodLabel : ''));
 }
 function updateOwnNoteLabel() {
   const label = labels.get(profile);
@@ -647,26 +636,34 @@ function updateMarkers() {
   }
 }
 let lastMessage;
+function updatePresence() {
+  for (const tab of el('zones').querySelectorAll('[data-zone]')) {
+    const key = tab.dataset.zone;
+    const bubble = tab.querySelector('.presence');
+    // Keep PPA on the left even when TBV is the active profile.
+    const here = profiles.filter(id => players[id].zone === key);
+    const occupants = here.join(' ');
+    if (bubble.dataset.occupants !== occupants) {
+      bubble.dataset.occupants = occupants;
+      bubble.hidden = !here.length;
+      bubble.replaceChildren(...here.map(portrait));
+      if (here.length === 2) bubble.insertAdjacentHTML('beforeend', icon('heart'));
+    }
+    const details = here.map(id => id.toUpperCase() + ' · ' + players[id].title);
+    tab.title = [zones[key], ...details].join(' · ');
+    if (details.length) tab.setAttribute('aria-description', details.join(', '));
+    else tab.removeAttribute('aria-description');
+  }
+}
 function changed() {
   if (!view || !zone) return;
   book?.syncTopNotes();
   const me = players[profile];
-  const other = profile === 'ppa' ? 'tbv' : 'ppa';
-  const partner = players[other];
   const locate = el('locate');
   const locateLabel = view.zoomed && zone === me.zone ? 'Thu nhỏ toàn cảnh' : 'Về vị trí của tôi';
   locate.title = locateLabel;
   locate.setAttribute('aria-label', locateLabel);
-  for (const tab of el('zones').querySelectorAll('[data-zone]')) {
-    const key = tab.dataset.zone;
-    const bubble = tab.querySelector('.presence');
-    const here = partner.zone !== me.zone && partner.zone === key;
-    bubble.hidden = !here;
-    tab.dataset.current = String(me.zone === key);
-    if (here) bubble.replaceChildren(portrait(other));
-    else bubble.replaceChildren();
-    tab.title = zones[key] + (here ? ' · ' + other.toUpperCase() + ' · ' + partner.title : '');
-  }
+  updatePresence();
   updateHud();
   chat.refresh();
   studio?.sync();
@@ -1126,13 +1123,15 @@ export async function boot(scene) {
       play();
     },
     () => { updateAmbience(); schedule(); },
-    () => { updateOwnNoteLabel(); updateMarkers(); if (areas) drawLabels(); }
+    () => { updateOwnNoteLabel(); updateMarkers(); if (areas) drawLabels(); },
+    play
   );
   started = true;
   switchZone(players[profile].zone);
   if (autoFollow.matches) view.locate(profile, true);
   watchWeather((value) => {
     weather = value;
+    applyTheme(weather);
     view.setWeather(weather, effects);
     updateAmbience();
     if (modal.open && menu === 'weather') renderForecast(choices, weather, effects);

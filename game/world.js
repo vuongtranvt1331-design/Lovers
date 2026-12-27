@@ -511,10 +511,9 @@ export function createWorld(canvas) {
           }
         }
         const pull =
-          action === 'sleep' && sibling.action === 'sleep' ? 0.235
-          : spot.id === 'sofa' ? (action === 'relax' && sibling.action === 'relax' ? .093 + .058*kiss : .04 + .1*kiss)
+          spot.id === 'sofa' ? (action === 'relax' && sibling.action === 'relax' ? .093 + .058*kiss : .04 + .1*kiss)
           : spot.id === 'bench' ? 0.06
-          : action === 'shower' && sibling.action === 'shower' ? 0 : 0;
+          : 0;
         if (pull) {
           x += (ox - x) * pull;
           z += (oz - z) * pull;
@@ -582,7 +581,7 @@ export function createWorld(canvas) {
         action = c.sweeping ? (useVac ? 'cleanVacSweep' : 'cleanSweep') : (useVac ? 'cleanVacWalk' : 'cleanWalk');
       }
       const arrival = clamp((performance.now() - state.entered) / 460, 0, 1);
-      const pop = spot.id === 'car' ? 0 : Math.sin(Math.PI * arrival);
+      const pop = spot.id === 'car' || action === 'sleep' ? 0 : Math.sin(Math.PI * arrival);
       const seated = spot.id === 'sofa' && action !== 'football';
       actor.root.position.set(x, y + 0.19 * pop - (seated ? .06 : 0), z);
       actor.root.rotation.y = yaw;

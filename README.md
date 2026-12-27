@@ -8,6 +8,7 @@
 
 1. Mở cùng đường dẫn trên cả hai máy. Lần đầu, game chọn PPA. Trên máy còn lại, vào **Tạm dừng → Đổi nhân vật → TBV**. Game nhớ hồ sơ đã chọn.
 2. Chạm một đồ vật hoặc biểu tượng tròn tại địa điểm muốn đến để chọn hoạt động. Chạm nhân vật của mình để mở ghi chú. Mỗi lệnh chỉ điều khiển hồ sơ đang chọn. Nếu hai người cùng chọn một chỗ, game tự ghép cảnh.
+   Nền **đỏ** báo khu vực có việc cần làm trong Ghi chú. Khi hết việc được nhắc, nền trở về màu theo số hoạt động đã nhận nước trong ngày. **Vàng** là chưa nhận, **xanh biển** là đã nhận một phần, **xanh lá mờ** là đã nhận hết.
 3. Thanh trên chỉ hiện ảnh, hoạt động và thời lượng của người kia. Chạm ảnh hoặc nhân vật đó để mở trò chuyện, nhập tin nhắn rồi bấm **Gửi**. Bong bóng trên mỗi người hiện tin gần nhất họ tự nhập.
 
 ### Nhắc học và vận động
@@ -20,7 +21,7 @@ Mỗi hồ sơ có một dòng **Học bài** trong sổ nếu chưa bắt đầ
 
 - Dùng điện thoại dọc hoặc ngang. Bàn ghế và góc nhìn tự đổi theo màn hình. Đổi hướng không làm gián đoạn hoạt động.
 - Kéo để xem xung quanh. Chụm hai ngón hoặc lăn chuột để thu phóng. Kính lúp chuyển giữa cận cảnh và toàn cảnh. Mũi tên đưa bạn về đúng vị trí nhân vật của mình.
-- Thanh dưới cho phép xem khu vực khác mà vẫn giữ hoạt động đang chạy. Khi hai người ở khác khu, ảnh nhỏ chỉ nơi người kia đang ở.
+- Thanh dưới cho phép xem khu vực khác mà vẫn giữ hoạt động đang chạy. Avatar tròn chỉ vị trí của từng người trên cả hai hồ sơ. Nếu cùng địa điểm, PPA ở bên trái, TBV ở bên phải, có một tim nhỏ ở giữa.
 - Trong **Tạm dừng**, dùng nút loa hoặc kéo thanh âm lượng. Thời gian hoạt động vẫn trôi khi mở menu.
 
 ### Ngôi nhà và kỷ niệm
@@ -49,7 +50,11 @@ Mỗi hồ sơ có một dòng **Học bài** trong sổ nếu chưa bắt đầ
 
 ## Ghi chú và nước tưới
 
-Trong **Ghi chú**, chạm ảnh PPA hoặc TBV để đổi sổ, chạm ngày giữa để chọn ngày bất kỳ. Cả hai có thể thêm, sắp xếp, tích và xóa việc của hôm nay hoặc tương lai. Ngày đã qua chỉ cho xem. Khi mở lại sổ, việc còn dở được chuyển tiếp. Tích đủ 5 việc của hôm nay, chủ sổ tự nhận 2 giọt một lần trong ngày.
+Trong **Ghi chú**, chạm ảnh PPA hoặc TBV để đổi sổ. Cả hai có thể thêm, sắp xếp, tích và xóa việc. Lúc 0 giờ Hà Nội, sổ giữ lại các việc chưa xong và ẩn việc đã tích. Nếu ứng dụng đang đóng hoặc mất mạng, các việc còn dở được đồng bộ khi kết nối lại. Việc đã hẹn từ phiên bản cũ vẫn xuất hiện vào ngày đã chọn. Tích đủ 5 việc, chủ sổ tự nhận 2 giọt một lần trong ngày.
+
+Giao diện theo giờ mọc và lặn của mặt trời tại Hà Nội. Khi trời lạnh dưới 15 °C, có tuyết, giông hoặc mưa âm u, ứng dụng dùng tông tối. Nếu thiếu dữ liệu thời tiết, giờ sáng mặc định là 6–18 giờ Hà Nội.
+
+Ở cuối sổ của mình, chạm một trong năm khuôn mặt để chọn cảm xúc. Chạm lại để bỏ chọn. Cảm xúc giữ nguyên đến khi bạn đổi và xuất hiện bên phải thanh hoạt động trên máy người kia. Bạn có thể xem cảm xúc khi mở sổ của người kia. Muốn đổi cảm xúc, hãy chọn đúng hồ sơ trong menu tạm dừng.
 
 Thời gian của các lần làm cùng một hoạt động trong ngày được cộng dồn. Mỗi hoạt động nhận thưởng tối đa một lần mỗi ngày, trong hạn mức của nhóm trên từng hồ sơ.
 

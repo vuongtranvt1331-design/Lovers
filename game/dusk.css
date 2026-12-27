@@ -1,0 +1,119 @@
+/* Keep the dock's neutral rim and blur. At dusk, reserve warm light for the
+   active location, progress and primary actions rather than every surface. */
+:root[data-theme=dark] {
+  --hud-glass: rgba(15, 28, 46, .77);
+  --pane: #1b3047e8;
+  --milk: #f3eee4;
+  --line: #dae4ef26;
+  --cream: linear-gradient(#e4cea5, #c6a779);
+  --cream-edge: #dfc59999;
+  --cream-shadow: inset 0 1px #ffffff28, inset 0 -2px #0a13252e, 0 2px 4px #07111f40;
+  --dusk-control: linear-gradient(#3a516aed, #2d4159f0);
+  --dusk-muted: #c1d0df;
+  --dusk-blue: #9bd9ff;
+  --dusk-gold: #efd09a;
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  :root[data-theme=dark] { --hud-glass: #101e31f5; }
+}
+
+:root[data-theme=dark] :is(#panel, #notesDrawer) { color-scheme: dark; }
+:root[data-theme=dark] :is(#panel, #notesDrawer)::backdrop { background: #07122173; }
+:root[data-theme=dark] :is(#panel, #notesDrawer) header { background: #0e1d30b3; color: var(--milk); }
+:root[data-theme=dark] #panel .choice:not(.mixer),
+:root[data-theme=dark] #panel :is(.studio-row, .album-grid) button,
+:root[data-theme=dark] #panel .slot-btn,
+:root[data-theme=dark] #panel .queue-cancel,
+:root[data-theme=dark] #panel .push-settings button:not(#pushSave, #pushToggle),
+:root[data-theme=dark] #panel .push-settings[data-enabled=true] #pushToggle,
+:root[data-theme=dark] #panel .push-settings button:disabled {
+  color: var(--milk);
+  background: var(--dusk-control);
+  border-color: #dce8fa36;
+  box-shadow: var(--cream-shadow);
+}
+:root[data-theme=dark] #panel .choice:is(.active,.expanded):not(.mixer),
+:root[data-theme=dark] #panel .slot-btn.now {
+  border-color: #d7bb86bc;
+  background: linear-gradient(#46576a, #37495e);
+}
+:root[data-theme=dark] #panel .choice small,
+:root[data-theme=dark] #panel .choice .reward.disabled { color: var(--dusk-muted); }
+:root[data-theme=dark] #panel .choice .reward { color: var(--dusk-blue); }
+:root[data-theme=dark] #panel :is(.queue-pill, .slot-badge, .slot-btn.later.selected) {
+  background: #224866;
+  border-color: #83c7f19e;
+  color: #cfecff;
+}
+:root[data-theme=dark] #panel .choice.mixer:after { background: #16283ff5; color: var(--milk); }
+:root[data-theme=dark] #panel .volume-fill { box-shadow: 2px 0 6px #e6b76640; }
+:root[data-theme=dark] #panel .fabrics { color: var(--milk); border-color: var(--line); }
+:root[data-theme=dark] #panel .fabrics button[aria-pressed=true] { outline-color: var(--dusk-gold); }
+:root[data-theme=dark] #panel .fabrics button:disabled {
+  background: linear-gradient(#182840a6, #14243cd9), var(--swatch);
+  color: var(--dusk-muted);
+  text-shadow: none;
+}
+:root[data-theme=dark] .furn-pins svg { border-color: #d6e0ecc9; }
+:root[data-theme=dark] .furn-pins [aria-pressed=true] svg { box-shadow: 0 0 0 3px #d7c0964d; }
+:root[data-theme=dark] #markers .mark i { border-color: #f4edd0b8; }
+:root[data-theme=dark] #markers .mark i svg { filter: none; }
+:root[data-theme=dark] #markers {
+  --pin-none: linear-gradient(#eccb84, #d89d47);
+  --pin-partial: linear-gradient(#a7cee7, #609fd4);
+  --pin-complete: linear-gradient(#a1d8b7, #61b88a);
+  --pin-note: linear-gradient(#eb918b, #d54f51);
+}
+
+/* The same profile colours identify notes, messages and the device owner. */
+:root[data-theme=dark] #notesPPA[aria-pressed=true],
+:root[data-theme=dark] #panel .chat-message.ppa .chat-bubble,
+:root[data-theme=dark] .push-owner input[value=ppa]:checked + span {
+  background: #733b5a; color: #ffedf4; border-color: #e998b880;
+}
+:root[data-theme=dark] #notesTBV[aria-pressed=true],
+:root[data-theme=dark] #panel .chat-message.tbv .chat-bubble,
+:root[data-theme=dark] .push-owner input[value=tbv]:checked + span {
+  background: #27547c; color: #e6f5ff; border-color: #88c8ff91;
+}
+:root[data-theme=dark] #notesDrawer input:not([type=checkbox]),
+:root[data-theme=dark] #chatInput,
+:root[data-theme=dark] #panel .push-settings input[type=time],
+:root[data-theme=dark] .push-owner label span {
+  background: #0d1e32c9;
+  border-color: var(--glass-edge);
+  color: var(--milk);
+  color-scheme: dark;
+}
+:root[data-theme=dark] :is(#notesInput,#chatInput)::placeholder { color: var(--dusk-muted); }
+:root[data-theme=dark] #notesDrawer input:not([type=checkbox]):focus,
+:root[data-theme=dark] #chatInput:focus { border-color: var(--dusk-blue); }
+:root[data-theme=dark] #notesDrawer .notes-entry input:checked + span { color: #adbed0; }
+:root[data-theme=dark] #notesDrawer .notes-row-tools button:not(.notes-delete) { color: var(--dusk-muted); }
+:root[data-theme=dark] #notesDrawer .notes-row-menu button { background: var(--dusk-control); color: var(--milk); }
+:root[data-theme=dark] #notesDrawer .book-owners img { border-color: #c6d2dc99; }
+:root[data-theme=dark] #panel .push-settings :is(section, footer) { color: var(--milk); border-color: var(--line); }
+:root[data-theme=dark] #panel .push-settings footer { background: #192b41fa; }
+:root[data-theme=dark] .push-settings :is(small, .push-preview) { color: var(--dusk-muted); }
+:root[data-theme=dark] .push-settings :is(.push-line, .push-quiet) { border-color: var(--line); }
+:root[data-theme=dark] .push-preview small { background: #10243a; }
+:root[data-theme=dark] .push-preview b { color: var(--dusk-blue); }
+:root[data-theme=dark] .push-settings input:focus-visible + :is(i,span) { outline-color: var(--dusk-blue); }
+:root[data-theme=dark] .push-switch i { background: #526378; }
+:root[data-theme=dark] .push-switch i::after { background: #e0e7ec; }
+:root[data-theme=dark] .push-switch input:checked + i { background: #238579; }
+:root[data-theme=dark] #panel .push-settings[data-enabled=true] #pushState { color: #8ae2c4; }
+:root[data-theme=dark] .push-settings [data-error=true] { color: #ffafb7; }
+
+/* A forecast for a sunny day can still be viewed during the evening. */
+:root[data-theme=dark] #panel .wx-view:not(.at-night) { background: linear-gradient(#315778, #405d70); color: var(--milk); }
+:root[data-theme=dark] #panel .wx-view .lake { opacity: .77; }
+:root[data-theme=dark] #panel :is(.wx-metrics, .wx-days, .wx-hour, .wx-day, .wx-hour b, .wx-metrics b),
+:root[data-theme=dark] #panel #choices .wx-days p { color: var(--milk); }
+:root[data-theme=dark] #panel :is(.wx-metrics div, .wx-day small, .wx-low) { color: var(--dusk-muted); }
+:root[data-theme=dark] #panel .wx-rain { color: var(--dusk-blue); }
+:root[data-theme=dark] #panel .wx-hour { border-color: var(--line); }
+:root[data-theme=dark] #panel .wx-hour[aria-current=time] { border-color: var(--dusk-gold); }
+:root[data-theme=dark] #panel :is(.wx-day[aria-pressed=true], .wx-day:active, .wx-hour[aria-current=time]) { background: var(--dusk-control); }
+:root[data-theme=dark] #panel :is(.wx-day[aria-pressed=true] b, .wx-hour[aria-current=time] b) { color: var(--dusk-gold); }
+:root[data-theme=dark] #panel .wx-band { background: var(--line); }

@@ -331,10 +331,8 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
   function bedroom() {
     windowFrame(-6.15, 1.767, 3.13, 1.185, true);
     rug(-6.15, -2.899, portrait ? 4.05 : 4.579, 3.597, 0xe28f79);
-    for (const side of sides) {
-      effects.contact(-6.15 + .751 * side,-3.22,3.29,4.53);
-      prop('bed', -6.15 + .751 * side, 0, -3.425, [1.058, .733, 1.105], 0, root, furniture.bed);
-    }
+    effects.contact(-6.15, -3.22, 4.79, 4.53);
+    prop('bed', -6.15, 0, -3.425, [1, .733, 1.105], 0, root, furniture.bed);
     const x = portrait ? -8.015 : -8.135;
     cylinder(root, walnut, x, .053, -3.96, .24, .106);
     cylinder(root, oak, x, .311, -3.96, .071, .551);
@@ -576,7 +574,7 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
 
   const spots = layout.seats([
     { id: 'bed', name: 'Phòng ngủ', at: [-6.15, 1.39, -3.25],
-      seats: [[-6.901, -3.425, 0], [-5.399, -3.425, 0]] },
+      seats: [[-6.75, -3.425, 0], [-5.55, -3.425, 0]] },
     { id: 'bath', name: 'Phòng tắm', at: [-1.422, 1.982, -2.805],
       seats: [[-2.197, -3.043, .31], [-1.043, -3.043, -.31]], showerSeats,
       laundrySeats: [[.09, -3.174, -2.29], [-1.452, -3.174, 2.29]] },
@@ -616,10 +614,10 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
         layout.point('sofa', new THREE.Vector3(0.10, 0, 1.22)),
       ],
     },
-    // When both pillows are occupied, Cofi fits across the foot of the bed.
+    // The couple settles to the right, leaving the left corner for Cofi.
     foot: {
       entryIdx: 14, y: .59, yaw: portrait ? halfPi : 0,
-      points: [layout.point('bed', new THREE.Vector3(-6.15, 0, -2.35))],
+      points: [layout.point('bed', new THREE.Vector3(-7.045, 0, -3.00))],
     },
     bed: {
       entryIdx: 14,

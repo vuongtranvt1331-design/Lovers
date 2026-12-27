@@ -9,6 +9,12 @@ const empty = { ppa:away, tbv:away };
 const weather = { local:'2026-12-27T08:00', night:false, temp:24, cloud:20, rain:0 };
 const asleep = home('bed','sleep');
 
+function visibleIn(root, part) {
+  let visible = false;
+  root.traverseVisible(node => { if (node === part) visible = true; });
+  return visible;
+}
+
 test('Cofi follows Hanoi time and actual conditions, without treating a missing reading as cold', () => {
   assert.equal(cofiRoutine(empty, weather), 'sun');
   assert.equal(cofiRoutine(empty, { ...weather, cloud:90 }), 'roam');
@@ -33,10 +39,58 @@ test('Visits alternate between two activities, with play and avoiding the vacuum
 });
 
 for (const portrait of [false, true]) {
+  test('Cofi keeps the same rig from takeoff through sleep and petting in ' +
+    (portrait ? 'portrait' : 'landscape'), () => {
+    const room = buildHome(portrait);
+    const cat = room.cofi;
+    const face = cat.getObjectByName('Cofi face');
+    const nap = cat.getObjectByName('Cofi nap');
+    const [left, right] = room.spots.find(s => s.id === 'bed').seats;
+    const side = portrait ? 1 : 0;
+    let tick = 0;
+    // Starting on the floor, visit the free side, left corner, then the other side.
+    // Observe every frame, including the delayed settling after Cofi lands.
+    for (const [players, routine, target] of [
+      [{ppa:asleep, tbv:away}, 'sleep', right[side]],
+      [{ppa:asleep, tbv:asleep}, 'bedside', left[side] + (portrait ? .295 : -.295)],
+      [{ppa:away, tbv:asleep}, 'sleep', left[side]]
+    ]) {
+      let peak = 0;
+      function step() {
+        room.update(tick++ / 20, players, weather);
+        peak = Math.max(peak, cat.position.y);
+        assert.ok(visibleIn(cat, face) && !nap.visible, 'Use the original walking rig even while asleep');
+      }
+      for (let frame = 0; frame < 300; frame++) step();
+      assert.equal(cat.userData.routine, routine);
+      const landed = cat.position.clone();
+      assert.ok(landed.y > .5 && peak > landed.y + .08, 'Jump over the mattress edge and settle on it');
+      assert.ok(Math.abs((portrait ? landed.z : landed.x) - target) < .3, 'Avoid the occupied pillow');
+      const resting = face.position.y;
+      assert.ok(resting < .14, 'Head lowers for sleep');
+      cat.userData.pet();
+      for (let i = 0; i < 10; i++) step();
+      assert.ok(face.position.y > resting + .04, 'Petting lifts the sleeping head');
+      for (let i = 0; i < 40; i++) step();
+      assert.ok(Math.abs(face.position.y - resting) < .01 && cat.position.distanceTo(landed) < .01,
+        'Cofi relaxes again without sliding across the covers');
+    }
+    // An empty home at night or in cold weather points to the same bed.
+    const pillow = cat.position.clone();
+    for (const sky of [{...weather, local:'2026-12-27T22:00', night:true}, {...weather, temp:12}]) {
+      for (let i = 0; i < 30; i++) {
+        room.update(tick++ / 20, empty, sky);
+        assert.ok(visibleIn(cat, face) && !nap.visible && face.position.y < .14);
+        assert.ok(cat.position.distanceTo(pillow) < .01, 'A change of routine must not wake Cofi on the same bed');
+      }
+    }
+  });
+
   test('Cofi navigates, sleeps, reacts to a letter and follows live changes in ' +
     (portrait ? 'portrait' : 'landscape'), () => {
     const room = buildHome(portrait);
     const cat = room.cofi, nap = cat.getObjectByName('Cofi nap'), letter = cat.getObjectByName('Cofi letter');
+    const walkingFace = cat.getObjectByName('Cofi face');
     let tick = 0;
     function advance(seconds, players, sky = weather) {
       const end = tick + Math.round(seconds * 20);
@@ -48,13 +102,8 @@ for (const portrait of [false, true]) {
     const sleepers = { ppa:asleep, tbv:asleep };
     advance(12, sleepers);
     assert.equal(cat.userData.routine, 'bedside');
-    assert.ok(cat.visible && nap.visible && cat.position.y > .5);
+    assert.ok(cat.visible && !nap.visible && cat.position.y > .5);
     const foot = cat.position.clone();
-    const face = cat.getObjectByName('Cofi nuzzle');
-    const before = face.position.y;
-    cat.userData.pet();
-    advance(.5,sleepers);
-    assert.ok(face.position.y > before);
     const busy = { ppa:home('books','read'), tbv:home('desk','type',2) };
     advance(26, busy);
     assert.equal(cat.userData.routine, 'work');
@@ -69,7 +118,7 @@ for (const portrait of [false, true]) {
     assert.ok(!letter.visible && cat.position.distanceTo(desk) > 3);
     advance(29, empty, { ...weather, rain:.5 });
     assert.equal(cat.userData.routine, 'shelter');
-    assert.ok(nap.visible && cat.position.y > .4);
+    assert.ok(visibleIn(cat, walkingFace) && !nap.visible && cat.position.y > .4, 'Keep the landing rig on the sofa');
     cat.userData.deliver('tbv');
     advance(.1,empty);
     assert.ok(!letter.visible, 'no delivery to an absent player');
@@ -82,5 +131,18 @@ for (const portrait of [false, true]) {
     assert.ok(!cat.visible, 'only the lap model should be shown');
     advance(3, { ppa:home('kitchen','clean'), tbv:asleep });
     assert.ok(cat.visible && cat.userData.routine === 'avoid');
+
+    const relaxing = { ppa:home('sofa','relax'), tbv:home('sofa','relax') };
+    const cloudy = { ...weather, cloud:90 };
+    advance(1, relaxing, cloudy);
+    assert.equal(cat.userData.routine, 'basket');
+    assert.ok(visibleIn(cat, nap) && !visibleIn(cat, walkingFace), 'Only the basket uses the separate curled model');
+    const face = cat.getObjectByName('Cofi nuzzle');
+    const before = face.position.y;
+    cat.userData.pet();
+    advance(.5, relaxing, cloudy);
+    assert.ok(face.position.y > before, 'The basket model still reacts to petting');
+    advance(1, empty, cloudy);
+    assert.ok(visibleIn(cat, walkingFace) && !nap.visible, 'Leave the basket using the walking model');
   });
 }

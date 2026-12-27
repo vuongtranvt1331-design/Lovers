@@ -36,14 +36,14 @@ const {outputFiles:[loader]} = await build({...options, entryPoints:['tools/load
     SCENE:quote(basename(scene.path)), SCENE_INTEGRITY:quote(scene.integrity)}});
 const start = 'app/start-' + hash(loader.contents) + '.js';
 
-const sheets = ['game','notebook','chat','activities','forecast','miniature','furniture','notificationSettings','theme'].map(name => read('game/' + name + '.css'));
+const sheets = ['game','notebook','chat','activities','forecast','miniature','furniture','notificationSettings','theme','dusk'].map(name => read('game/' + name + '.css'));
 const {outputFiles:[css]} = await build({minify:true, write:false, charset:'utf8',
   target:options.target, stdin:{loader:'css',contents:sheets.join('\n')}});
 const styles = 'app/style-' + hash(css.contents) + '.css';
 const bundle = {[core.path]:core.binary, [scene.path]:scene.binary, [start]:loader.contents, [styles]:css.contents};
 
 const common = ['manifest.webmanifest', 'game/nunito.woff2', 'assets/icons/icon.svg', 'assets/icons/cofi-wordmark.webp',
-  'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/apple-touch-icon.png'];
+  'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/apple-touch-icon.png', 'assets/icons/moods.webp'];
 const html = read('index.html')
   .replace(/name="pocket-version" content="[^"]+"/, 'name="pocket-version" content="' + displayVersion + '"')
   .replace(/name="pocket-release" content="[^"]+"/,'name="pocket-release" content="@VERSION@"')

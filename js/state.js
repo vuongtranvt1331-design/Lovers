@@ -2,9 +2,11 @@ import { BALANCE_VERSION, canSelectActivity, isRetiredOutdoor, DAILY_QUESTS, DAI
   STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js';
 import { PocketDB } from './db.js';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, offsetDay, timestamp, today } from './gameTime.js';
+import { MOODS } from './moods.js';
 
 export const FocusState = (() => {
   const USERS = ['ppa', 'tbv'];
+  const MOOD_IDS = new Set(['', ...MOODS.map(item => item.id)]);
   const QUESTS = new Map(DAILY_QUESTS.map(quest => [quest.id, quest]));
   const PAIR_QUESTS = DAILY_QUESTS.filter(quest => quest.pair);
   const QUEST_CLAIM_KEYS = new Set(DAILY_QUESTS.flatMap(quest => [
@@ -154,6 +156,8 @@ export const FocusState = (() => {
     return {
       id: key,
       user: key,
+      mood: MOOD_IDS.has(raw?.mood) ? raw.mood : '',
+      moodVersion: bounded(raw?.moodVersion, 0),
       currentActivity,
       startTime,
       idleStartedAt,
@@ -1050,6 +1054,25 @@ export const FocusState = (() => {
         }
         return true;
       }, { actor: key, action: 'respondToQuest', guard: () => true });
+    },
+
+    setMood(value, mood, now = Date.now()) {
+      const key = userKey(value);
+      if (!key || !MOOD_IDS.has(mood)) return Promise.resolve(false);
+      // Capture before queueing. A retry may observe a newer choice on another
+      // device, even if that person has since cleared the mood again.
+      const expected = model?.users[key]?.moodVersion ?? 0;
+      const previous = model?.users[key]?.mood ?? '';
+      return write(now, draft => {
+        const user = draft.users[key];
+        if (user.mood === mood) return true;
+        user.mood = mood;
+        user.moodVersion = expected === Number.MAX_SAFE_INTEGER ? 1 : expected + 1;
+        return true;
+      }, {
+        actor: key, action: 'setMood',
+        guard: draft => draft.users[key].moodVersion === expected && draft.users[key].mood === previous,
+      });
     },
 
     changeActivity(value, activity, now = Date.now(), expectedSessionVersion) {

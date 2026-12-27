@@ -19,6 +19,28 @@ export function scorching(weather) {
   return Number.isFinite(weather?.temp) && weather.temp > 32 && !snowing(weather);
 }
 
+// Reuse the Hanoi clock, solar hours, winter threshold and live report used
+// by the scene. A bright sun shower alone should not darken the interface.
+export function interfaceTheme(w) {
+  const lowLightRain = w.rain > 0 && w.cloud >= 85 && (w.uv == null || w.uv <= 2);
+  return w.night || snowing(w) || w.storm || lowLightRain ? 'dark' : 'light';
+}
+
+export function applyTheme(w) {
+  const name = interfaceTheme(w);
+  document.documentElement.dataset.theme = name;
+  const dark = name === 'dark';
+  const bar = document.querySelector('meta[name="theme-color"]');
+  if (bar) bar.content = dark ? '#101e31' : '#213551';
+  const at = Date.now();
+  // Reuse the last choice only briefly for the next launch. Never extend it
+  // across a known sunrise or sunset.
+  const boundary = w.night ? w.sunrise || '06:00' : w.sunset || '18:00';
+  const edge = Date.parse(w.local.slice(0, 10) + 'T' + boundary + ':00+07:00');
+  const until = Math.min(at + 15 * minute, edge > at ? edge : Infinity);
+  try { localStorage.setItem('pocket-ui-tone', JSON.stringify({at, until, dark})); } catch {}
+}
+
 const thunder = code => [95, 96, 99].includes(code);
 const wetCode = code => (code >= 51 && code <= 67) || (code >= 80 && code <= 82);
 const numeric = value => Number.isFinite(value) ? value : null;

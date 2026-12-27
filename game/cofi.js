@@ -92,7 +92,7 @@ export function createCofi(portrait = false, perches = null) {
     return g;
   };
   const walker = branch(cofi,0,0,0);
-  const sleep = curledCat(cofi);
+  const showBasketCat = curledCat(cofi);
   const shade = new T.Mesh(new T.CircleGeometry(1, 20),
     new T.MeshBasicMaterial({ color: 0x3e2734, transparent: true, opacity: .23, depthWrite: false }));
   shade.rotation.x = -Math.PI / 2;
@@ -386,14 +386,16 @@ export function createCofi(portrait = false, perches = null) {
     }
     const base = cofiRoutine(players, weather, Math.floor((t - visit) / VISIT_SECONDS));
     const carrying = recipient && t < mailUntil && base !== 'play' && !cleaners.length
-      ? deliveryPlace(players[recipient]) : null;
+      ? deliveryPlace(players[recipient], base === 'bedside') : null;
     if (!carrying) recipient = null;
     const next = carrying || base;
     const change = next !== routine || letter.visible !== Boolean(carrying);
     if (change) {
       routine = next;
-      goal = places[next];
-      stay = 0;
+      const target = places[next];
+      // Night, cold and a sleeping owner can all point to the very same bed.
+      if (!goal || goal !== target || carrying || letter.visible) stay = 0;
+      goal = target;
       letter.visible = Boolean(carrying);
       cofi.userData.routine = carrying ? 'letter' : routine;
       if (mode === 'floor') {
@@ -406,7 +408,7 @@ export function createCofi(portrait = false, perches = null) {
     const nap = !!basket && routine === 'basket';
     affection = Math.max(0, affection - dt);
     const purr = Math.sin(Math.PI * affection / 1.8);
-    sleep(nap, t, purr);
+    showBasketCat(nap, t, purr);
     walker.visible = !nap;
     if (nap) {
       cofi.visible = true;
@@ -744,13 +746,11 @@ export function createCofi(portrait = false, perches = null) {
       const watching = (routine === 'study' || routine === 'work') && stay % 17 < 2.6;
       lying = !carrying && !goal.alert && !watching && stay > (goal.curled ? .6 : 2.6);
       down = T.MathUtils.damp(down, lying ? 1 : 0, 5, dt);
-      if (goal.curled && lying && down > .97) {
-        sleep(true, t, purr);
-        walker.visible = false;
-        cofi.rotation.y = yaw;
-        return;
-      }
     } else stay = 0;
+    // Use the landing rig all the way through the nap. Only the separate
+    // sofa basket uses the small curled model. Ease out the idle head and
+    // tail movements as the paws settle, keeping breathing and petting.
+    const awake = 1 - T.MathUtils.smoothstep(down, .2, 1);
     const sniff = settling && goal.alert && !carrying ? .5 + .5 * Math.cos(stay * 5) : 0;
     const listen = settling && (routine === 'study' || routine === 'work') && !carrying;
     const tilt = listen ? Math.sin(stay * 2.5) * Math.max(0, 1 - (stay % 17) / 3) : 0;
@@ -759,18 +759,20 @@ export function createCofi(portrait = false, perches = null) {
     bell.position.x = Math.sin(phase*1.3)*.038*stride;
     cofi.rotation.y = yaw;
     chest.position.y = .34 - down * .127 + Math.sin(t * 3.2) * .009 + Math.abs(Math.sin(phase)) * .028 * stride + jumpArcSin * .035;
-    head.position.y = .219 - .126 * down + .052 * sniff + .049 * stretch;
+    head.position.y = .219 - .126 * down + .052 * sniff + .049 * stretch + .105 * down * purr;
     head.rotation.x = -.46 + .26 * down + Math.cos(phase * 2) * stride * .048 - jumpArcSin * .22;
-    head.rotation.y = Math.sin(t * 1.65) * (stride || jumpArcSin ? .08 : inAisle ? .12 : .31);
-    head.rotation.z = Math.sin(t * 1.93) * .092 + .18 * down + .29*purr + .38*tilt;
+    head.rotation.y = Math.sin(t * 1.65) * (stride || jumpArcSin ? .08 : inAisle ? .12 : .31) * awake;
+    head.rotation.z = Math.sin(t * 1.93) * .092 * awake + .18 * down + .29*purr + .38*tilt;
     head.rotation.x -= .23*purr + .36*sniff + .27*stretch;
     // Tuck the neck and tail while turning in the narrow passage.
     const tuck = inAisle ? Math.abs(Math.sin(yaw)) : 0;
     for (const whisker of whiskers) whisker.rotation.y = inAisle ? Math.sign(whisker.position.x) * .94 : 0;
     head.position.z = .302 - .14 * tuck;
     tail.position.z = -.303 + .147 * tuck;
-    tail.rotation.z = Math.sin(t * 3) * (inAisle ? .18 : .44) + (inAisle ? .72 * down : .52 + .96 * down);
-    tail.rotation.y = Math.cos(t * 2.33) * .24 + Math.sin(t*9)*purr*.43 + Math.sin(t*6)*sniff*.46;
+    // Fold the tail along the flank so it stays above the blanket.
+    tail.rotation.z = Math.sin(t * 3) * (inAisle ? .18 : .44) * awake + (inAisle ? .72 * down : .52 + 1.27 * down);
+    tail.rotation.y = .78 * (1 - awake) + Math.cos(t * 2.33) * .24 * awake
+      + Math.sin(t*9)*purr*(.16 + .27 * awake) + Math.sin(t*6)*sniff*.46;
     const twitch = Math.max(0, Math.cos(t * (weather.storm ? 3.2 : 1.32))) ** 32 * Math.sin(t * 26);
     ears[0].rotation.z = .285 + .22 * twitch + .19*purr;
     ears[1].rotation.z = -.285 - .11 * twitch - .19*purr;

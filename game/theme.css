@@ -1,10 +1,9 @@
-/* The location dock is the reference for the glass. Use the volume meter's
-   exact two stops for cream controls, leaving all icon artwork untouched. */
+/* The location dock sets the glass treatment. A softer cream limits glare. */
 :root {
-  --cream: linear-gradient(180deg, rgba(255, 253, 244, .94), rgba(255, 238, 190, .9));
-  --cream-edge: #fff8e0a8;
-  --cream-shadow: inset 0 1px 0 #fff9, inset 0 -2px 0 #a57a3833, 0 2px 4px #10244026;
-  --pane: rgba(255, 253, 243, .86);
+  --cream: linear-gradient(180deg, rgba(241, 235, 216, .94), rgba(226, 208, 167, .92));
+  --cream-edge: #dad6caa8;
+  --cream-shadow: inset 0 1px 0 #fff5, inset 0 -2px 0 #a57a3833, 0 2px 4px #10244026;
+  --pane: rgba(237, 236, 224, .90);
   --line: #21385622;
   --glass-type: 0 1px 2px #0f1d3080;
 }
@@ -47,9 +46,7 @@
 #panel .push-settings button, #panel .push-settings[data-enabled=true] #pushToggle,
 #careRow #treeWater, #previewRow #exitPreview, #saveFurniture,
 #furnitureEditor :is(.furn-tabs, .furn-styles) button[aria-pressed=true],
-#notesDrawer .book-owners button[aria-pressed=true],
-#notesDays button[aria-pressed=true],
-#notesAdd, #notesDateApply, #notesDrawer .notes-row-menu button {
+#notesAdd, #notesDrawer .notes-row-menu button {
   color: var(--ink);
   background: var(--cream);
   border-color: var(--cream-edge);
@@ -57,7 +54,7 @@
   text-shadow: none;
 }
 #panel .choice.active:not(.mixer), #panel .choice.expanded, #panel .slot-btn.now,
-#panel .slot-btn.later.selected, #notesDrawer .book-owners button[aria-pressed=true] {
+#panel .slot-btn.later.selected {
   border-color: #ffe198;
   box-shadow: var(--cream-shadow), inset 0 0 0 1px #cb923b85;
 }
@@ -74,26 +71,15 @@
 #furnitureEditor .furn-pins [aria-pressed=true] svg { background: var(--cream); }
 .furn-styles button[aria-pressed=false] { background: #10294449; }
 
-/* Notebook keeps the reading surface light, including the checked rows. */
-#notesDrawer { --rule: var(--line); }
-#notesDrawer .note-tools, #notesDrawer #notesDays {
-  background: #152c482e;
-  border-color: #fff8df38;
-}
-#notesDays button:not([aria-pressed=true]), #notesToday, #bookProgress {
-  color: var(--milk);
-  text-shadow: var(--glass-type);
-}
-#notesDays button[aria-current=date]:not([aria-pressed=true]) { color: #ffe8a6; }
-#notesScroll { background: var(--pane); color: var(--ink); }
-#notesDrawer .notes-delete { background: #ffe3da; color: #952c46; }
+/* The notebook and chat share one glass surface, composer and profile palette. */
 #notesDrawer input:not([type=checkbox]), #chatInput, #panel .push-settings input[type=time] {
   color: var(--ink);
-  background: #fffdf4ef;
+  background: #e7e8ddf0;
   border-color: #21385636;
 }
 #notesInput::placeholder, #chatInput::placeholder { color: #52647a; opacity: 1; }
 #notesDrawer input:not([type=checkbox]):focus, #chatInput:focus {
+  outline: none;
   border-color: #86d4ff;
   box-shadow: 0 0 0 2px #86d4ff33;
 }
@@ -101,8 +87,16 @@
 /* Keep the two owners' pink and blue message colours and receipt meanings. */
 #panel .chat-date::before, #panel .chat-date::after { background: #fff8df49; }
 #panel .chat-date span { background: #1126405c; }
-#panel .chat-message.ppa .chat-bubble { background: #ffd0e0e8; }
-#panel .chat-message.tbv .chat-bubble { background: #c4e6ffe8; }
+#panel .chat-message.ppa .chat-bubble, #notesPPA[aria-pressed=true] {
+  background: #ffd0e0e8;
+  border-color: #eb94b3ad;
+  color: #3d1727;
+}
+#panel .chat-message.tbv .chat-bubble, #notesTBV[aria-pressed=true] {
+  background: #c4e6ffe8;
+  border-color: #76b4ebb3;
+  color: #12314c;
+}
 #panel .chat-bubble, #chatInput { -webkit-backdrop-filter: none; backdrop-filter: none; }
 #chatStatus { color: #ffedd1; text-shadow: var(--glass-type); }
 #panel .chat-receipt { filter: drop-shadow(0 1px 1px #0e213e80); }
@@ -138,18 +132,33 @@
   #zones button[aria-pressed=false]:hover, #zones #notesOpen:hover { background: #fff8df27; }
 }
 
-/* Daily water changes the fill. Pending notes have an independent red rim. */
-#markers .mark[data-progress=none] i { background: linear-gradient(#fff1a6, #ffc34c); }
-#markers .mark[data-progress=partial] i { background: linear-gradient(#bceaff, #64b5fa); }
-#markers .mark[data-progress=complete] i { background: linear-gradient(#c9f6cf, #75d59d); }
+/* A pending note takes priority over water progress, including a full area. */
+#markers {
+  --pin-none: linear-gradient(#fff1a6, #ffc34c);
+  --pin-partial: linear-gradient(#bceaff, #64b5fa);
+  --pin-complete: linear-gradient(#c9f6cf, #75d59d);
+  --pin-note: linear-gradient(#ffaaa0, #fa5956);
+}
+#markers .mark[data-progress=none] i { background: var(--pin-none); }
+#markers .mark[data-progress=partial] i { background: var(--pin-partial); }
+#markers .mark[data-progress=complete] i { background: var(--pin-complete); }
+#markers .mark[data-urgent=true] i { background: var(--pin-note); }
 #markers .mark[data-progress=complete]:not(:focus-visible,:active,[data-urgent=true]) i { opacity: .5; }
 #markers .mark[data-progress=complete]:is(:active,:focus-visible) i { opacity: 1; }
-#markers .mark[data-progress=complete][data-urgent=true]:not(:active,:focus-visible) i {
-  background: linear-gradient(#c9f6cf80, #75d59d80);
-  border-color: #fffef477;
-}
-#markers .mark[data-progress=complete][data-urgent=true]:not(:active,:focus-visible) i svg { opacity: .5; }
 @media (hover:hover) {
   #markers .mark[data-progress=complete]:not([data-urgent=true]):hover i { opacity: 1; }
 }
-#markers .mark[data-urgent=true] i { box-shadow: 0 0 0 3px #ee514b, 0 3px 8px #722c2f6e; }
+
+/* The loading artwork keeps its original colours on a dim slate background. */
+:root[data-theme=dark] { background: #101e31; }
+:root[data-theme=dark] #loading {
+  color: #d4dce5;
+  background: radial-gradient(ellipse at 50% 39%,#4c5965,#253850 53%,#101e31);
+}
+:root[data-theme=dark] #loading::before, :root[data-theme=dark] #loading::after {
+  background:#17284040;
+  box-shadow: inset 0 2px 14px #c3cabc1c;
+}
+:root[data-theme=dark] .coffee-logo img { filter: brightness(.85) drop-shadow(0 .28em .35em #08111f45); }
+:root[data-theme=dark] #loading strong { color: #ebc296; text-shadow: 0 1px #0f192e; }
+:root[data-theme=dark] .coffee-trail { filter: invert(.8); }

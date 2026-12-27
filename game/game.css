@@ -266,36 +266,44 @@ svg {
   position: relative;
 }
 .presence {
+  --face: clamp(24px, 2.15em, 36px);
   position: absolute;
-  bottom: calc(100% + 1.06em);
-  height: 2.28em;
-  width: 2.28em;
-  border-radius: 50%;
+  left: 50%;
+  bottom: calc(100% + 5px);
+  translate: -50% 0;
+  display: flex;
+  width: max-content;
   filter: drop-shadow(0 3px 2px #29314355);
   pointer-events: none;
 }
 .presence .portrait {
   display: block;
-  width: 100%;
-  height: 100%;
-  border: var(--rim) solid white;
+  width: var(--face);
+  height: var(--face);
+  border: 2px solid var(--milk);
 }
-.presence:after {
+.presence .portrait + .portrait {
+  margin-left: calc(-.14 * var(--face));
+}
+.presence .portrait:only-child {
+  box-shadow: 0 1px 0 #0002;
+}
+.presence:has(.portrait:only-child):after {
   content: '';
   position: absolute;
-  border: 0.42em solid transparent;
-  border-top: 0.51em solid white;
+  border: 5px solid transparent;
+  border-top: 6px solid var(--milk);
   top: calc(100% - 2px);
-  left: calc(50% - 0.42em);
+  left: calc(50% - 5px);
 }
-#zones button[data-current='true'][aria-pressed='false']:after {
-  content: '';
-  background: #ffd665;
-  width: 0.47em;
-  height: 0.47em;
+#zones button .presence svg {
   position: absolute;
-  inset: auto auto -0.08em;
-  border-radius: 50%;
+  bottom: -4px;
+  left: 50%;
+  translate: -50% 0;
+  width: calc(.58 * var(--face));
+  height: calc(.58 * var(--face));
+  transform: none;
 }
 .row.camera-tools {
   height: var(--dock-height);
@@ -368,17 +376,6 @@ button.tile:active,
     inset 2px -2px 0 #f19625a6;
   animation: float 2.8s ease-in-out infinite;
   animation-delay: var(--delay);
-}
-.mark[data-urgent='true'] i {
-  background: linear-gradient(135deg, #d92626, #ff5e57);
-  box-shadow:
-    -2px 2px 0 #7a141470,
-    -3px 4px 10px #b71c1c66,
-    inset 2px -2px 0 #b31919a6;
-}
-.mark[data-urgent='true'] i:after {
-  color: #ffffff;
-  text-shadow: 0 1px 1px #5c0c0c88;
 }
 .mark:hover i,
 .mark:focus-visible i {
@@ -1074,16 +1071,7 @@ h2 {
     height: clamp(26px, 7vw, 35px);
   }
   #zones .presence {
-    top: -8px;
-    right: -1px;
-    width: 1.94em;
-    height: 1.94em;
-  }
-  #zones .presence:after {
-    left: 2px;
-    rotate: 30deg;
-    border-width: .3em;
-    border-top-width: .46em;
+    --face: clamp(22px, 7.3vw, 30px);
   }
   .row.camera-tools {
     bottom: var(--tools-bottom);
@@ -1238,19 +1226,14 @@ h2 {
     padding-inline: 2px;
   }
 }
-/* The garden actions sit immediately above the dock on short screens. */
+/* Leave space for both portraits when the garden buttons sit above the dock. */
 @media (orientation: landscape) and (max-height: 570px) {
   #treeTools:not([hidden]) ~ #zones .presence {
-    top: -4px;
-    right: -1px;
-    width: 1.76em;
-    height: 1.76em;
+    --face: 22px;
   }
-  #treeTools:not([hidden]) ~ #zones .presence:after {
-    left: 1px;
-    rotate: 30deg;
-    border-width: .29em;
-    border-top-width: .42em;
+  #careRow,
+  #previewRow {
+    bottom: max(22%, calc(max(var(--edge), var(--safe-bottom)) + var(--dock-height) + 27px));
   }
 }
 
@@ -1270,12 +1253,4 @@ h2 {
   font-size: 1.12em;
   font-weight: 950;
   color: #ffdd83;
-}
-.player-chip .me-avatar[data-id='ppa'] {
-  background: #ffb2ca;
-  border-color: #ffb2ca;
-}
-.player-chip .me-avatar[data-id='tbv'] {
-  background: #96d8ff;
-  border-color: #96d8ff;
 }

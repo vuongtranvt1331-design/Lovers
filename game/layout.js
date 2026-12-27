@@ -1,8 +1,14 @@
 import { Group, Vector3 } from 'three';
 
-// One bathroom marker serves three fixtures. The first spot at each is for
-// solo use. When mixing activities, use the free side of the washbasin.
 export function actorSeat(spot, action, otherAction, i) {
+  // One shared mattress. Bring the pair together on its right side so
+  // Cofi has her own corner at the left, in either camera orientation.
+  if (spot.id === 'bed' && action === 'sleep' && otherAction === 'sleep') {
+    const [x, z, yaw] = spot.seats[i];
+    const offset = .38 + (i ? -.309 : .309);
+    return [x + offset * Math.cos(yaw), z - offset * Math.sin(yaw), yaw];
+  }
+  // Use the available side of the washbasin alongside a shower or laundry.
   if (spot.id !== 'bath') return spot.seats[i];
   const paired = action === otherAction;
   if (action === 'laundry') return spot.laundrySeats[paired ? i : 0];

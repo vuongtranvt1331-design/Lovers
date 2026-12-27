@@ -22,13 +22,13 @@ test('water markers reflect claims in the current profile, not decorative activi
   assert.equal(status('desk','ppa',[]).progress,'none');
 });
 
-test('unfinished notes beyond the top three keep an independent red rim', () => {
+test('a pending note beyond the top three overrides the marker until closed without changing water progress', () => {
   const notes = ['a','b','c',' Học   tiếng Pháp '].map(text => ({ text }));
   const claims = ['home_studying','home_french_studying'];
   assert.deepEqual(status('books','tbv',claims,notes), { progress:'complete', claimed:2, total:2, urgent:true });
   assert.equal(status('books','ppa',claims,notes).urgent,false);
   notes[3].done = true;
-  assert.equal(status('books','tbv',claims,notes).urgent,false);
+  assert.deepEqual(status('books','tbv',claims,notes), { progress:'complete', claimed:2, total:2, urgent:false });
 });
 
 test('only open notes activate study and exercise reminders', () => {
