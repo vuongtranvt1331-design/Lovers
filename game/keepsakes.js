@@ -77,7 +77,7 @@ function openAlbum(name) {
   });
 }
 
-export function keepsakes({view, room, profile, showMenu, choice, hint, dismiss, notify, play, choices, modal, pause, capture, scene, changed}) {
+export function keepsakes({view, room, profile, showMenu, choice, hint, dismiss, notify, play, choices, modal, pause, capture, scene, changed, editFurniture}) {
   const key = 'pocket-miniature-v1' + (new URL(location.href).searchParams.has('emulator') ? '-demo' : '');
   let prefs = {}, photos = [], store, ready = false, saving = false, gift = '', candidate = '', since = 0;
   function readPrefs() {
@@ -88,8 +88,12 @@ export function keepsakes({view, room, profile, showMenu, choice, hint, dismiss,
     return p;
   }
   prefs = readPrefs();
-  const update = () => view.setDecor({sofa:prefs.sofa, rug:prefs.rug, bed:prefs.bed, gift,
-    photo: photos.find(p => p.id === prefs.print)?.url || ''});
+  // Keep the legacy shared palette as the starting point for both profiles.
+  const paletteFor = () => prefs.fabrics?.[profile()] ?? prefs;
+  const update = () => {
+    const {sofa,rug,bed} = paletteFor();
+    view.setDecor({sofa,rug,bed,gift,photo:photos.find(p => p.id === prefs.print)?.url || ''});
+  };
   function save(next) {
     try {
       const latest=readPrefs();
@@ -138,12 +142,12 @@ export function keepsakes({view, room, profile, showMenu, choice, hint, dismiss,
     if (level > (prefs.level || 1)) save({level});
   }
   function decorate() {
-    show('Trang trí nhà', 'decorate');
+    show('Màu vải · ' + profile().toUpperCase(), 'decorate');
     const level = prefs.level || 1;
     hint('Đổi màu trên thiết bị này. Màu mới mở theo cấp Bonsai và được giữ lại khi cây héo.');
     for (const [id,label,names,palette] of fabrics) {
       const group = node('section','', 'fabrics');
-      const title = node('b',label + ' · ' + names[prefs[id] || 0]);
+      const title = node('b',label + ' · ' + names[paletteFor()[id] || 0]);
       const row = node('div');
       const set = (index) => {
         for(const [i,sw] of [...row.children].entries()) {
@@ -159,7 +163,8 @@ export function keepsakes({view, room, profile, showMenu, choice, hint, dismiss,
         sw.setAttribute('aria-label',label + ' · ' + name + (level < stage ? ' · Mở ở cấp ' + stage : ''));
         if (level < stage) { sw.disabled = true; sw.textContent='Cấp '+stage; }
         sw.onclick = () => {
-          if (save({[id]: i})) {
+          const {sofa,rug,bed} = paletteFor();
+          if (save({fabrics:{...readPrefs().fabrics,[profile()]:{sofa,rug,bed,[id]:i}}})) {
             title.textContent=label+' · '+name;
             set(i);
             play();
@@ -168,7 +173,7 @@ export function keepsakes({view, room, profile, showMenu, choice, hint, dismiss,
         };
         row.append(sw);
       }
-      set(prefs[id] || 0);
+      set(paletteFor()[id] || 0);
       group.append(title,row);
       choices.append(group);
     }
@@ -304,13 +309,14 @@ export function keepsakes({view, room, profile, showMenu, choice, hint, dismiss,
   }
   function shortcuts() {
     const row=node('div','','studio-row');
-    for(const [id,title,open] of [['sofa','Trang trí',decorate],['album','Kỷ niệm',album],['flowers','Tặng quà',give]]) {
+    for(const [id,title,open] of [['sofa','Trang trí',editFurniture],['album','Kỷ niệm',album],['flowers','Tặng quà',give]]) {
       const button=node('button',title);
       button.prepend(tag(id));
       button.onclick=()=>{ play(); open(); };
       row.append(button);
     }
     choices.append(row);
+    choice('Màu vải',null,decorate,false,tag('sofa'));
     if (isChristmasSeason()) {
       let enabled=false;
       try { enabled = localStorage.getItem('pocket-3d-festive')==='on'; } catch {}
@@ -322,5 +328,5 @@ export function keepsakes({view, room, profile, showMenu, choice, hint, dismiss,
       },enabled);
     }
   }
-  return {sync,shortcuts,tick};
+  return {sync,shortcuts,tick,refreshProfile:update};
 }

@@ -93,10 +93,13 @@ export function rememberProfile(id) {
 
 export function session(notify, changed, currentProfile = getProfile) {
   const players = {};
+  const known = new Set();
+  let started = false, resolveReady;
+  const ready = new Promise(resolve => { resolveReady = resolve; });
   let status = 'connecting';
   let lastError = null;
-  let syncing = false;
-  let known = false, unavailableSince = null, warning, warned = false;
+  let syncing = null;
+  let unavailableSince = null, warning, warned = false;
   let store;
   try { store = localStorage; } catch {}
   const url = new URL(location.href);
@@ -128,48 +131,59 @@ export function session(notify, changed, currentProfile = getProfile) {
     players[id] = {
       ...item,
       start: start || initialTime,
-      entered: old ? (old.id === item.id ? old.entered : performance.now()) : -1000
+      entered: !resolveReady && old ? (old.id === item.id ? old.entered : performance.now()) : -1000
     };
   }
-  function applyRoom() {
+  function applyRoom(settled = false) {
     const { users } = FocusState.data;
     const waiting = log.pending();
     const now = Date.now();
     for (const id of profiles) {
       const u = users[id];
       const latest = waiting.findLast(r => r.owner === id);
-      if (latest) {
-        use(id, latest.activity, latest.at);
-      } else {
-        const due = (u.activitySchedule ?? []).findLast(entry => entry.startsAt <= now);
-        if (due) use(id, due.activity, due.startsAt);
-        else use(id, u.currentActivity, u.startTime ?? u.idleStartedAt);
-      }
+      const due = (u.activitySchedule ?? []).findLast(entry => entry.startsAt <= now);
+      if (latest && latest.at >= (due?.startsAt ?? u.lastActivityTimestamp ?? 0)) use(id, latest.activity, latest.at);
+      else if (due) use(id, due.activity, due.startsAt);
+      else use(id, u.currentActivity, u.startTime ?? u.idleStartedAt);
+    }
+    // A connecting snapshot may be old. Wait for the server transaction unless
+    // offline is confirmed and each profile has a real cache entry or command.
+    const offline = status === 'offline' || navigator.onLine === false;
+    if (resolveReady && (settled || offline)
+      && profiles.every(id => known.has(id) || waiting.some(r => r.owner === id))) {
+      resolveReady(players);
+      resolveReady = null;
     }
     changed();
   }
-  async function refresh(force = false) {
-    if (syncing || !online()) return;
-    syncing = true;
+  function refresh(force = false) {
+    if (syncing || !online()) return syncing;
+    syncing = Promise.resolve().then(() => sync(force)).finally(() => {
+      syncing = null;
+      changed();
+    });
     changed();
+    return syncing;
+  }
+  async function sync(force) {
     try {
       const queued = log.pending().length > 0;
-      await log.flush();
-      let updated = false;
-      if (online() && !log.pending().length && (force || queued || FocusState.nextRefreshAt() <= Date.now())) {
-        updated = await FocusState.refresh();
-        known = true;
-      }
+      // Replay commands before settlement. Diagnostic-only uploads can wait
+      // for the next tick instead of blocking the first frame on a slow link.
+      if (queued || !resolveReady) await log.flush();
+      if (!online() || log.pending().length) return;
+      if (!resolveReady && !force && !queued && FocusState.nextRefreshAt() > Date.now()) return;
+      // This also loads legacy user documents or creates both real profiles
+      // when the server has explicitly confirmed the room does not yet exist.
+      const updated = await FocusState.refresh();
+      if (FocusState.persisted) for (const id of profiles) known.add(id);
       lastError = null;
-      if (updated || force || queued) applyRoom();
+      if (resolveReady || updated || force || queued) applyRoom(online() && !log.pending().length);
     } catch (error) {
       lastError = error?.code || error?.message || 'sync';
       console.error('Pocket Space sync error:', lastError);
       log.error(currentProfile(), 'sync');
       if (!online()) connection();
-    } finally {
-      syncing = false;
-      changed();
     }
   }
   function tick(waking = false) {
@@ -182,6 +196,8 @@ export function session(notify, changed, currentProfile = getProfile) {
     }
   }
   function start() {
+    if (started) return ready;
+    started = true;
     for (const id of profiles) use(id, 'home_idle');
     for (const r of log.pending()) use(r.owner, r.activity, r.at);
     PocketDB.onError?.(code => log.error(currentProfile(),code));
@@ -192,10 +208,15 @@ export function session(notify, changed, currentProfile = getProfile) {
       connection();
       let applied = false;
       if (feed.raw) {
-        known = true;
         applied = FocusState.applyRemote(feed.raw);
+        if (applied) {
+          known.clear();
+          for (const id of profiles) {
+            if (canSelectActivity(id, feed.raw.users?.[id]?.currentActivity)) known.add(id);
+          }
+        }
       }
-      if (applied) applyRoom();
+      if (applied || (resolveReady && (status === 'offline' || navigator.onLine === false))) applyRoom();
       else if (status !== was) changed();
       if (online() && was !== 'online') void refresh(true);
     });
@@ -209,11 +230,11 @@ export function session(notify, changed, currentProfile = getProfile) {
     addEventListener('storage', e => {
       if (e.key?.startsWith(prefix)) applyRoom();
     });
+    return ready;
   }
   function keep(id, item, now, version) {
     log.queue(id, item.id, now, version);
-    use(id, item.id, now);
-    changed();
+    applyRoom();
     if (online()) void refresh(true);
     return true;
   }
@@ -223,7 +244,7 @@ export function session(notify, changed, currentProfile = getProfile) {
     if (!profiles.includes(id) || !canSelectActivity(id, item?.id)) return false;
     if (item.id === players[id].id) return true;
     const now = Date.now();
-    const version = known ? FocusState.data.users[id].sessionVersion : null;
+    const version = known.has(id) ? FocusState.data.users[id].sessionVersion : null;
     if (!online() || log.pending(id).length) return keep(id, item, now, version);
     let ok;
     try {
@@ -265,7 +286,7 @@ export function session(notify, changed, currentProfile = getProfile) {
     const startsAt = anchorAt + slot * 3600000;
     const existing = freshUser?.activitySchedule?.find(entry => entry.slot === slot);
     if (existing?.activity === item.id && existing.startsAt === startsAt) return true;
-    const expectedVersion = known ? freshUser?.scheduleVersion : undefined;
+    const expectedVersion = known.has(id) ? freshUser?.scheduleVersion : undefined;
     const ok = await FocusState.scheduleActivity(id, item.id, startsAt, slot, anchorAt, instant, expectedVersion);
     applyRoom();
     if (!ok) throw new Error('Lịch hàng chờ vừa thay đổi. Hãy thử lại nhé.');
@@ -276,7 +297,7 @@ export function session(notify, changed, currentProfile = getProfile) {
     if (!profiles.includes(id) || ![1, 2].includes(slot)) return false;
     if (!online()) throw new Error('Cần có mạng để hủy lịch hàng chờ.');
     const freshUser = FocusState.data?.users?.[id];
-    const expectedVersion = known ? freshUser?.scheduleVersion : undefined;
+    const expectedVersion = known.has(id) ? freshUser?.scheduleVersion : undefined;
     const ok = await FocusState.cancelScheduledActivity(id, slot, Date.now(), expectedVersion);
     applyRoom();
     if (!ok) throw new Error('Lịch này đã thay đổi hoặc hết hạn.');
@@ -287,13 +308,15 @@ export function session(notify, changed, currentProfile = getProfile) {
     try {
       await PocketDB.reconnect();
       if (online()) await refresh(true);
-      return online();
+      return online() && !resolveReady && !lastError;
     } catch {
       return false;
     }
   }
   return {
     players,
+    ready,
+    get isReady() { return !resolveReady; },
     recordError: code => log.error(currentProfile(), code),
     start,
     reconnect,
@@ -308,7 +331,7 @@ export function session(notify, changed, currentProfile = getProfile) {
       return lastError;
     },
     get syncing() {
-      return syncing;
+      return Boolean(syncing);
     },
     get pending() {
       return log.pending().length;

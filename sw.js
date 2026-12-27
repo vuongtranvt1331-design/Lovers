@@ -5,9 +5,9 @@
  */
 'use strict';
 
-const VERSION = 'PPA0.5.0-5dca3d9fd140';
-const BUNDLE = ["app/scene-72de71d0f61b.bin","app/start-1d660d44db76.js","app/style-4eac8ddbfab4.css"];
-const BUNDLE_INTEGRITY = 'sha384-bYsHksXvFqu/p1o4qhfF28YPa5KJj7dkn2cCZUtDUdzdND1ii+iqA0tx+hRNE6rr';
+const VERSION = 'PPA0.5.1-192b20da6644';
+const BUNDLE = ["app/scene-b6d197e69985.bin","app/start-9f19f0bb33e5.js","app/style-87c21f329054.css"];
+const BUNDLE_INTEGRITY = 'sha384-odRtAnEfKYl3QKusPLSLTCQ4KZ+VPLArA/QF+/IPMpAbrn+DmAgXqYrTPQe8uzCE';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
@@ -228,12 +228,32 @@ async function navigate(request, event) {
   return shell || new Response('<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pocket Space</title><body style="background:#F4F8F3;color:#2D4A34;font:18px system-ui;padding:24px"><p>Kết nối mạng và mở lại Pocket Space để tải bản ngoại tuyến.</p></body></html>',
     { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
+function furnitureRequest(url) {
+  return inScope(url) && url.searchParams.get('v') === VERSION &&
+    /^assets\/furniture\/(?:fridge|kitchen|bed|sofa|plant|board|desks|meeting)-[12]\.js$/.test(url.pathname.slice(SCOPE.pathname.length));
+}
+async function furnitureResource(request, url) {
+  url.searchParams.delete('retry');
+  let cache;
+  try {
+    cache = await caches.open(SHELL_CACHE);
+    const saved = await cache.match(url.href);
+    if (saved) return saved;
+  } catch { /* Network-only when the browser has disabled cache storage. */ }
+  const response = await fetchWithTimeout(request, 8000);
+  if (cache && usable(response) && /javascript/i.test(response.headers.get('content-type') || '')) {
+    try { await cache.put(url.href,response.clone()); } catch { /* Model still works for this session. */ }
+  }
+  return response;
+}
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || request.headers.has('range')) return;
   const url = new URL(request.url);
   if (request.mode === 'navigate' && appNavigation(url)) {
     event.respondWith(navigate(request, event));
+  } else if (furnitureRequest(url)) {
+    event.respondWith(furnitureResource(request, url));
   } else if (isFirebase(url) || shellRequest(url) || previousAsset(url)) {
     event.respondWith(cachedShellResource(request).catch(() => null)
       .then(response => {

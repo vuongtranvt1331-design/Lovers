@@ -93,6 +93,19 @@ function fixture(scope) {
   return { env, state, stores, caches, network, event, request, ...env.swTest };
 }
 
+test('only explicitly requested furniture is cached for this release and remains available offline',async () => {
+  const f = fixture('https://example.test/Lovers/');
+  await f.event('install');
+  assert.equal(f.network.some(url => url.includes('/furniture/')),false);
+  const model = 'assets/furniture/fridge-1.js?v=' + f.VERSION;
+  const code = await (await f.request(model)).text();
+  assert.match(code,/export default/);
+  f.state.offline = true;
+  assert.equal(await (await f.request(model)).text(),code);
+  assert.equal(await f.request('assets/furniture/fridge-1.js?v=older'),undefined);
+  assert.equal(await f.request('assets/furniture/other-1.js?v='+f.VERSION),undefined);
+});
+
 for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) {
   test('offline shell, safe updates and data isolation at ' + scope, async () => {
     const f = fixture(scope);

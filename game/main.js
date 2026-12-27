@@ -6,6 +6,7 @@ import { createWorld } from './world.js';
 import { icon } from './icons.js';
 import { miniature } from './miniatures.js';
 import { keepsakes } from './keepsakes.js';
+import { furnitureEditor } from './furniture.js';
 import { bindNotebook } from './notebook.js';
 import { renderForecast } from './forecast.js';
 import { watchWeather, weatherAt, scorching } from './weather.js';
@@ -50,7 +51,7 @@ function showDockSoon() {
   clearTimeout(dockTimer);
   dockTimer = setTimeout(() => setDockHidden(false), 450);
 }
-let chat, atmosphere, studio,
+let chat, atmosphere, studio, editor,
   tree,
   book,
   weather = weatherAt(),
@@ -58,16 +59,9 @@ let chat, atmosphere, studio,
   effects = true;
 const hitAreas = new Map(), markers = new Map(),
   labels = new Map();
-let initialCloudView = true;
+let started = false;
 const room = session(notify, () => {
-  if (initialCloudView && room.status === 'online') {
-    initialCloudView = false;
-    if (!modal.open && !notebook.open) {
-      if (zone !== players[profile].zone) switchZone(players[profile].zone);
-      if (autoFollow.matches) view.locate(profile, true);
-    }
-  }
-  changed();
+  if (started) changed();
 }, () => profile);
 const players = room.players;
 const hearts = new Map(profiles.map(id => {
@@ -125,7 +119,7 @@ function portrait(id) {
   return img;
 }
 function updateAmbience() {
-  AudioEngine.setCicadas(effects && scorching(weather) && !document.hidden && !modal.open && !notebook.open);
+  AudioEngine.setCicadas(effects && scorching(weather) && !document.hidden && !modal.open && !notebook.open && !editor?.active);
   AudioEngine.setGardenMusic(zone === 'garden' && !document.hidden);
 }
 function showMenu(title, kind) {
@@ -166,12 +160,20 @@ function hint(text) {
   choices.append(p);
   return p;
 }
-function chooseProfile(id) {
+async function chooseProfile(id) {
+  if (busy || editor.active) return;
+  busy = true;
+  choices.inert = true;
+  const loaded = await editor.load(id);
   profile = id;
   rememberProfile(id);
+  studio.refreshProfile();
+  choices.inert = false;
+  busy = false;
   dismiss();
-  switchZone(players[profile].zone);
+  switchZone(players[profile].zone,true);
   if (autoFollow.matches) view.locate(profile, true);
+  if (!loaded) notify('Một số mẫu chưa tải được. Đang dùng đồ mặc định.');
   play('chime');
 }
 function partnerSwitchLabel() {
@@ -695,8 +697,8 @@ function changed() {
     if (menu === 'chat') drawLabels();
   }
 }
-function switchZone(key) {
-  if (zone !== key) {
+function switchZone(key,force=false) {
+  if (zone !== key || force) {
     zone = key;
     spots = view.open(zone);
     areas = activityAreas(zone, spots);
@@ -720,7 +722,7 @@ function switchZone(key) {
       markers.set(s.id, marker);
     }
     el('markers').replaceChildren(...markers.values(), ...hitAreas.values(), ...labels.values(), ...hearts.values(), catTarget);
-    if (!reduced.matches) canvas.animate([{ opacity: 0.93 }, { opacity: 1 }], { duration: 200 });
+    if (!reduced.matches && !editor.active) canvas.animate([{ opacity: 0.93 }, { opacity: 1 }], { duration: 200 });
   } else view.reset();
   changed();
   schedule();
@@ -733,6 +735,7 @@ function place(node, x, y) {
   node.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
 }
 function drawLabels() {
+  if (editor.active) { editor.reposition(); return; }
   const locate = el('locate');
   const locateLabel = view.zoomed && zone === players[profile]?.zone ? 'Thu nhỏ toàn cảnh' : 'Về vị trí của tôi';
   if (locate.title !== locateLabel) {
@@ -812,6 +815,11 @@ function drawLabels() {
 function frame(now) {
   request = 0;
   if (document.hidden || notebook.open) return;
+  if (editor.active) {
+    editor.reposition();
+    view.frame(time,players);
+    return;
+  }
   if (now - lastTick >= 1000 / 40) {
     time += Math.min((now - lastTick) / 1000, 0.1);
     lastTick = now;
@@ -841,8 +849,7 @@ function bindInput() {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
   canvas.onpointerdown = (e) => {
-    if (e.button !== 0) return;
-    initialCloudView = false;
+    if (e.button !== 0 || editor.active) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { ...scenePoint(e), drag: false });
     if (pointers.size > 1) for (const p of pointers.values()) p.drag = true;
@@ -904,7 +911,7 @@ function bindInput() {
     { passive: false }
   );
   document.addEventListener('keydown', (e) => {
-    if (modal.open || notebook.open || e.repeat) return;
+    if (modal.open || notebook.open || editor.active || e.repeat) return;
     if (e.key === 'Escape') pause();
     if (e.key === '+' || e.key === '=') view.scale(1.25);
     if (e.key === '-') view.scale(0.8);
@@ -928,7 +935,6 @@ function setup() {
   }
   for (const [key, title] of Object.entries(zones)) {
     const tab = button(title, () => {
-      initialCloudView = false;
       switchZone(key);
       play();
     });
@@ -982,7 +988,6 @@ function setup() {
       dismiss();
   };
   el('locate').onclick = () => {
-    initialCloudView = false;
     if (view.zoomed && zone === players[profile].zone) view.reset();
     else follow(profile);
     play();
@@ -1008,6 +1013,7 @@ function setup() {
     if (!view || !canvas.clientWidth || !canvas.clientHeight) return;
     spots = view.resize();
     areas = activityAreas(zone, spots);
+    if (editor.active) editor.reposition();
     lastTick = 0;
     if (!document.hidden) {
       // ResizeObserver runs before paint. Reproject the scene and its labels
@@ -1022,10 +1028,7 @@ function setup() {
   if ('ResizeObserver' in window) new ResizeObserver(resizeWorld).observe(canvas);
   else addEventListener('resize', resizeWorld);
   addEventListener('pageshow', (e) => {
-    if (e.persisted) {
-      profile = getProfile();
-      switchZone(players[profile].zone);
-    }
+    if (e.persisted && !editor.active && getProfile() !== profile) void chooseProfile(getProfile());
   });
   document.addEventListener('visibilitychange', () => {
     updateAmbience();
@@ -1037,14 +1040,36 @@ function setup() {
   });
   canvas.onwebglcontextrestored = () => location.reload();
 }
-try {
-  setup();
+async function boot() {
+  const loading = el('loading');
+  const sync = room.start();
   view = createWorld(canvas);
+  editor = furnitureEditor({
+    view, zone:()=>zone, visit:switchZone, dismiss, notify, play,
+    redraw() { view.frame(time,players); if (!editor.active) drawLabels(); }
+  });
+  const retry = button('Thử lại', async () => {
+    retry.disabled = true;
+    await room.reconnect();
+    retry.disabled = false;
+  });
+  retry.textContent = 'Thử lại';
+  const slow = setTimeout(() => {
+    if (room.isReady) return;
+    loading.querySelector('span').textContent = 'Chưa lấy đủ vị trí của hai bạn. Hãy kiểm tra kết nối.';
+    loading.append(retry);
+  },6500);
+  // Do not mount the world, camera, input handlers or labels on provisional players.
+  const [,loaded] = await Promise.all([sync,editor.load(profile)]);
+  clearTimeout(slow);
+  view.resize();
+  setup();
   studio = keepsakes({
     view, room, profile:()=>profile, showMenu, choice, hint, dismiss, notify, play, choices, modal, pause, changed,
+    editFurniture:editor.open,
     scene: {
       title:()=>zones[zone],
-      home:()=>{ initialCloudView=false; switchZone('home'); },
+      home:()=>switchZone('home'),
       width:()=>canvas.clientWidth, height:()=>canvas.clientHeight
     },
     capture(photo, alreadyRendered = false) {
@@ -1082,7 +1107,7 @@ try {
     () => { updateAmbience(); schedule(); },
     () => { updateOwnNoteLabel(); if (areas) drawLabels(); }
   );
-  room.start();
+  started = true;
   switchZone(players[profile].zone);
   if (autoFollow.matches) view.locate(profile, true);
   watchWeather((value) => {
@@ -1094,7 +1119,10 @@ try {
   });
   view.frame(0, players);
   drawLabels();
-  el('loading').hidden = true;
+  loading.hidden = true;
+  if (!loaded) notify('Một số mẫu chưa tải được. Đang dùng đồ mặc định.');
+}
+function registerOffline() {
   if ('serviceWorker' in navigator) {
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -1113,8 +1141,10 @@ try {
       });
     }).catch(() => {});
   }
-} catch (error) {
+}
+registerOffline();
+boot().catch(error => {
   console.error(error);
   el('loading').innerHTML =
     '<strong>Chưa mở được cảnh 3D</strong><span>Hãy bật WebGL và tải lại trang.</span><a href="">Tải lại</a>';
-}
+});

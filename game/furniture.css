@@ -1,0 +1,151 @@
+#loading {
+  z-index: 100;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 46%,#385974,#1a2e49);
+}
+#loading::before {
+  content: "";
+  background: #8ae2ca;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: -22px 0 #ffcf6d,22px 0 #f99cab;
+  animation: loading-dots 1s ease-in-out infinite alternate;
+}
+@keyframes loading-dots { to { transform: translateY(-6px); opacity:.58 } }
+#loading button {
+  color: var(--navy);
+  background: var(--gold);
+  min-height: 44px;
+  padding: 0 24px;
+  border-radius: 18px;
+}
+#world.furnishing > :not(#scene) {display:none !important}
+#furnitureEditor {
+  inset: 0;
+  width: var(--play-width);
+  height: var(--play-height);
+  max-height: none;
+  translate: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+  animation: none;
+  touch-action: none;
+  font-size: clamp(14px,1.6vw,17px);
+}
+#furnitureEditor::backdrop { background:transparent }
+.furn-head, .furn-panel {
+  position:absolute;
+  left: 50%;
+  transform:translateX(-50%);
+  width:min(450px,calc(100% - 20px - 2 * max(var(--safe-left),var(--safe-right))));
+  background:rgba(28,49,74,.85);
+  border: 2px solid #fff9eab8;
+  color:var(--milk);
+  border-radius: 23px;
+  box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:blur(13px);
+  backdrop-filter:blur(13px);
+  padding:5px;
+  z-index:1;
+}
+.furn-head {
+  top: calc(var(--safe-top) + 9px);
+  display:flex;
+  gap:4px;
+  align-items:center;
+  justify-content:space-between;
+}
+.furn-head button, .furn-styles button {
+  min-height:44px;
+  min-width:44px;
+  gap:5px;
+  padding:0 10px;
+  border-radius:16px;
+  font-weight:900;
+}
+#cancelFurniture { padding:0 }
+.furn-head button:active,.furn-styles button:active { transform:scale(.97) }
+.furn-tabs { display:flex; gap:3px }
+.furn-tabs [aria-pressed=true] { color:var(--ink); background:var(--milk) }
+#saveFurniture { background:#9ce4c6; color:#143d40 }
+.furn-head svg { width:1.3em; height:1.3em }
+.furn-panel {
+  bottom:calc(var(--safe-bottom) + 10px);
+  padding:9px 10px 10px;
+}
+.furn-caption,.furn-styles {display:flex;align-items:center;gap:5px}
+.furn-caption {justify-content:space-between; padding:0 6px 7px}
+.furn-caption b {font-size:1.16em; font-weight:1000}
+.furn-caption span {font-size:.85em; color:#d5e6f1}
+.furn-styles {align-items:stretch}
+.furn-styles button {
+  flex:1;
+  min-width:0;
+  background:#ffffff1e;
+  border:1px solid #ffffff38;
+  padding:5px;
+  font-size:.93em;
+  line-height:1.1;
+}
+.furn-styles [aria-pressed=true] { background:#ffda79; color:var(--ink) }
+.furn-styles i {display:none}
+.furn-styles [aria-pressed=true] i {display:block}
+.furn-styles .color-choice i {display:grid;place-items:center;background:var(--swatch);border:2px solid #fffc;border-radius:50%;width:21px;height:21px;flex-shrink:0}
+.color-choice[aria-pressed=false] svg {display:none}
+.furn-styles svg {width:1em; height:1em}
+.furn-panel p {text-align:center; margin-top:6px;font-size:.9em;color:#ffe4a5}
+.furn-pins button {
+  position:absolute;
+  width:44px;
+  height:44px;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+}
+.furn-pins svg {
+  width:31px;
+  height:31px;
+  padding:4px;
+  color:white;
+  background:#19344cf2;
+  border-radius:50%;
+  border:2px solid #fffbeb;
+  box-shadow:0 3px 6px #19344c50;
+}
+.furn-pins [aria-pressed=true] svg {
+  color:var(--navy);
+  background:#ffda79;
+  border-color:white;
+  box-shadow:0 0 0 4px #fff8,0 3px 8px #19344c66;
+}
+@media (hover:hover) {
+  .furn-pins button:hover::after {
+    content:attr(aria-label);
+    position:absolute;
+    top:100%;
+    white-space:nowrap;
+    background:var(--navy);
+    color:white;
+    border-radius:12px;
+    padding:6px 12px;
+  }
+}
+@media(max-width:370px) {
+  .furn-head button {padding:0 7px; gap:3px}
+  #saveFurniture svg {display:none}
+}
+@media(max-height:540px) {
+  .furn-head {top:calc(var(--safe-top) + 3px);padding:2px;width:min(375px,94%)}
+  .furn-panel {display:flex;gap:6px;align-items:center;bottom:calc(var(--safe-bottom) + 3px);width:min(540px,85%);padding:4px}
+  .furn-caption {padding:0 6px;font-size:.86em}
+  .furn-caption span {display:none}
+  .furn-styles {flex:1}
+  .furn-panel p {position:absolute;bottom:100%;background:var(--navy);padding:4px 10px;border-radius:12px}
+  .furn-pins svg {width:26px;height:26px;padding:3px}
+}
+@media (prefers-reduced-motion:reduce) {
+  #loading::before { animation:none }
+}

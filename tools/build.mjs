@@ -26,7 +26,7 @@ const {outputFiles:[loader]} = await build({...options, entryPoints:['tools/load
   define:{SCENE:quote(basename(scene)), INTEGRITY:quote(integrity)}});
 const start = 'app/start-' + hash(loader.contents) + '.js';
 
-const sheets = ['game','notebook','chat','activities','forecast','miniature'].map(name => read('game/' + name + '.css'));
+const sheets = ['game','notebook','chat','activities','forecast','miniature','furniture'].map(name => read('game/' + name + '.css'));
 const {outputFiles:[css]} = await build({minify:true, write:false, charset:'utf8',
   target:options.target, stdin:{loader:'css',contents:sheets.join('\n')}});
 const styles = 'app/style-' + hash(css.contents) + '.css';
@@ -46,6 +46,13 @@ const worker = read('sw.js')
 if (![html,worker].every(t => t.includes('@VERSION@')) || !html.includes(displayVersion) || !html.includes(start) || !html.includes(styles)
   || !worker.includes(scene) || !worker.includes(integrity)) throw Error('Missing release references');
 const files = Object.fromEntries(common.map(path => [path,readFileSync(path)]));
+// Include optional models in the release identity and ZIP, never in the
+// service worker's install list or in the main scene binary.
+for (const name of readdirSync('assets/furniture').sort()) {
+  if (!/^[a-z]+-[12]\.js$/.test(name)) continue;
+  const path = 'assets/furniture/' + name;
+  files[path] = Buffer.from(read(path));
+}
 const version = appVersion + '-' + hash(Buffer.concat([Buffer.from(html + worker), ...Object.values(files)]));
 Object.assign(files, bundle, {
   'index.html': Buffer.from(html.replace('@VERSION@',version)),

@@ -26,7 +26,11 @@ Mỗi hồ sơ có một dòng **Học bài** trong sổ nếu chưa bắt đầ
 ### Ngôi nhà và kỷ niệm
 
 - Để xem cảnh hai người cùng uống trà, chọn **Phòng khách → Nghỉ ngơi** cho từng hồ sơ. Cofi cuộn tròn trong giỏ cạnh sofa. Dùng hai ngón để nhìn gần hơn.
-- Trong **Tạm dừng → Trang trí**, đổi màu sofa, thảm và chăn. Hai bảng màu bổ sung mở ở cấp Bonsai 3 và 6. Tháng 12 có thêm tùy chọn trang phục và cây Noel.
+- Game chờ có vị trí của cả hai người trước khi hiện cảnh. Khi mất mạng, game dùng bản lưu trên máy nếu đã biết vị trí của cả hai. Lần mở đầu tiên trên máy mới cần kết nối mạng.
+- Vào **Tạm dừng → Trang trí**, chọn **Nhà** hoặc **Chỗ làm** rồi chạm biểu tượng con lăn sơn trên đồ vật. Mỗi món có 3 kiểu. Chạm **Lưu** để ghi lại cả hai khu vực, hoặc **×** để hủy và trở về góc nhìn trước đó. Thao tác trong chế độ này không đổi hoạt động của hai người.
+- Hai ghế lười ở góc đọc sách có thể phối màu riêng. Chọn một ghế rồi chọn hồng đào, vàng mật ong hoặc xanh bạc hà.
+- Mẫu nội thất lưu riêng cho PPA và TBV trên trình duyệt đang dùng. Khi vào game, chỉ các mẫu đã chọn được tải thêm từ `assets/furniture/`. Các mẫu khác được tải khi mở Trang trí. Xóa dữ liệu trang web sẽ đặt lại lựa chọn trên máy.
+- Trong **Tạm dừng → Màu vải**, đổi màu sofa, thảm và chăn. Hai bảng màu bổ sung mở ở cấp Bonsai 3 và 6. Tháng 12 có thêm tùy chọn trang phục và cây Noel.
 - **Kỷ niệm** lưu tối đa 40 ảnh trên trình duyệt hiện tại. Ảnh chỉ chứa cảnh 3D và thời tiết. Bạn có thể chụp, đặt ảnh lên kệ sách, xóa ảnh hoặc tắt tự chụp. Ảnh và màu nội thất được lưu riêng trên máy. Xóa dữ liệu trang web sẽ xóa chúng.
 - **Tặng quà** gửi một lời nhắn vào phòng chung. Quà mới nhất trong các tin nhắn gần đây xuất hiện trên bàn phòng khách tối đa 24 giờ.
 

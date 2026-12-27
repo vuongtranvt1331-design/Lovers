@@ -12,6 +12,11 @@ const oak = 0xc48456, pine = 0xeeb378, walnut = 0x885339, navy = 0x304456;
 const sage = 0x84b899, fern = 0x426f63, sky = 0x8ed5e5, rose = 0xf0988e;
 const sides = [-1, 1];
 const halfPi = Math.PI / 2;
+const peach = [0xe07e69, 0xffad97], honey = [0xe69a3c, 0xffca69], mint = [0x59b79a, 0xa1e6c5];
+const readingChairs = [
+  { id:'chairLeft', seat:[-7.137, 2.189, .37], colors:[peach, honey, mint] },
+  { id:'chairRight', seat:[-5.289, 2.189, -.37], colors:[honey, peach, mint] }
+];
 
 export const CLEAN_SPEED = 1.05;
 export const CLEAN_SWEEP = 6.5;
@@ -117,7 +122,7 @@ export function cleanState(portrait, t, index = 0) {
   return { stopIndex, sweeping: false, sweepFrac: 1, x, z, yaw };
 }
 
-export function buildHome(portrait = false, decor = {}) {
+export function buildHome(portrait = false, decor = {}, furniture = {}) {
   const root = new THREE.Group();
   root.name = 'Home';
   const materials = new Map();
@@ -168,8 +173,8 @@ export function buildHome(portrait = false, decor = {}) {
     return result;
   }
 
-  function prop(id, x, y, z, size = 1, yaw = 0, parent = root) {
-    const item = makeProp(id);
+  function prop(id, x, y, z, size = 1, yaw = 0, parent = root, model) {
+    const item = makeProp(id, model);
     if ((id === 'plant' || id === 'lamp') && parent === root) {
       effects.contact(x,z,1.32*size,1.13*size,false,y+(y === 0 ? .048 : .006));
     }
@@ -327,18 +332,15 @@ export function buildHome(portrait = false, decor = {}) {
     windowFrame(-6.15, 1.767, 3.13, 1.185, true);
     rug(-6.15, -2.899, portrait ? 4.05 : 4.579, 3.597, 0xe28f79);
     for (const side of sides) {
-      const x = -6.15 + (portrait ? 1.72 : 1.985) * side;
       effects.contact(-6.15 + .751 * side,-3.22,3.29,4.53);
-      prop('bed', -6.15 + .751 * side, 0, -3.425, [1.058, .733, 1.105]);
-      prop('cabinet', x, 0, -4.026, [.65, .584, 1.02]);
-      if (side < 0) prop('lamp', x, .649, -3.96, .463);
-      else prop('plant', x, .649, -4.013, .54);
+      prop('bed', -6.15 + .751 * side, 0, -3.425, [1.058, .733, 1.105], 0, root, furniture.bed);
     }
-    const shelf = portrait ? -7.875 : -8.431;
-    prop('cabinet', shelf, 0, -1.802, 1.03, halfPi);
-    prop('radio', shelf - .027, 1.16, -1.604, .62, halfPi);
-    prop('books', shelf + .028, 1.16, -2.227, .74, halfPi);
-    prop('plant', portrait ? -4.52 : -4.037, 0, -2.25, .88);
+    const x = portrait ? -8.015 : -8.135;
+    cylinder(root, walnut, x, .053, -3.96, .24, .106);
+    cylinder(root, oak, x, .311, -3.96, .071, .551);
+    cylinder(root, pine, x, .6, -3.96, .329, .102);
+    prop('lamp', x, .649, -3.96, .463);
+    prop('plant', portrait ? -4.315 : -4.037, 0, -3.87, portrait ? .651 : .81);
   }
 
   // The first position is used by either bather when the shower is not shared.
@@ -359,31 +361,35 @@ export function buildHome(portrait = false, decor = {}) {
 
   function kitchen() {
     windowFrame(2.957, 1.808, 1.789, 1.253);
-    if (portrait) {
-      prop('fridge', 1.351, 0, -4.238, 1.065, halfPi);
-      prop('kitchenSink', 1.22, 0, -2.684, [1, .915, 1.018], halfPi);
-      prop('counter', 1.22, 0, -1.205, [.705, .869, .942], halfPi);
-      prop('stove', 5.265, 0, -4.37, 1.022);
+    const yaw = portrait ? halfPi : 0;
+    const model = typeof furniture.kitchen === 'function' ? furniture.kitchen : undefined;
+    prop('fridge', 1.351, 0, -4.238, 1.065, yaw, root, furniture.fridge);
+    prop('kitchenSink', portrait ? 1.22 : 2.879, 0, portrait ? -2.684 : -4.368,
+      [1, .915, 1.018], yaw, root, model);
+    prop('counter', portrait ? 1.22 : 4.716, 0, portrait ? -1.165 : -4.38,
+      [portrait ? .627 : .973, .869, .942], yaw, root, model);
+    if (model) {
+      prop('wallCabinets', 5.167, 1.682, -4.616, 1, 0, root, model);
     } else {
-      prop('fridge', 1.351, 0, -4.238, 1.065);
-      prop('kitchenSink', 2.879, 0, -4.368, [1, .915, 1.018]);
-      prop('counter', 4.716, 0, -4.38, [.973, .869, .942]);
-      prop('stove', 6.161, 0, -4.37, 1.022);
-    }
-    for (let i = 0; i < 3; i++) {
-      const x = 4.293 + i * .874;
-      box(root, fern, x, 2.089, -4.616, .87, .815, .449, .031);
-      box(root, sage, x, 2.082, -4.36, .823, .752, .077, .028);
-      box(root, cream, x, 1.846, -4.289, .275, .043, .062, .012);
+      for (let i = 0; i < 3; i++) {
+        const x = 4.293 + i * .874;
+        box(root, fern, x, 2.089, -4.616, .87, .815, .449, .031);
+        box(root, sage, x, 2.082, -4.36, .823, .752, .077, .028);
+        box(root, cream, x, 1.846, -4.289, .275, .043, .062, .012);
+      }
     }
     // Two places on a freestanding cooking island.
     const island = root.children.length;
-    box(root, walnut, 3.121, .372, -1.94, 3.096, .735, .849, .048);
-    box(root, pine, 3.121, .741, -1.94, 3.253, .102, .973, .042);
-    for (let i = 0; i < 4; i++) {
-      const x = 1.988 + i * .755;
-      box(root, sage, x, .418, -1.502, .723, .562, .074, .019);
-      box(root, cream, x, .585, -1.449, .295, .046, .069, .019);
+    if (model) {
+      prop('island', 3.121, 0, -1.94, 1, 0, root, model);
+    } else {
+      box(root, walnut, 3.121, .372, -1.94, 3.096, .735, .849, .048);
+      box(root, pine, 3.121, .741, -1.94, 3.253, .102, .973, .042);
+      for (let i = 0; i < 4; i++) {
+        const x = 1.988 + i * .755;
+        box(root, sage, x, .418, -1.502, .723, .562, .074, .019);
+        box(root, cream, x, .585, -1.449, .295, .046, .069, .019);
+      }
     }
     for (const side of sides) {
       const x = 3.121 + side * .708;
@@ -448,13 +454,15 @@ export function buildHome(portrait = false, decor = {}) {
     styling.frame(root,-5.27,2.119,.059);
     rug(-6.13, 2.706, 4.323, 3.584, 0xb18ca7);
     prop('lamp', -8.303, 0, 1.027, 1.084);
-    for (const side of sides) {
-      const seat = group(root, -6.213 + side * .924, 0, 2.189, -side * .37);
-      effects.contact(seat.position.x,2.246,3.066,2.95);
-      const color = side < 0 ? 0xe07e69 : 0xe69a3c;
+    for (const {id,seat:[x,z,yaw],colors} of readingChairs) {
+      const seat = group(root, x, 0, z, yaw);
+      seat.name = id;
+      effects.contact(x,2.246,3.066,2.95);
+      const choice = furniture[id];
+      const [color,cushion] = colors[choice === 1 || choice === 2 ? choice : 0];
       oval(seat, color, 0, .292, -.089, .777, .321, .768);
       oval(seat, color, 0, .632, -.395, .661, .605, .393);
-      oval(seat, side < 0 ? 0xffad97 : 0xffca69, 0, .487, .119, .57, .122, .549);
+      oval(seat, cushion, 0, .487, .119, .57, .122, .549);
       for (const s of sides) oval(seat, color,s*.585,.522,-.008,.188,.244,.505).rotation.x=.102;
     }
     effects.contact(-6.214,3.381,1.93,1.58);
@@ -465,12 +473,13 @@ export function buildHome(portrait = false, decor = {}) {
   }
 
   const basket = new THREE.Vector3(-1.95,.222,2.19);
+  const loungePlant = portrait ? [-2.67,-.028] : [-2.99,.249];
   function lounge() {
-    prop('plant', -2.99, 0, .249, 1.09);
+    prop('plant', loungePlant[0], 0, loungePlant[1], 1.09, 0, root, furniture.plant);
     prop('lamp', portrait ? 1.397 : 1.682, 0, .531, .942);
     rug(-.54, 2.598, portrait ? 4.535 : 5.053, 3.854, 0x318f86, true);
     for (const s of sides) effects.contact(-.54+s*.847,1.18,3.95,2.58,true);
-    prop('sofa', -.54, 0, 1.04, [1.482, .786, 1.224]);
+    prop('sofa', -.54, 0, 1.04, [1.482, .786, 1.224], 0, root, furniture.sofa);
     // Wicker nap basket, located in the same coordinates as the sleeping cat.
     effects.contact(basket.x,basket.z,2.39,1.69,true);
     oval(root,0xb16c41,basket.x,.114,basket.z,.68,.095,.423);
@@ -497,9 +506,6 @@ export function buildHome(portrait = false, decor = {}) {
     box(root, pine, -.54, .36, 4.478, 3.153, .104, .596, .025);
     const tv = prop('tv', -.54, .412, 4.524, .841, Math.PI);
     effects.television(tv);
-    prop('plant', -1.809, .412, 4.414, .487);
-    prop('books', .726, .412, 4.431, .742);
-    prop('plant', portrait ? -2.455 : 2.176, 0, 4.161, .848);
   }
 
   function studio() {
@@ -543,7 +549,6 @@ export function buildHome(portrait = false, decor = {}) {
       part(hood,new THREE.CylinderGeometry(.086,.182,.177,14),side<0?rose:sage,0,0,0);
       cylinder(hood, cream, 0, -.092, 0, .185, .026);
       effects.workstation(desk, hood, sticker, side);
-      prop('books', -.781 * side, .759, .982, .668, .124, desk);
       cylinder(desk,side<0?rose:sky,-.79*side,.874,.551,.082,.236);
       for(let i=0;i<3;i++) {
         const pencil=cylinder(desk,[gold,coral,fern][i],-.79*side+.041*(i-1),1.052,.551,.015,.293);
@@ -581,7 +586,7 @@ export function buildHome(portrait = false, decor = {}) {
     { id: 'dining', name: 'Bàn ăn', at: [6.926, 1.984, -2.767],
       seats: [[6.286, -3.025, .088], [7.566, -3.025, -.088]] },
     { id: 'books', name: 'Góc đọc sách', at: [-6.213, 1.979, 2.189],
-      seats: [[-7.137, 2.189, .37], [-5.289, 2.189, -.37]] },
+      seats: readingChairs.map(({seat}) => [...seat]) },
     { id: 'sofa', name: 'Phòng khách', at: [-.54, 2.08, 1.1],
       seats: [[-1.25, 1.38, .18], [.17, 1.38, -.18]] },
     { id: 'desk', name: 'Bàn làm việc', at: [5.807, 1.438, 1.185],
@@ -694,5 +699,17 @@ export function buildHome(portrait = false, decor = {}) {
   }
   styling.setDecor(decor);
   const tvPoint = layout.point('sofa', new THREE.Vector3(-.54,.45,4.86)).toArray();
-  return { root, spots, cofi, update, tvPoint, setDecor:styling.setDecor };
+  // Marker anchors share room transforms with their models. The fridge stays
+  // in its corner even when the island turns towards a portrait camera.
+  const furnitureSpots = [
+    { id:'fridge', at:[1.351,1.12,-4.238] },
+    { id:'kitchen', at:layout.point('kitchen',new THREE.Vector3(3.121,.73,-1.94)).toArray() },
+    { id:'bed', at:layout.point('bed',new THREE.Vector3(-6.15,.56,-3.425)).toArray() },
+    { id:'sofa', at:layout.point('sofa',new THREE.Vector3(-.54,.69,1.04)).toArray() },
+    { id:'plant', at:layout.point('sofa',new THREE.Vector3(loungePlant[0],.97,loungePlant[1])).toArray() },
+    ...readingChairs.map(({id,seat:[x,z]}) => ({
+      id, at:layout.point('books', new THREE.Vector3(x,.62,z)).toArray()
+    }))
+  ];
+  return { root, spots, furnitureSpots, cofi, update, tvPoint, setDecor:styling.setDecor };
 }

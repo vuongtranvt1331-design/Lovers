@@ -245,6 +245,25 @@ export function createWorld(canvas) {
 
   const zones = new Map();
   let decor = {};
+  let furniture = {}, editInsets = null;
+  // A batched room owns its GPU buffers. Evict just the floor plans whose
+  // furniture changed, including a second orientation built on rotation.
+  function setFurniture(next) {
+    const resources = new Set();
+    for (const [key, built] of zones) {
+      if (!built.furnitureSpots?.some(({id}) => furniture[id] !== next[id])) continue;
+      zones.delete(key);
+      built.root.removeFromParent();
+      built.root.traverse(node => {
+        if (!node.isMesh) return;
+        resources.add(node.geometry);
+        resources.add(node.material);
+        if (node.name === 'memoryPrint' && node.material.map) resources.add(node.material.map);
+      });
+    }
+    furniture = next;
+    for (const item of resources) item.dispose?.();
+  }
   const messages = { ppa: 0, tbv: 0 };
   let petUntil = 0;
   function setDecor(next) {
@@ -294,9 +313,16 @@ export function createWorld(canvas) {
     } else if (place === 'home' && width > 1024) {
       frameWidth = Math.max(20.1, (10.55 * width) / height);
     } else frameWidth = Math.max(21.9, (11.1 * width) / height);
+    // Centre the cutaway between the two editing toolbars, even on 320px phones.
+    if (editInsets) {
+      const roomHeight = vertical ? 18.4 : 11.6;
+      const available = Math.max(height * .36, height - editInsets.top - editInsets.bottom);
+      frameWidth = Math.max(frameWidth, vertical ? 12.45 : 20.8, roomHeight * width / available);
+    }
     const w = frameWidth / zoom;
     const h = (w * height) / width;
-    Object.assign(camera, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
+    const offset = editInsets ? (editInsets.top - editInsets.bottom) * w / (2 * width) : 0;
+    Object.assign(camera, { left: -w / 2, right: w / 2, top: h / 2 + offset, bottom: -h / 2 + offset });
     center.set(focusX, 0.99, focusZ);
     let roll = 0;
     if (vertical && place !== 'garden') {
@@ -364,7 +390,8 @@ export function createWorld(canvas) {
     const portrait = height > width && zone !== 'garden';
     const key = portrait ? zone + '-portrait' : zone;
     if (!zones.has(key)) {
-      const built = zone === 'home' ? buildHome(portrait, decor) : builders[zone](portrait);
+      const built = zone === 'home' ? buildHome(portrait, decor, furniture)
+        : zone === 'school' ? buildWork(portrait, furniture) : builders[zone](portrait);
       if (built.scooter) {
         const bike = built.scooter;
         bike.removeFromParent();
@@ -634,6 +661,16 @@ export function createWorld(canvas) {
   return {
     open,
     setDecor,
+    setFurniture,
+    furnitureSpots: () => area?.furnitureSpots || [],
+    cameraState: () => ({zoom,focusX,focusZ,following,autoLocated,portrait:height>width}),
+    editCamera(insets, saved) {
+      editInsets = insets;
+      if (saved && saved.portrait === (height>width)) {
+        ({zoom,focusX,focusZ,following,autoLocated} = saved);
+        aim();
+      } else reset();
+    },
     received(id) { messages[id] = performance.now() + 2400; },
     pet() {
       area?.cofi?.userData.pet?.();

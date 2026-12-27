@@ -233,13 +233,15 @@ export function makeWeldingBench(portrait) {
   return {root,spot,update};
 }
 
-export function buildWork(portrait = false) {
-  const {root, box, rounded, disk, rod, ball, plant, bookPile, legSet, seat, sofa} = workshop();
+export function buildWork(portrait = false, furniture = {}) {
+  const parts = workshop();
+  const {root, box, rounded, disk, rod, ball, plant, bookPile, legSet, seat, sofa} = parts;
   const layout = roomLayout(root, portrait);
   const sea = 0x437d80, mint = 0x8cd0be, paper = 0xfffef6;
   const stations = [], meetingBars = [];
-  // The desk lamp and blue monitor reflection belong to one fixed seat.
-  function workstation(x, user) {
+  // All styles share the same model-space input, monitor and drawing anchors.
+  const kit = { ...parts, mug, notebook, chalk, litSurface, CylinderGeometry: THREE.CylinderGeometry };
+  function classicLamp(x) {
     const dx = x - .97, lx = x - .69;
     disk(ink, dx, .814, -1.815, .169, .054);
     rod(ink, [dx,.841,-1.815], [dx-.055,1.434,-1.815], .032);
@@ -252,6 +254,9 @@ export function buildWork(portrait = false) {
     shade.castShadow = true;
     root.add(shade);
     disk(cream, lx, 1.346, -1.96, .208, .032);
+  }
+  function workstation(x, user) {
+    const lx = x - .69;
     const lamp = glow(root, 0xffb538, lx, 1.473, -1.808, 1.32, 1.32, .82);
     const pool = glow(root, 0xffc760, lx, .795, -1.987, 1.52, 1.14, .72, true);
     const edge = litSurface(box(sky, x, 1.398, -1.719, .924, .029, .064), 0x90f6ff);
@@ -373,49 +378,53 @@ export function buildWork(portrait = false) {
 
   // A chalkboard with a hand-drawn solar system, geometry and arithmetic examples.
   const classroom = root.children.length;
-  box(walnut, -5.437, 1.718, -4.759, 4.952, 2.203, .145);
-  box(0x28554e, -5.437, 1.718, -4.662, 4.772, 2.016, .073);
-  box(honey, -5.437, .694, -4.579, 4.996, .127, .339);
-  // A row of colour-coded class pennants and a brass school bell.
-  for(let i=0;i<11;i++){
-    const x=-7.516+i*.412;
-    rod(walnut,[x-.206,2.995,-4.74],[x+.206,2.995,-4.74],.017);
-    box(books[i%6],x,2.946,-4.662,.218,.218,.034).rotation.z=Math.PI/4;
-  }
-  disk(gold,-8.446,2.108,-4.522,.213,.337);
-  disk(honey,-8.446,1.947,-4.522,.263,.087);
-  ball(walnut,-8.446,1.866,-4.522,.072,.093,.072);
-  for (const [x, color] of [[-6.754, pink], [-6.355, porcelain], [-6.024, gold]]) {
-    box(color, x, .791, -4.489, .226, .058, .065);
-  }
-  box(0x375568, -4.024, .805, -4.506, .391, .126, .153);
   function chalk(points, color = cream, r = .023) {
     for (let i = 1; i < points.length; i++) rod(color, [...points[i - 1], -4.602], [...points[i], -4.602], r);
   }
-  function chalkCircle(x, y, radius, color) {
-    const points = Array.from({length: 17}, (_, i) => [x + radius * Math.cos(i * tau / 16), y + radius * Math.sin(i * tau / 16)]);
-    chalk(points, color, .019);
+  function classicBoard() {
+    box(walnut, -5.437, 1.718, -4.759, 4.952, 2.203, .145);
+    box(0x28554e, -5.437, 1.718, -4.662, 4.772, 2.016, .073);
+    box(honey, -5.437, .694, -4.579, 4.996, .127, .339);
+    // A row of colour-coded class pennants and a brass school bell.
+    for(let i=0;i<11;i++){
+      const x=-7.516+i*.412;
+      rod(walnut,[x-.206,2.995,-4.74],[x+.206,2.995,-4.74],.017);
+      box(books[i%6],x,2.946,-4.662,.218,.218,.034).rotation.z=Math.PI/4;
+    }
+    disk(gold,-8.446,2.108,-4.522,.213,.337);
+    disk(honey,-8.446,1.947,-4.522,.263,.087);
+    ball(walnut,-8.446,1.866,-4.522,.072,.093,.072);
+    for (const [x, color] of [[-6.754, pink], [-6.355, porcelain], [-6.024, gold]]) {
+      box(color, x, .791, -4.489, .226, .058, .065);
+    }
+    box(0x375568, -4.024, .805, -4.506, .391, .126, .153);
+    function chalkCircle(x, y, radius, color) {
+      const points = Array.from({length: 17}, (_, i) => [x + radius * Math.cos(i * tau / 16), y + radius * Math.sin(i * tau / 16)]);
+      chalk(points, color, .019);
+    }
+    chalkCircle(-7.169, 2.179, .184, gold);
+    for (let i = 0; i < 8; i++) {
+      const point = radius => [-7.169 + radius * Math.cos(i * tau / 8), 2.179 + radius * Math.sin(i * tau / 8)];
+      chalk([point(.256), point(.348)], gold, .021);
+    }
+    chalk([[-7.573, 1.047], [-6.207, 1.047], [-6.896, 1.784], [-7.573, 1.047]], sky);
+    chalk([[-6.896, 1.784], [-6.896, 1.047]], sky, .014);
   }
-  chalkCircle(-7.169, 2.179, .184, gold);
-  for (let i = 0; i < 8; i++) {
-    const point = radius => [-7.169 + radius * Math.cos(i * tau / 8), 2.179 + radius * Math.sin(i * tau / 8)];
-    chalk([point(.256), point(.348)], gold, .021);
-  }
-  chalk([[-7.573, 1.047], [-6.207, 1.047], [-6.896, 1.784], [-7.573, 1.047]], sky);
-  chalk([[-6.896, 1.784], [-6.896, 1.047]], sky, .014);
-  chalk([[-6.19, 2.35], [-5.98, 2.461], [-5.98, 1.917]]);
-  chalk([[-5.637, 2.161], [-5.245, 2.161]], pink);
-  chalk([[-5.439, 2.351], [-5.439, 1.973]], pink);
-  chalk([[-4.997, 2.35], [-4.787, 2.461], [-4.787, 1.917]]);
-  for (const y of [2.069, 2.254]) chalk([[-4.493, y], [-4.094, y]], pink);
+  const palette = (furniture.board ? furniture.board(kit) : classicBoard())
+    ?? { ink:cream, accent:pink, beam:0xffcc71, graph:gold, glow:0xffb440 };
+  chalk([[-6.19, 2.35], [-5.98, 2.461], [-5.98, 1.917]], palette.ink);
+  chalk([[-5.637, 2.161], [-5.245, 2.161]], palette.accent);
+  chalk([[-5.439, 2.351], [-5.439, 1.973]], palette.accent);
+  chalk([[-4.997, 2.35], [-4.787, 2.461], [-4.787, 1.917]], palette.ink);
+  for (const y of [2.069, 2.254]) chalk([[-4.493, y], [-4.094, y]], palette.accent);
   const answerStart = root.children.length;
-  chalk([[-3.855, 2.382], [-3.675, 2.482], [-3.462, 2.39], [-3.462, 2.262], [-3.861, 1.912], [-3.422, 1.912]]);
+  chalk([[-3.855, 2.382], [-3.675, 2.482], [-3.462, 2.39], [-3.462, 2.262], [-3.861, 1.912], [-3.422, 1.912]], palette.ink);
   const answer = root.children.slice(answerStart).map(live);
-  chalk([[-5.901, 1.674], [-5.901, 1.026], [-3.485, 1.026]], cream);
+  chalk([[-5.901, 1.674], [-5.901, 1.026], [-3.485, 1.026]], palette.ink);
   const graph = [[-5.825, 1.143], [-5.169, 1.52], [-4.73, 1.276], [-4.205, 1.398], [-3.729, 1.735]];
-  chalk(graph, gold);
-  const underline = litSurface(box(cream,-6.2,1.83,-4.574,1,.056,.028),0xffcc71);
-  const chalkTip = glow(root,0xffb440,-6.2,1.83,-4.559,.55,.55,1.5);
+  chalk(graph, palette.graph ?? palette.beam);
+  const underline = litSurface(box(cream,-6.2,1.83,-4.574,1,.056,.028),palette.beam);
+  const chalkTip = glow(root,palette.glow ?? palette.beam,-6.2,1.83,-4.559,.55,.55,1.5);
   const chalkStick = litSurface(box(paper,-6.2,1.83,-4.518,.179,.075,.075),0xfff1c1);
   chalkStick.rotation.z = .67;
   underline.visible = chalkTip.visible = chalkStick.visible = false;
@@ -566,7 +575,7 @@ export function buildWork(portrait = false) {
   plant(3.012, 0, -4.068, 1.306, 0xf6c15e);
   plant(8.303, 0, -4.019, 1.255, 0xe0845e);
   const desks = root.children.length;
-  for (const [x,user] of [[4.419,'ppa'], [6.965,'tbv']]) {
+  function classicDesk(x, user) {
     seat(x, -2.914, sea);
     table(x, -2.081, 2.411, 1.066, 0xffde9f);
     box(ink, x, .815, -1.774, .491, .061, .299);
@@ -585,13 +594,18 @@ export function buildWork(portrait = false) {
       box(user==='ppa'?pink:sky,dx+.159,.834+i*.047,-2.515,.073,.014,.087);
     }
     rod(0xd35e53,[x-.838,.948,-2.416],[x-.536,.948,-2.264],.022);
-    workstation(x,user);
+    classicLamp(x);
     plant(x + .871, .793, -1.882, .564, cream);
     box(oak, x + .847, .383, -2.094, .504, .703, .852);
     for (const h of [.216, .515]) {
       box(0xf9d394, x + .847, h, -1.658, .462, .268, .035);
       box(walnut, x + .847, h + .026, -1.623, .16, .035, .033);
     }
+  }
+  for (const [x,user] of [[4.419,'ppa'], [6.965,'tbv']]) {
+    if (furniture.desks) furniture.desks(kit,x,user);
+    else classicDesk(x,user);
+    workstation(x,user);
   }
   layout.turn('desks', desks, 5.692, -2.081, 5.849, -2.327, .94);
   // Copier by the staff room entrance. The tray extends as the first sheet prints.
@@ -654,15 +668,18 @@ export function buildWork(portrait = false) {
   // Meeting table and a whiteboard with magnets and coloured bars.
   rug(5.748, 2.727, 5.567, portrait ? 4.245 : 3.782, 0x5a92a4, 0xbbe4d3);
   const meeting = root.children.length;
-  table(5.782, 2.822, 4.392, 1.448, honey);
-  for (const x of [4.692, 6.847]) {
-    seat(x, 1.739, 0x37796e);
-    seat(x, 3.928, 0x489d88, -1);
-    notebook(x, .813, 2.504, jade);
-    notebook(x, .813, 3.165, pink);
-    mug(x + .485, .795, 2.594, porcelain);
+  function classicMeeting() {
+    table(5.782, 2.822, 4.392, 1.448, honey);
+    for (const x of [4.692, 6.847]) {
+      seat(x, 1.739, 0x37796e);
+      seat(x, 3.928, 0x489d88, -1);
+      notebook(x, .813, 2.504, jade);
+      notebook(x, .813, 3.165, pink);
+      mug(x + .485, .795, 2.594, porcelain);
+    }
+    plant(5.764, .788, 2.799, .716, cream);
   }
-  plant(5.764, .788, 2.799, .716, cream);
+  const projection = furniture.meeting ? furniture.meeting(kit) : classicMeeting();
   for (const x of [4.334, 7.173]) box(ink, x, 1.01, .272, .085, 1.789, .114);
   box(sea, 5.753, 1.624, .272, 3.674, 1.477, .137);
   box(paper, 5.753, 1.624, .344, 3.464, 1.309, .043);
@@ -688,9 +705,18 @@ export function buildWork(portrait = false) {
     ball(honey,x,1.763,4.341,.069,.073,.069);
     glow(root,0xffb43a,x,1.519,4.401,1.4,1.5,.53);
   }
+  // A furniture marker follows the actual object through roomLayout.turn.
+  function marker(id, room, x, y, z) {
+    return {id, at:layout.point(room, new THREE.Vector3(x,y,z)).toArray()};
+  }
   let clockSecond;
   return {
     root,
+    furnitureSpots: [
+      marker('board', 'classroom', -5.437, 1.718, -4.62),
+      marker('desks', 'desks', 5.692, .979, -2.081),
+      marker('meeting', 'meeting', 5.782, .8, 2.822)
+    ],
     spots: layout.seats([
       {id:'classroom', name:'Lớp học', at:[-5.398, 1.006, -3.103], seats:[[-6.181, -2.904, .194], [-4.598, -2.904, -.194]]},
       {id:'library', name:'Thư viện', at:[.282, .979, -2.369], seats:[[-.364, -2.372, .149], [.936, -2.372, -.149]]},
@@ -737,6 +763,7 @@ export function buildWork(portrait = false) {
         chalkStick.position.y = 1.896+.022*Math.sin(34*t);
       }
       const presenting = activeAt(players,'meeting');
+      if (typeof projection === 'function') projection(t, presenting);
       meetingBars.forEach(({bar,height},i)=>{
         bar.scale.y = presenting ? .59 + .36*Math.sin(t*2.14+i*1.17) : height;
         bar.position.y = 1.134 + bar.scale.y/2;

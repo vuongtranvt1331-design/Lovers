@@ -10,7 +10,7 @@ const blue = 0x3578E2, cobalt = 0x254C9D, sky = 0x7FCFF5, glass = 0x306182, plum
 const oak = 0xC68050, birch = 0xEEB577, wood = 0x91583D, maple = 0xDB9961, cocoa = 0x673D30;
 const P = Math.PI, H = P/2, both = [-1, 1];
 
-export function makeProp(id) {
+export function makeProp(id, model) {
   const group = new THREE.Group();
   group.name = id;
   const materials = new Map();
@@ -92,6 +92,12 @@ export function makeProp(id) {
       shapes(c,x+.065*Math.sin(a),y+.046*Math.cos(a),z-.046*Math.cos(a),.064,.061,.056);
     }
     shapes(orange,x,y+.023,z+.032,.053,.051,.055);
+  }
+  // Optional home styles receive the same geometry tools as the original props.
+  // Authored pivots line up across styles, including the kitchen's separate units.
+  if (typeof model === 'function') {
+    model({id,b,cyl,oval,ring,rod,pipe,throwPillow,feet,tap,fabric});
+    return group;
   }
   switch(id) {
 
@@ -272,20 +278,6 @@ export function makeProp(id) {
       cyl(gold,0,.68,.093,.08,.109,.08,H);
       break;
     }
-    case 'stove':{
-      b(navy,0,.507,0,1.016,1.014,.854,.047);
-      b(steel,0,.977,0,1.046,.099,.885,.034);
-      b(silver,0,.442,.427,.91,.716,.082,.037);
-      b(glass,0,.405,.471,.761,.454,.035,.017);
-      b(ink,0,.725,.51,.743,.056,.084,.026);
-      for(const x of both)for(const z of both){
-        cyl(ink,x*.229,1.032,z*.196,.166,.038);
-        cyl(steel,x*.229,1.049,z*.196,.098,.031);
-      }
-      for(let i=0;i<4;i++)cyl(i?ice:coral,-.344+.229*i,.895,.442,.054,.072,.054,H);
-      break;
-    }
-
     case 'mailbox':{
       b(wood,0,.536,0,.151,1.072,.136,.021);
       b(oak,0,1.04,0,.586,.084,.856,.02);
