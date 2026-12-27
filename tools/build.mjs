@@ -86,8 +86,7 @@ for (const name of readdirSync('app')) {
 }
 if (process.argv.includes('--zip')) {
   // Keep the offline launcher and all distribution notices in the runnable ZIP.
-  for (const name of ['Mo-Pocket-Space.bat','game/THREE-LICENSE.txt','game/NUNITO-OFL.txt','tools/FFLATE-LICENSE.txt',
-    'assets/audio/garden-loop.mp3'])
+  for (const name of ['Mo-Pocket-Space.bat','game/THREE-LICENSE.txt','game/NUNITO-OFL.txt','tools/FFLATE-LICENSE.txt'])
     files[name] = readFileSync(name);
   const zip = zipSync(Object.fromEntries(Object.entries(files).map(([path,bytes])=>
     ['Pocket-Space/'+path,[bytes,{level:/\.(bin|woff2|png)$/.test(path)?0:9}]])));

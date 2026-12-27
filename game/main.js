@@ -119,7 +119,6 @@ function portrait(id) {
 }
 function updateAmbience() {
   AudioEngine.setCicadas(effects && scorching(weather) && !document.hidden && !modal.open && !notebook.open && !editor?.active);
-  AudioEngine.setGardenMusic(zone === 'garden' && !document.hidden);
 }
 function showMenu(title, kind) {
   modal.querySelector('.return-pause')?.remove();
