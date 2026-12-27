@@ -39,6 +39,8 @@ let profile = getProfile(),
   menu = '',
   toastTimer;
 let lastTick = 0,
+  sceneDirty = false,
+  pendingVisit,
   lastHudSec = 0,
   lastNoteSlot = -1,
   time = 0,
@@ -48,11 +50,16 @@ let lastTick = 0,
 const clockFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
 function setDockHidden(hidden) {
   clearTimeout(dockTimer);
+  if (hidden && pendingVisit) {
+    pendingVisit = null;
+    highlightZone(zone);
+    schedule();
+  }
   el('world').classList.toggle('dock-hidden', hidden || modal.open || notebook.open);
 }
 function showDockSoon() {
   clearTimeout(dockTimer);
-  dockTimer = setTimeout(() => setDockHidden(false), 450);
+  dockTimer = setTimeout(() => setDockHidden(false), 90);
 }
 let chat, atmosphere, editor,
   tree,
@@ -265,6 +272,9 @@ function pause() {
   switcher.insertAdjacentHTML('beforeend', icon('swap'));
   modal.querySelector('header').prepend(switcher);
 
+  const controls = document.createElement('div');
+  controls.className = 'pause-controls';
+  choices.append(controls);
   const soundRow = document.createElement('div');
   soundRow.className = 'sound-row';
   const audio = document.createElement('div');
@@ -272,7 +282,7 @@ function pause() {
   audio.innerHTML =
     '<div class="volume-fill"></div><input id="volume" type="range" min="0" max="100" step="1" aria-label="Âm lượng">';
   soundRow.append(audio);
-  choices.append(soundRow);
+  controls.append(soundRow);
   const level = el('volume');
   function showLevel() {
     const gain = sound ? volume : 0;
@@ -337,7 +347,7 @@ function pause() {
   updateConnectionIndicator(conn);
   const settings = document.createElement('div');
   settings.className = 'pause-settings';
-  choices.append(settings);
+  controls.append(settings);
   function toggle(id, title, enabled, apply) {
     const control = button(title, () => {
       if (apply(!enabled) === false) return;
@@ -393,7 +403,7 @@ function pause() {
   const actions = document.createElement('div');
   actions.className = 'pause-actions';
   actions.append(conn,resume);
-  choices.append(actions);
+  controls.append(actions);
 
   const row = document.createElement('div');
   row.className = 'studio-row';
@@ -406,15 +416,14 @@ function pause() {
     control.innerHTML = miniature(image) + name;
     row.append(control);
   }
-  choices.append(row);
+  controls.append(row);
   const footer = document.createElement('footer');
   footer.className = 'pause-footer';
   const release = document.querySelector('meta[name="pocket-version"]')?.content
     || document.querySelector('meta[name="pocket-release"]')?.content || 'dev';
   const ver = document.createElement('small');
   ver.className = 'pause-version';
-  ver.textContent = release.split(' · ')[0];
-  ver.title = release;
+  ver.textContent = 'Phiên bản · ' + release;
   footer.append(ver);
   choices.append(footer);
 }
@@ -773,15 +782,61 @@ function changed() {
     if (menu === 'chat') drawLabels();
   }
 }
+function highlightZone(key) {
+  for (const tab of el('zones').querySelectorAll('[data-zone]')) {
+    const pressed = String(tab.dataset.zone === key);
+    if (tab.getAttribute('aria-pressed') !== pressed) tab.setAttribute('aria-pressed', pressed);
+  }
+}
+function visitFromDock(key) {
+  play();
+  if (view.isPrepared(key)) return switchZone(key);
+  highlightZone(key);
+  // On a cold visit let the highlighted button paint before building geometry.
+  // Newer taps, popups and direct trips invalidate this request.
+  const visit = pendingVisit = Symbol(key);
+  requestAnimationFrame(() => setTimeout(() => {
+    if (pendingVisit !== visit) return;
+    switchZone(key);
+  }, 0));
+}
+// Prepare one detached room at a time. Reuse the selected furniture and never
+// fetch unselected designs, change a player's location or block the startup gate.
+function warmDestinations() {
+  const queue = Object.keys(zones);
+  function next() {
+    if (!queue.length) return;
+    if (document.hidden) {
+      document.addEventListener('visibilitychange', next, { once: true });
+      return;
+    }
+    const paused = document.querySelector('dialog[open]');
+    if (paused) {
+      paused.addEventListener('close', next, { once: true });
+      return;
+    }
+    const idle = () => {
+      if (!document.hidden && !pendingVisit && !pointers.size && !editor.active && !modal.open && !notebook.open) {
+        while (queue.length && view.isPrepared(queue[0])) queue.shift();
+        const key = queue.shift();
+        if (key) view.prepare(key);
+      }
+      if (queue.length) setTimeout(next, started ? 350 : 0);
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(idle, { timeout: 1200 });
+    else setTimeout(idle, started ? 120 : 0);
+  }
+  next();
+}
 function switchZone(key,force=false) {
+  pendingVisit = null;
+  highlightZone(key);
   if (zone !== key || force) {
+    spots = view.open(key);
     zone = key;
-    spots = view.open(zone);
     areas = activityAreas(zone, spots);
     tree.setActive(zone === 'garden');
     updateAmbience();
-    for (const b of el('zones').querySelectorAll('[data-zone]'))
-      b.setAttribute('aria-pressed', b.dataset.zone === zone);
     markers.clear();
     for (const [i, s] of areas.entries()) {
       const marker = button(
@@ -798,8 +853,8 @@ function switchZone(key,force=false) {
       markers.set(s.id, marker);
     }
     el('markers').replaceChildren(...markers.values(), ...hitAreas.values(), ...labels.values(), ...hearts.values(), catTarget);
-    if (!reduced.matches && !editor.active) canvas.animate([{ opacity: 0.93 }, { opacity: 1 }], { duration: 200 });
-  } else view.reset();
+  } else if (!view.atOverview) view.reset();
+  sceneDirty = true;
   changed();
   schedule();
 }
@@ -891,13 +946,15 @@ function drawLabels() {
 function frame(now) {
   request = 0;
   if (document.hidden || notebook.open) return;
+  if (pendingVisit) return;
   if (editor.active) {
     editor.reposition();
     view.frame(time,players);
     return;
   }
-  if (now - lastTick >= 1000 / 40) {
-    time += Math.min((now - lastTick) / 1000, 0.1);
+  if (sceneDirty || now - lastTick >= 1000 / 40) {
+    sceneDirty = false;
+    time += Math.max(0, Math.min((now - lastTick) / 1000, 0.1));
     lastTick = now;
     view.frame(time, players);
     atmosphere.draw(now, effects ? weather : {}, zone, view.project);
@@ -948,13 +1005,13 @@ function bindInput() {
   };
   canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
     pointers.delete(e.pointerId);
-    if (!pointers.size) showDockSoon();
+    if (!pointers.size) setDockHidden(false);
   };
   canvas.onpointerup = (e) => {
     const p = pointers.get(e.pointerId);
     pointers.delete(e.pointerId);
     if (p?.drag) {
-      if (!pointers.size) showDockSoon();
+      if (!pointers.size) setDockHidden(false);
       return;
     }
     if (!p) return;
@@ -1009,14 +1066,24 @@ function setup() {
     if (element.ariaLabel) element.title = element.ariaLabel;
   }
   for (const [key, title] of Object.entries(zones)) {
-    const tab = button(title, () => {
-      switchZone(key);
-      play();
-    });
+    const tab = button(title, () => visitFromDock(key));
     tab.dataset.zone = key;
     tab.innerHTML = icon(key) + '<span>' + title + '</span><b class="presence" hidden></b>';
     el('zones').insertBefore(tab, el('notesOpen'));
   }
+  // Include the padding between and around the painted keys in the tap area.
+  const dock = el('zones');
+  dock.addEventListener('click', e => {
+    if (e.target !== dock) return;
+    for (const tab of dock.children) {
+      const edge = tab.getBoundingClientRect().right;
+      const next = tab.nextElementSibling;
+      if (!next || e.clientX < (edge + next.getBoundingClientRect().left) / 2) {
+        tab.click();
+        break;
+      }
+    }
+  });
   for (const id of profiles) {
     const tag = button(id.toUpperCase(), () => {
       if (busy) return;
@@ -1083,9 +1150,15 @@ function setup() {
   document.addEventListener('pointerdown', unlockSound);
   document.addEventListener('keydown', unlockSound);
   bindInput();
+  let width = canvas.clientWidth, height = canvas.clientHeight, density = devicePixelRatio;
   function resizeWorld() {
-    pointers.clear();
     if (!view || !canvas.clientWidth || !canvas.clientHeight) return;
+    if (width === canvas.clientWidth && height === canvas.clientHeight && density === devicePixelRatio) return;
+    if (pointers.size) setDockHidden(false);
+    pointers.clear();
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    density = devicePixelRatio;
     spots = view.resize();
     areas = activityAreas(zone, spots);
     if (editor.active) editor.reposition();
@@ -1143,7 +1216,9 @@ export async function boot(scene) {
       view, zone:()=>zone, visit:switchZone, dismiss, notify, play,
       redraw() { view.frame(time,players); if (!editor.active) drawLabels(); }
     });
-    [,loaded] = await Promise.all([sync,editor.load(profile)]);
+    loaded = await editor.load(profile);
+    warmDestinations();
+    await sync;
   } finally {
     clearTimeout(slow);
   }
@@ -1185,6 +1260,8 @@ export async function boot(scene) {
   el('world').removeAttribute('inert');
   el('world').removeAttribute('aria-busy');
   loading.hidden = true;
+  sceneDirty = false;
+  lastTick = performance.now();
   if (!loaded) notify('Một số mẫu chưa tải được. Đang dùng đồ mặc định.');
   void followPush();
 }

@@ -34,7 +34,7 @@ function batch(root) {
     const position = new Float32Array(count * 3),
       normal = new Float32Array(count * 3);
     const color = new Float32Array(count * 3),
-      index = new Uint32Array(indices);
+      index = count < 65536 ? new Uint16Array(indices) : new Uint32Array(indices);
     const p = new T.Vector3(),
       mat = new T.Matrix3();
     let offset = 0,
@@ -63,6 +63,7 @@ function batch(root) {
     geo.setAttribute('color', new T.BufferAttribute(color, 3));
     geo.setAttribute('normal', new T.BufferAttribute(normal, 3));
     geo.setIndex(new T.BufferAttribute(index, 1));
+    geo.computeBoundingSphere();
     const packed = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true }));
     packed.castShadow = meshes[0].castShadow;
     packed.receiveShadow = true;
@@ -384,11 +385,12 @@ export function createWorld(canvas) {
     const after = groundAt(x, y);
     move(anchor.x - after.x, anchor.z - after.z);
   }
-  function open(zone, reflow = false) {
-    if (area) world.remove(area.root);
-    const portrait = height > width && zone !== 'garden';
-    const key = portrait ? zone + '-portrait' : zone;
+  const zoneKey = zone => height > width && zone !== 'garden' ? zone + '-portrait' : zone;
+  // Preparation never changes the current scene, camera, animation, or room data.
+  function prepare(zone) {
+    const key = zoneKey(zone);
     if (!zones.has(key)) {
+      const portrait = key !== zone;
       const built = zone === 'home' ? buildHome(portrait, decor, furniture)
         : zone === 'school' ? buildWork(portrait, furniture) : builders[zone](portrait);
       if (built.scooter) {
@@ -422,9 +424,15 @@ export function createWorld(canvas) {
           if (m.isLight) m.layers.enable(1);
           else if (m.userData.dynamic) m.layers.set(1);
         });
+      lighting.prepare(zone);
       zones.set(key, built);
     }
-    area = zones.get(key);
+    return zones.get(key);
+  }
+  function open(zone, reflow = false) {
+    const next = prepare(zone);
+    if (area) world.remove(area.root);
+    area = next;
     place = zone;
     snow.update(place, snowEnabled);
     if (!reflow) drivingSince = null;
@@ -658,6 +666,9 @@ export function createWorld(canvas) {
   }
   return {
     open,
+    prepare,
+    isPrepared: zone => zones.has(zoneKey(zone)),
+    get atOverview() { return !following && zoom === 1 && !focusX && !focusZ; },
     setDecor,
     setFurniture,
     furnitureSpots: () => area?.furnitureSpots || [],

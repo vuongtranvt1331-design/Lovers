@@ -165,10 +165,15 @@ export function createLighting(world, sun, sky, fill, batch) {
     root.add(batch(fixtures), lights);
     return { root, lights };
   }
-  function open(zone) {
-    if (active) world.remove(active.root);
+  function prepare(zone) {
     if (!zones.has(zone)) zones.set(zone, build(zone));
-    active = zones.get(zone);
+    return zones.get(zone);
+  }
+  function open(zone) {
+    const next = prepare(zone);
+    if (active === next) return;
+    if (active) world.remove(active.root);
+    active = next;
     active.lights.visible = night;
     world.add(active.root);
   }
@@ -216,5 +221,5 @@ export function createLighting(world, sun, sky, fill, batch) {
     }
     return true;
   }
-  return { open, setWeather, rest };
+  return { prepare, open, setWeather, rest };
 }

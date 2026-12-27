@@ -156,8 +156,25 @@
 #panel[data-menu=pause] header { gap: .4em; padding: .68em .52em 0 .8em; border:0; background:none; }
 #panel[data-menu=pause] #panelTitle {display:none}
 #panel[data-menu=pause] #close { color:#ff9b9e }
+/* Keep the release stamp and profile switch visible on short screens. */
+#panel[data-menu=pause][open] {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+  overflow: hidden;
+}
 #panel[data-menu=pause] #choices {
-  padding: .72em .8em .12em;
+  grid-template-rows: minmax(0,1fr) auto;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+}
+.pause-controls {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: .72em .8em .56em;
   gap: .56em;
 }
 #switch { padding: .38em .7em; min-width: 0; flex:1; }
@@ -207,20 +224,30 @@
 .studio-row svg { width: 2.28em; height: 2.28em; }
 #panel[data-menu=pause] button:active { transform: scale(.975); }
 .pause-footer {
-  display: flex;
-  justify-content: center;
-  padding-bottom:.46em;
+  text-align: center;
+  padding: 0 .56em .58em;
+  line-height: 1.25;
 }
-.pause-version { font-size:.78em; font-weight: 850; opacity: .85; user-select: text; }
+.pause-version {
+  display: block;
+  font-size: max(12px, .84em);
+  font-weight: 850;
+  color: var(--milk);
+  text-shadow: var(--glass-type);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+  user-select: text;
+  -webkit-user-select: text;
+}
 #panel[data-menu=gallery] #choices { text-align: center; gap: 0; padding: 1.6em 1em; }
 .gallery-art svg { margin: 0 auto .65em; width: 4em; height: 4em; }
 #panel[data-menu=gallery] #choices p:first-of-type { font-size: 1.06em; font-weight: 950; }
 @media (max-height: 530px) and (min-width: 560px) {
   #panel[data-menu=pause] { width: min(44em, calc(var(--play-width) - 26px)); }
   #panel[data-menu=pause] header { padding-block: .45em 0; }
-  #panel[data-menu=pause] #choices {
+  .pause-controls {
     grid-template-columns: repeat(2,minmax(0,1fr));
-    grid-template-areas: "audio options" "go options" "links links" "info info";
+    grid-template-areas: "audio options" "go options" "links links";
     gap: .36em .72em;
     padding-block: .5em .35em;
   }
@@ -229,11 +256,11 @@
   .pause-actions { grid-area: go; }
   .studio-row { grid-area: links; }
   .studio-row button {min-height: 64px; flex-direction:row; gap:.55em;}
-  .pause-footer { grid-area: info; padding:0; }
+  .pause-footer { padding-bottom: .35em; }
   .pause-settings, .pause-actions, .studio-row { gap: .36em; }
 }
 @media (max-width: 365px) {
-  #panel[data-menu=pause] #choices { padding: .5em .6em 0; gap: .45em; }
+  .pause-controls { padding: .5em .6em .45em; gap: .45em; }
   #panel :is(.pause-actions,.pause-settings) > button { font-size: .88em; gap: .34em; }
 }
 

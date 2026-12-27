@@ -223,16 +223,15 @@ svg {
   gap: 0.18em;
   height: var(--dock-height);
   border-radius: 1.4em;
-  transition: opacity 0.22s ease, translate 0.22s ease;
+  transition: opacity .12s ease;
 }
 .camera-tools {
-  transition: opacity 0.22s ease, translate 0.22s ease;
+  transition: opacity .12s ease;
 }
 #world.dock-hidden #zones,
 #world.dock-hidden .camera-tools {
   opacity: 0;
   pointer-events: none;
-  translate: 0 18px;
 }
 .actor[data-compact='true'] {
   padding: 3px 8px;
@@ -241,6 +240,7 @@ svg {
 #zones button {
   gap: 0.46em;
   height: 100%;
+  min-height: 44px;
   padding: 0 0.88em;
   width: max-content;
   border-radius: 1.02em;
@@ -259,12 +259,17 @@ svg {
     inset 0 -4px 0 #df8f26,
     inset 0 2px 0 #fff1b5;
 }
-#zones button[aria-pressed='false']:hover {
-  background: #385273;
-}
 #zones button {
   position: relative;
 }
+/* The round painted face sits inside a stable, rectangular touch target. */
+#zones button::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+#zones button > :not(.presence), #zones .presence > * { pointer-events: none; }
+#world:not(.dock-hidden) #zones .presence { pointer-events: auto; }
 .presence {
   --face: clamp(24px, 2.15em, 36px);
   position: absolute;
@@ -338,11 +343,11 @@ button.tile,
 }
 button.tile:active,
 .camera-tools button:active,
-.choice:active,
-#zones button:active {
+.choice:active {
   translate: 0 2px;
 }
 #markers {
+  isolation: isolate;
   pointer-events: none;
 }
 #markers > * {
