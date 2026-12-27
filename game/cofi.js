@@ -1,19 +1,21 @@
 import * as T from 'three';
 import { part as batch } from './characters.js';
 import { cofiHead, coatBody, bell as makeBell, fur, white as cream } from './cofiModel.js';
+import { cofiLetter } from './cofiLetter.js';
+import { cofiRoutine, cofiPlaces, deliveryPlace } from './cofiRoutine.js';
 
 // Ordered waypoints through open doorways and around the coffee table.
 // Stop only in places with enough space to turn and stretch out.
 const landscapeRoute = [
-  [2.65, -.83], [2.59, .5], [2.49, 1.25], [2, 1.8],
+  [2.65, -.57], [2.59, .5], [2.49, 1.25], [2, 1.8],
   [1.43, 2.35], [1.18, 3.4], [.56, 3.67], [-1.8, 3.67],
-  [-2.64, 3.32], [-2.87, 2.05], [-3.76, 1.3], [-4.04, .22],
+  [-2.64, 3.32], [-2.87, 2.05], [-3.55, 1.54], [-4.04, .22],
   [-4.04, -1.32], [-5.57, -1.32], [-6.85, -1.32],
 ];
 const portraitRoute = [
   // The rotated computers leave a clear aisle between the TV and the studio.
   [2.45, 1.902], [2.45, 1.571], [2.45, 1.194], [2.45, .841],
-  [2.42, .566], [2.31, .289], [2, .116], [1.32, .052],
+  [2.42, .566], [2.31, .289], [2.34, -.52], [2.04, -.15],
   [1.28, -.02], [.12, .045], [-1.15, .047], [-3.94, -.013],
   [-4.04, -1.32], [-4.12, -2.72], [-4.41, -3.91],
 ];
@@ -28,6 +30,7 @@ const FLOOR_SPEED = 1.06;
 const EVADE_SPEED = 1.45;
 const URGENT_EVADE_SPEED = 1.85;
 const MIN_CLEANER_CLEARANCE = .85;
+const VISIT_SECONDS = 32;
 
 // A curled silhouette in the basket. The two batches move independently
 // so Cofi can breathe and lift her head without sliding her paws.
@@ -69,6 +72,7 @@ function minCleanerDist(x, z, cleaners) {
 
 export function createCofi(portrait = false, perches = null) {
   const route = portrait ? portraitRoute : landscapeRoute;
+  const places = cofiPlaces(portrait);
   const sofaEntry = portrait ? 10 : sofa;
   // Verified open-floor side pockets (>= 1.02u from all cleaner paths) for dead-end / 2-cleaner pinch escapes.
   const alcoves = portrait
@@ -77,7 +81,7 @@ export function createCofi(portrait = false, perches = null) {
         { wp: 0, pos: [1.35, -.83] },
         { wp: 7, pos: [-2.75, 4.32] },
       ];
-  const perchKeys = perches ? Object.keys(perches) : [];
+  const perchKeys = ['bed', 'sofa'].filter(key => perches?.[key]);
 
   const cofi = new T.Group();
   cofi.name = 'Cofi';
@@ -104,6 +108,7 @@ export function createCofi(portrait = false, perches = null) {
   bell.position.set(0,-.067,.462);
   const {head,eyes,lids,ears,whiskers} = cofiHead(chest,batch,'walk');
   head.position.set(0,.219,.302);
+  const letter = cofiLetter(head, batch);
   const paws = [];
   for (const s of [-1,1]) {
     for (const f of [-1,1]) {
@@ -139,6 +144,13 @@ export function createCofi(portrait = false, perches = null) {
   let activeAlcove = null;
   let jump = null;
   let affection = 0;
+  let routine, goal, stay = 0, visit = 0, previousA, previousB;
+  let recipient, mailUntil = 0;
+  // A short local reaction to a new chat event, never a replay of saved mail.
+  cofi.userData.deliver = id => {
+    recipient = id;
+    mailUntil = last + 23;
+  };
   cofi.userData.pet = () => {
     affection = 1.8;
     if (mode === 'floor' && at === destination && movingTo === at) pause = Math.max(2, pause);
@@ -151,6 +163,7 @@ export function createCofi(portrait = false, perches = null) {
   function freePerchIndices(key, players) {
     const perch = perches?.[key];
     if (!perch?.points?.length) return [];
+    if (key === 'foot' || key === 'cabinet') return goal?.perch === key ? [0] : [];
     const ppaHere = isAtSpot(players?.ppa, key);
     const tbvHere = isAtSpot(players?.tbv, key);
     if (ppaHere && tbvHere) return [];
@@ -315,20 +328,7 @@ export function createCofi(portrait = false, perches = null) {
     return arcSin;
   }
 
-  function chooseFloorDestination(cleaners, players) {
-    // Stick to the known-safe path. Cofi waits at the kitchen doorway or
-    // heads for a free seat beside whoever has settled down in the house.
-    if (!cleaners.length && Math.random() < .63) {
-      for (const id of ['ppa','tbv']) {
-        const player = players?.[id];
-        if (!player || (player.zone && player.zone !== 'home')) continue;
-        const target = player.spot === 'kitchen' || player.spot === 'dining'
-          ? (portrait ? 6 : 0)
-          : player.spot === 'desk' ? (portrait ? 0 : 3)
-          : perches?.[player.spot]?.entryIdx;
-        if (target !== undefined && target !== at) return target;
-      }
-    }
+  function chooseFloorDestination(cleaners) {
     let choices = stops.filter(i => i !== at);
     if (cleaners.length) {
       const safe = choices.filter(i => {
@@ -338,6 +338,11 @@ export function createCofi(portrait = false, perches = null) {
       if (safe.length) choices = safe;
     }
     return choices[Math.floor(Math.random() * choices.length)];
+  }
+
+  function face(direction, dt) {
+    const angle = direction - yaw;
+    yaw += T.MathUtils.clamp(Math.atan2(Math.sin(angle), Math.cos(angle)), -dt * 5, dt * 5);
   }
 
   function stepToward(tx, tz, speed, dt, turnRate, minCos, maxDown, cleaners, allowCloser = false) {
@@ -368,12 +373,37 @@ export function createCofi(portrait = false, perches = null) {
     return { arrived: step >= dist, stride: 1, targetYaw };
   }
 
-  function update(t, players, cleaners = []) {
+  function update(t, players, cleaners = [], weather = {}) {
     const dt = initialized ? T.MathUtils.clamp(t - last, 0, .1) : .016;
     last = t;
+    // Reset the visiting order on real activity changes, not room snapshots.
+    const a = players.ppa?.id ?? players.ppa?.action;
+    const b = players.tbv?.id ?? players.tbv?.action;
+    if (previousA !== a || previousB !== b) {
+      previousA = a;
+      previousB = b;
+      visit = t;
+    }
+    const base = cofiRoutine(players, weather, Math.floor((t - visit) / VISIT_SECONDS));
+    const carrying = recipient && t < mailUntil && base !== 'play' && !cleaners.length
+      ? deliveryPlace(players[recipient]) : null;
+    if (!carrying) recipient = null;
+    const next = carrying || base;
+    const change = next !== routine || letter.visible !== Boolean(carrying);
+    if (change) {
+      routine = next;
+      goal = places[next];
+      stay = 0;
+      letter.visible = Boolean(carrying);
+      cofi.userData.routine = carrying ? 'letter' : routine;
+      if (mode === 'floor') {
+        pause = .24;
+        lying = false;
+        destination = goal?.index ?? movingTo;
+      }
+    }
     const basket = perches?.sofa?.catBed;
-    const nap = !!(basket && isAtSpot(players.ppa,'sofa') && isAtSpot(players.tbv,'sofa') &&
-      players.ppa.action === 'relax' && players.tbv.action === 'relax');
+    const nap = !!basket && routine === 'basket';
     affection = Math.max(0, affection - dt);
     const purr = Math.sin(Math.PI * affection / 1.8);
     sleep(nap, t, purr);
@@ -386,13 +416,19 @@ export function createCofi(portrait = false, perches = null) {
       initialized = true;
       return;
     }
-    if (players?.ppa?.action === 'cofi') {
+    if (routine === 'play') {
       cofi.visible = false;
       initialized = true;
       return;
     }
     if (!initialized) {
       initialized = true;
+      // Start a short walk away on first entry. Later changes always use the
+      // doorways, including changes that arrive while Cofi is in mid-air.
+      if (goal && !cleaners.length) {
+        at = movingTo = goal.index + (goal.index < 7 ? 2 : -2);
+        cofi.position.set(route[at][0], FLOOR_Y, route[at][1]);
+      }
       // If a cleaner is already standing right on the initial random floor spawn, start at a clear stop.
       if (cleaners.length && minCleanerDist(cofi.position.x, cofi.position.z, cleaners) < 1.5) {
         const safeIdx = pickSafeLandingIdx(at, cleaners);
@@ -424,7 +460,8 @@ export function createCofi(portrait = false, perches = null) {
     let jumpArcSin = 0;
     let evading = false;
     let inAisle = false;
-    let targetYaw = yaw;
+    const restingYaw = carrying ? (portrait ? Math.PI / 2 : 0) : goal?.yaw;
+    let settling = false;
 
     if (mode === 'jumpUp' || mode === 'jumpDown') {
       jumpArcSin = advanceJump(dt, players, cleaners);
@@ -436,18 +473,19 @@ export function createCofi(portrait = false, perches = null) {
       const crowded = !free.length || perch.points.some((pt, idx) =>
         !free.includes(idx) && Math.hypot(p.x - pt.x, p.z - pt.z) < .78
       );
-      if (crowded) {
+      if (crowded || (goal && goal.perch !== activePerch)) {
         startJumpDown(cleaners);
         jumpArcSin = advanceJump(dt, players, cleaners);
+      } else if (goal && perchIdx === perchTarget) {
+        face(restingYaw, dt);
+        settling = true;
       } else {
         if (!free.includes(perchTarget)) {
           perchTarget = free[0];
           lying = false;
         }
         if (perchIdx === perchTarget) {
-          targetYaw = perch.yaw;
-          const angle = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
-          yaw += T.MathUtils.clamp(angle, -dt * 5, dt * 5);
+          face(perch.yaw, dt);
           if ((pause -= dt) <= 0) {
             if (perchWalksLeft > 0 && free.length > 1) {
               const others = free.filter(i => i !== perchIdx);
@@ -502,8 +540,19 @@ export function createCofi(portrait = false, perches = null) {
       }
 
       if (!jumped) {
-        // 2. If currently sheltering in an open-floor side alcove (dead-end / 2-cleaner pinch escape)
-        if (activeAlcove) {
+        // Side trips always return to their entrance, even on activity changes.
+        if (goal?.nook && at === goal.index && movingTo === at && !activeAlcove) {
+          activeAlcove = goal.nook;
+        }
+        if (activeAlcove && activeAlcove === goal?.nook) {
+          const [x,z] = activeAlcove.pos;
+          const res = stepToward(x, z, FLOOR_SPEED, dt, 6, .8, .15, cleaners);
+          stride = res.stride;
+          if (res.arrived) {
+            settling = true;
+            face(restingYaw, dt);
+          }
+        } else if (activeAlcove) {
           evading = curCleanerDist < 1.6;
           lying = false;
           const wp = route[activeAlcove.wp];
@@ -514,8 +563,7 @@ export function createCofi(portrait = false, perches = null) {
               const res = stepToward(activeAlcove.pos[0], activeAlcove.pos[1], URGENT_EVADE_SPEED, dt, 16, .35, .5, cleaners, true);
               stride = res.stride;
             } else {
-              const angle = Math.atan2(Math.sin(-.26 - yaw), Math.cos(-.26 - yaw));
-              yaw += T.MathUtils.clamp(angle, -dt * 5, dt * 5);
+              face(-.26, dt);
             }
           } else {
             const res = stepToward(wp[0], wp[1], FLOOR_SPEED, dt, 6, .8, .15, cleaners);
@@ -523,7 +571,7 @@ export function createCofi(portrait = false, perches = null) {
             if (res.arrived) {
               at = movingTo = activeAlcove.wp;
               activeAlcove = null;
-                destination = chooseFloorDestination(cleaners, players);
+              destination = goal?.index ?? chooseFloorDestination(cleaners);
             }
           }
         } else if (cleaners.length && curCleanerDist < 1.75) {
@@ -607,8 +655,20 @@ export function createCofi(portrait = false, perches = null) {
             }
           }
         } else {
-          // 4. Normal floor roaming + voluntary perch hops
-          if (at === destination && movingTo === at) {
+          // 4. Finish the current edge before changing direction. Never cut
+          // diagonally across furniture when a new activity is selected.
+          if (goal) {
+            destination = goal.index;
+            lying = false;
+            if (movingTo === at && at === destination) {
+              if (goal.perch && startJumpUp(goal.perch, players)) {
+                jumpArcSin = advanceJump(dt, players, cleaners);
+                jumped = true;
+              } else {
+                settling = true;
+              }
+            }
+          } else if (at === destination && movingTo === at) {
             if ((pause -= dt) <= 0) {
               const localPerch = perchCooldown <= 0 ? nearbyFreePerch(players, 0) : null;
               const hopChance = cleaners.length ? .75 : .55;
@@ -616,7 +676,7 @@ export function createCofi(portrait = false, perches = null) {
                 jumpArcSin = advanceJump(dt, players, cleaners);
                 jumped = true;
               } else {
-                destination = chooseFloorDestination(cleaners, players);
+                destination = chooseFloorDestination(cleaners);
                 lying = false;
               }
             }
@@ -631,7 +691,7 @@ export function createCofi(portrait = false, perches = null) {
                   jumpArcSin = advanceJump(dt, players, cleaners);
                   jumped = true;
                 } else {
-                  destination = chooseFloorDestination(cleaners, players);
+                  destination = chooseFloorDestination(cleaners);
                   if (destination === at || Math.sign(destination - at) === Math.sign(next - at)) {
                     destination = at;
                     pause = 1.2;
@@ -645,7 +705,7 @@ export function createCofi(portrait = false, perches = null) {
             if (!jumped) {
               if (movingTo !== at) {
                 const [tx, tz] = route[movingTo];
-                const res = stepToward(tx, tz, FLOOR_SPEED, dt, 5, .85, .1, cleaners);
+                const res = stepToward(tx, tz, carrying ? 1.48 : FLOOR_SPEED, dt, 5, .85, .1, cleaners);
                 stride = res.stride;
                 if (res.blocked) {
                   const prev = at;
@@ -654,7 +714,7 @@ export function createCofi(portrait = false, perches = null) {
                   destination = movingTo;
                 } else if (res.arrived) {
                   at = movingTo;
-                  if (at === destination) {
+                  if (!goal && at === destination) {
                     const localPerch = perchCooldown <= 0 ? nearbyFreePerch(players, 0) : null;
                     if (localPerch && Math.random() < .5 && startJumpUp(localPerch, players)) {
                       jumpArcSin = advanceJump(dt, players, cleaners);
@@ -666,35 +726,52 @@ export function createCofi(portrait = false, perches = null) {
                   }
                 }
               } else {
-                targetYaw = inAisle ? 0 : -.26;
-                const angle = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
-                yaw += T.MathUtils.clamp(angle, -dt * 5, dt * 5);
+                face(restingYaw ?? (inAisle ? 0 : -.26), dt);
               }
             }
           }
         }
       }
-      if (!jumped) {
+      if (!jumped && !settling) {
         down = T.MathUtils.damp(down, lying ? 1 : 0, evading ? 16 : 5, dt);
       }
     }
 
+    if (settling) {
+      stay += dt;
+      if (carrying) mailUntil = Math.min(mailUntil, t + 5);
+      // Cofi occasionally looks up at a reader or a moving keyboard.
+      const watching = (routine === 'study' || routine === 'work') && stay % 17 < 2.6;
+      lying = !carrying && !goal.alert && !watching && stay > (goal.curled ? .6 : 2.6);
+      down = T.MathUtils.damp(down, lying ? 1 : 0, 5, dt);
+      if (goal.curled && lying && down > .97) {
+        sleep(true, t, purr);
+        walker.visible = false;
+        cofi.rotation.y = yaw;
+        return;
+      }
+    } else stay = 0;
+    const sniff = settling && goal.alert && !carrying ? .5 + .5 * Math.cos(stay * 5) : 0;
+    const listen = settling && (routine === 'study' || routine === 'work') && !carrying;
+    const tilt = listen ? Math.sin(stay * 2.5) * Math.max(0, 1 - (stay % 17) / 3) : 0;
+    const stretch = settling && routine === 'sun' ? down * Math.max(0, Math.sin(stay * .68)) ** 6 : 0;
+    const sprawl = settling && routine === 'cool' ? down : 0;
     bell.position.x = Math.sin(phase*1.3)*.038*stride;
     cofi.rotation.y = yaw;
     chest.position.y = .34 - down * .127 + Math.sin(t * 3.2) * .009 + Math.abs(Math.sin(phase)) * .028 * stride + jumpArcSin * .035;
-    head.position.y = .219 - .126 * down;
+    head.position.y = .219 - .126 * down + .052 * sniff + .049 * stretch;
     head.rotation.x = -.46 + .26 * down + Math.cos(phase * 2) * stride * .048 - jumpArcSin * .22;
     head.rotation.y = Math.sin(t * 1.65) * (stride || jumpArcSin ? .08 : inAisle ? .12 : .31);
-    head.rotation.z = Math.sin(t * 1.93) * .092 + .18 * down + .29*purr;
-    head.rotation.x -= .23*purr;
+    head.rotation.z = Math.sin(t * 1.93) * .092 + .18 * down + .29*purr + .38*tilt;
+    head.rotation.x -= .23*purr + .36*sniff + .27*stretch;
     // Tuck the neck and tail while turning in the narrow passage.
     const tuck = inAisle ? Math.abs(Math.sin(yaw)) : 0;
     for (const whisker of whiskers) whisker.rotation.y = inAisle ? Math.sign(whisker.position.x) * .94 : 0;
     head.position.z = .302 - .14 * tuck;
     tail.position.z = -.303 + .147 * tuck;
     tail.rotation.z = Math.sin(t * 3) * (inAisle ? .18 : .44) + (inAisle ? .72 * down : .52 + .96 * down);
-    tail.rotation.y = Math.cos(t * 2.33) * .24 + Math.sin(t*9)*purr*.43;
-    const twitch = Math.max(0, Math.cos(t * 1.32)) ** 32 * Math.sin(t * 26);
+    tail.rotation.y = Math.cos(t * 2.33) * .24 + Math.sin(t*9)*purr*.43 + Math.sin(t*6)*sniff*.46;
+    const twitch = Math.max(0, Math.cos(t * (weather.storm ? 3.2 : 1.32))) ** 32 * Math.sin(t * 26);
     ears[0].rotation.z = .285 + .22 * twitch + .19*purr;
     ears[1].rotation.z = -.285 - .11 * twitch - .19*purr;
     const lidHeight = Math.min(1 - down, 1 - purr, (1 + Math.cos(t * 1.93)) * 18);
@@ -702,7 +779,8 @@ export function createCofi(portrait = false, perches = null) {
     eyes.visible = lidHeight >= .22;
     lids.visible = !eyes.visible;
     for (const { paw, phase: sign, f } of paws) {
-      paw.position.z = .215 * f - .05 + Math.sin(phase) * sign * stride * .099 + f * down * .061 + f * jumpArcSin * .13;
+      paw.position.z = .215 * f - .05 + Math.sin(phase) * sign * stride * .099 +
+        f * (down * .061 + jumpArcSin * .13 + sprawl * .089) + (f > 0 ? .081 * stretch : 0);
       paw.position.y = Math.max(0, Math.cos(phase) * sign) * stride * .081 + jumpArcSin * .06;
       paw.scale.y = 1 - .4 * down;
     }

@@ -511,8 +511,8 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
   function studio() {
     rug(5.829, 2.261, portrait ? 4.82 : 5.171, 4.514, 0x66849c);
     prop('cabinet', 5.735, 0, .051, [1.62, .885, 1.137]);
-    effects.fan(prop('fan', 6.246, .999, .061, .651));
-    prop('books', 5.195, .999, .093, .958);
+    effects.fan(prop('fan', portrait ? 6.406 : 6.246, .999, .061, .651));
+    prop('books', portrait ? 5.035 : 5.195, .999, .093, .958);
     prop('plant', portrait ? 7.75 : 8.158, 0, .29, 1.219);
     for (const side of sides) {
       const [seatX, seatZ, yaw] = deskSeat(side);
@@ -616,6 +616,11 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
         layout.point('sofa', new THREE.Vector3(0.10, 0, 1.22)),
       ],
     },
+    // When both pillows are occupied, Cofi fits across the foot of the bed.
+    foot: {
+      entryIdx: 14, y: .59, yaw: portrait ? halfPi : 0,
+      points: [layout.point('bed', new THREE.Vector3(-6.15, 0, -2.35))],
+    },
     bed: {
       entryIdx: 14,
       y: 0.568,
@@ -626,6 +631,13 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
       ],
     },
   };
+  if (portrait) {
+    // The seated characters hide the passage behind their desks in this view.
+    perches.cabinet = {
+      entryIdx: 0, y: 1, yaw: halfPi,
+      points: [layout.point('desk', new THREE.Vector3(5.735, 0, .051))],
+    };
+  }
   const { cofi, update: roam } = createCofi(portrait, perches);
   root.add(cofi);
   // Small floor dust/paper clusters placed at the 4 cleaning stops, swept clean as cleaners pass.
@@ -658,14 +670,14 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
     root.add(cluster);
     return cluster;
   });
-  function update(t, players) {
+  function update(t, players, weather) {
     effects.update(t, players);
     bench.update(t, players);
     const cleaners = [];
     if (players?.ppa?.action === 'clean') cleaners.push(0);
     if (players?.tbv?.action === 'clean') cleaners.push(1);
     const states = cleaners.map((i) => ({ i, state: cleanState(portrait, t, i) }));
-    roam(t, players, states.map(({ state }) => ({ x: state.x, z: state.z })));
+    roam(t, players, states.map(({ state }) => ({ x: state.x, z: state.z })), weather);
     for (let s = 0; s < trash.length; s++) {
       if (!states.length) {
         trash[s].visible = false;

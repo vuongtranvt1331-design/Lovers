@@ -671,7 +671,10 @@ export function createWorld(canvas) {
         aim();
       } else reset();
     },
-    received(id) { messages[id] = performance.now() + 2400; },
+    received(id) {
+      messages[id] = performance.now() + 2400;
+      area?.cofi?.userData.deliver?.(id);
+    },
     pet() {
       area?.cofi?.userData.pet?.();
       petUntil = performance.now() + 1800;
