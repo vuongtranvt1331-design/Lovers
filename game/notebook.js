@@ -1,15 +1,7 @@
 import { createNotesDrawer } from '../js/notes.js';
-import { PocketDB } from '../js/db.js';
+import { matchesReminder, NOTE_LIMIT, PocketDB } from '../js/db.js';
 import { FocusState } from '../js/state.js';
 import { DAILY_QUESTS } from '../js/catalog.js';
-
-const EXERCISE_NOTE_ID = 'auto_exercise';
-const EXERCISE_NOTE = 'Tập thể dục';
-
-function isExerciseTask(task) {
-  return task?.id === EXERCISE_NOTE_ID
-    || (typeof task?.text === 'string' && task.text.trim().toLowerCase() === EXERCISE_NOTE.toLowerCase());
-}
 
 // Both devices edit the same owner/day document.
 export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onNotesChange) {
@@ -17,9 +9,8 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
   const progress = document.getElementById('bookProgress');
   const reward = DAILY_QUESTS.find((quest) => quest.id === 'complete_5_notes');
   const claimed = new Map();
-  const exerciseBusy = new Set();
-  const remindedKey = (owner, date) => 'pocket-exercise-note:' + owner + ':' + date;
-  const doneKey = (owner, date) => 'pocket-exercise-done:' + owner + ':' + date;
+  const syncing = new Set();
+  const dirty = new Set();
   function readFlag(key) {
     try { return localStorage.getItem(key) === '1'; } catch { return false; }
   }
@@ -52,49 +43,58 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
     return rolloverTask;
   }
 
-  async function reconcileExercise(snap, isOnline) {
-    if (!isOnline || !snap || snap.fromCache || snap.archived || !FocusState.data?.plant) return;
+  async function reconcileReminders(snap, isOnline) {
+    if (!isOnline || !snap || snap.fromCache || snap.archived || !FocusState.persisted) return;
     const owner = currentProfile();
     const date = FocusState.today();
     if (snap.owner !== owner || snap.date !== date) return;
     const token = owner + ':' + date;
-    if (exerciseBusy.has(token)) return;
-    exerciseBusy.add(token);
+    if (syncing.has(token)) {
+      dirty.add(token);
+      return;
+    }
+    syncing.add(token);
     try {
-      // Always carry over unfinished notes from previous days first so an
-      // existing unfinished "Tập thể dục" stays in place without duplicating.
+      // Move outstanding notes first. The transaction also rechecks the day
+      // in case another phone has already moved or checked the same note.
       if (!(await ensureRolled(date))) return;
       if (currentProfile() !== owner || FocusState.today() !== date) return;
       const currentSnap = liveSnap && liveSnap.owner === owner && liveSnap.date === date && !liveSnap.fromCache
         ? liveSnap : snap;
       if (currentSnap.archived || currentSnap.fromCache) return;
-      const matches = currentSnap.tasks.filter(isExerciseTask);
-      const unfinished = matches.filter((t) => !t.done);
-      const needs = FocusState.needsExercise(owner);
-      if (needs) {
-        clearFlag(doneKey(owner, date));
-        if (unfinished.length > 1) {
-          await PocketDB.notes.ensureExercise(owner, date);
-        } else if (matches.length === 0 && !readFlag(remindedKey(owner, date))) {
-          writeFlag(remindedKey(owner, date));
-          try {
-            await PocketDB.notes.ensureExercise(owner, date);
-          } catch {
-            clearFlag(remindedKey(owner, date));
-          }
-        } else if (matches.length > 0) {
-          writeFlag(remindedKey(owner, date));
-        }
-      } else if (unfinished.length > 0 && !readFlag(doneKey(owner, date))) {
-        writeFlag(doneKey(owner, date));
-        try {
-          await PocketDB.notes.completeExercise(owner, date);
-        } catch {
-          clearFlag(doneKey(owner, date));
+      const needs = { exercise: FocusState.needsExercise(owner), study: FocusState.needsStudy(owner) };
+      const studyStart = FocusState.data.users[owner].lastStudyStartedAt;
+      let free = NOTE_LIMIT - currentSnap.tasks.length;
+      const changes = {};
+      for (const [kind, needed] of Object.entries(needs)) {
+        if (needed === null) continue;
+        const matches = currentSnap.tasks.filter(task => matchesReminder(kind, task.id, task.text));
+        const pending = matches.some(t => !t.done);
+        const noteKey = 'pocket-' + kind + '-note:' + token;
+        const doneKey = 'pocket-' + kind + '-done:' + token;
+        if (matches.length && !readFlag(noteKey)) writeFlag(noteKey);
+        if (needed && readFlag(doneKey)) clearFlag(doneKey);
+        const afterStart = kind === 'study' && matches[0]?.id !== 'auto_study' && matches[0]?.createdAt > (studyStart ?? 0);
+        if (!needed && pending && !afterStart && !readFlag(doneKey)) {
+          changes[kind] = 'complete';
+        } else if (pending && matches.length > 1) {
+          changes[kind] = 'ensure';
+        } else if (needed && !matches.length && free > 0 && !readFlag(noteKey)) {
+          changes[kind] = 'ensure';
+          free--;
         }
       }
+      if (!Object.keys(changes).length) return;
+      await PocketDB.notes.syncReminders(owner, date, changes, studyStart);
+      for (const [kind, action] of Object.entries(changes)) {
+        if (action === 'complete') writeFlag('pocket-' + kind + '-done:' + token);
+      }
+    } catch {
+      // The shared error handler reports a failed write. Retry on the next
+      // confirmed snapshot without pretending the note was saved locally.
     } finally {
-      exerciseBusy.delete(token);
+      syncing.delete(token);
+      if (dirty.delete(token)) void reconcileReminders(liveSnap, roomOnline || online);
     }
   }
 
@@ -120,7 +120,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
       if (watchKey !== key) return;
       liveSnap = snap;
       setTopFrom(owner, date, snap.tasks);
-      if (roomOnline || online) void reconcileExercise(snap, true);
+      if (roomOnline || online) void reconcileReminders(snap, true);
     }, () => {});
   }
 
@@ -130,7 +130,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
     if (phase === 'ready') {
       if (owner === currentProfile() && date === FocusState.today()) liveSnap = snapshot;
       setTopFrom(owner, date, tasks);
-      void reconcileExercise(snapshot, online || roomOnline);
+      void reconcileReminders(snapshot, online || roomOnline);
     }
     if (
       phase !== 'ready' ||
@@ -207,12 +207,12 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
     )
       dialog.close();
   });
-  function syncExerciseNote(isOnline) {
+  function syncActivityNotes(isOnline) {
     roomOnline = Boolean(isOnline);
     if (!roomOnline) return;
     syncTopNotes();
-    if (liveSnap) void reconcileExercise(liveSnap, true);
+    if (liveSnap) void reconcileReminders(liveSnap, true);
   }
   syncTopNotes();
-  return { openNotes, topNotes: () => topList, syncTopNotes, syncExerciseNote };
+  return { openNotes, topNotes: () => topList, syncTopNotes, syncActivityNotes };
 }

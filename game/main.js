@@ -654,10 +654,14 @@ function changed() {
   if (lastMessage !== undefined && latest?.kind === 'text' && lastMessage !== latest.id && Date.now()-latest.at < 12000)
     view.received(latest.to.toLowerCase());
   lastMessage = latest?.id || '';
-  const exerciseAlert = Boolean(FocusState.data?.plant && FocusState.needsExercise(profile));
-  if (room.status === 'online' && FocusState.data?.plant) book?.syncExerciseNote(true);
+  const exerciseAlert = FocusState.needsExercise(profile);
+  const studyAlert = Boolean(FocusState.needsStudy(profile));
+  book?.syncActivityNotes(room.status === 'online');
   for (const [id, marker] of markers) {
-    marker.dataset.urgent = String(zone === 'park' && exerciseAlert && (id === 'track' || id === 'gym'));
+    marker.dataset.urgent = String(
+      (zone === 'park' && exerciseAlert && (id === 'track' || id === 'gym')) ||
+      (studyAlert && ((zone === 'home' && id === 'books') || (zone === 'town' && id === 'study')))
+    );
   }
   for (const id of profiles) {
     const label = labels.get(id);

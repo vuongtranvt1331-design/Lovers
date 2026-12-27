@@ -24,6 +24,7 @@ const noteProof = options => options.noteQuest
 
 beforeEach(() => {
   FocusState.clearRemote();
+  PeerState.clearRemote();
   room = { users: {}, plant: null, messages: [], revision: 0 };
   logs = [];
   noteProofs = new Map();
@@ -222,31 +223,77 @@ test('new activities grant the listed reward with cumulative time and group caps
   await FocusState.refresh(noon + 45 * MINUTE);
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 6);
   await FocusState.changeActivity('ppa', 'out_errand', noon + 45 * MINUTE);
-  await FocusState.changeActivity('ppa', 'out_heading_home', noon + 65 * MINUTE);
-  await FocusState.changeActivity('ppa', 'travel_driving_long', noon + 85 * MINUTE);
-  await FocusState.refresh(noon + 145 * MINUTE);
+  await FocusState.changeActivity('ppa', 'travel_driving_long', noon + 65 * MINUTE);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 8);
+  await FocusState.refresh(noon + 125 * MINUTE);
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 10);
   assert.equal(FocusState.data.users.ppa.waterDropsToday, 0);
 });
 
-test('park activities keep distinct timers and history without earning water for either profile', async () => {
+test('retired outdoor actions are archived once on both profiles while valid park schedules survive', async () => {
   const start = midnight - 120 * MINUTE;
   const due = start + 300 * MINUTE;
   await FocusState.open(start);
-  for (const user of ['ppa', 'tbv']) {
-    assert.equal(await FocusState.changeActivity(user, 'out_lake', start), true);
-    assert.equal(await FocusState.scheduleActivity(user, 'out_bench', midnight, 2, start, start), true);
+  const old = { ppa: 'out_lake', tbv: 'out_heading_home' };
+  for (const user of Object.keys(old)) {
+    for (const activity of Object.values(old)) {
+      assert.equal(await FocusState.changeActivity(user, activity, start), false);
+      assert.equal(await FocusState.scheduleActivity(user, activity, midnight, 2, start, start), false);
+      assert.equal(FocusState.activityRewardStatus(user, activity, start).eligible, false);
+    }
+    Object.assign(room.users[user], {
+      currentActivity: old[user], startTime: start, explicitSession: true, lastActivityTimestamp: start,
+      historyLoggedThrough: start + 10 * MINUTE, scheduleAnchorAt: start,
+      activitySchedule: [
+        {slot: 1, activity: old[user], startsAt: start + 60 * MINUTE},
+        {slot: 2, activity: 'out_bench', startsAt: midnight},
+      ],
+    });
   }
   await Promise.all([FocusState.refresh(due), PeerState.refresh(due)]);
-  for (const user of ['ppa', 'tbv']) {
+  for (const user of Object.keys(old)) {
     assert.equal(FocusState.elapsedMs(user, due), 180 * MINUTE);
     assert.equal(FocusState.data.users[user].waterDropsAvailable, 0);
+    assert.equal(room.users[user].currentActivity, 'out_bench');
+    assert.deepEqual(room.users[user].activitySchedule, []);
     await FocusState.changeActivity(user, 'home_idle', due);
     assert.deepEqual(logs.filter(entry => entry.user === user)
       .map(entry => [entry.activity, entry.dateStr, entry.durationMinutes, entry.awardedWater]), [
-      ['out_lake', day, 120, 0], ['out_bench', nextDay(day), 180, 0],
+      [old[user], day, 110, 0], ['out_bench', nextDay(day), 180, 0],
     ]);
   }
+});
+
+test('removing a retired outdoor slot preserves current work and already earned drops', async () => {
+  await FocusState.open(noon);
+  await FocusState.changeActivity('tbv', 'work_locked_in', noon);
+  Object.assign(room.users.tbv, {
+    scheduleAnchorAt: noon, activitySchedule: [{slot: 1, activity: 'out_lake', startsAt: noon + 60 * MINUTE}],
+    waterDropsAvailable: 2, activityRewardClaims: {out_heading_home: true}, activityRewardAmounts: {out_heading_home: 2},
+  });
+  await FocusState.refresh(noon + 70 * MINUTE);
+  assert.equal(room.users.tbv.currentActivity, 'work_locked_in');
+  assert.deepEqual(room.users.tbv.activitySchedule, []);
+  assert.equal(room.users.tbv.scheduleAnchorAt, null);
+  assert.equal(room.users.tbv.activityRewardAmounts.out_heading_home, 2);
+  assert.equal(room.users.tbv.waterDropsAvailable, 8);
+});
+
+test('multi-day retired activity keeps each day of history, then defaults to idle without further water', async () => {
+  await FocusState.open(noon);
+  Object.assign(room.users.tbv, {
+    currentActivity: 'out_heading_home', explicitSession: true, startTime: noon,
+    lastActivityTimestamp: noon, nextRewardAt: noon + 20 * MINUTE,
+  });
+  const now = noon + 3 * DAY_MS;
+  await FocusState.open(now);
+  await FocusState.refresh(now);
+  assert.equal(room.users.tbv.currentActivity, 'home_idle');
+  assert.equal(room.users.tbv.idleStartedAt, now);
+  const saved = logs.filter(l => l.activity === 'out_heading_home');
+  assert.equal(saved.reduce((sum, e) => sum + e.durationMinutes, 0), 3 * 1440);
+  assert.ok(saved.every(e => e.awardedWater === 0));
+  assert.equal(await FocusState.changeActivity('tbv', 'travel_driving_long', now + MINUTE), true);
 });
 
 test('removed trips cannot be chosen or scheduled and stored trips close exactly once', async () => {
@@ -1068,6 +1115,56 @@ test('paired activities earn +20% bonus water across cooking and running', async
   for (const id of ['ppa', 'tbv']) await FocusState.changeActivity(id, 'out_running', noon + COOKING);
   await FocusState.refresh(noon + COOKING + 30 * MINUTE);
   for (const id of ['ppa', 'tbv']) assert.equal(FocusState.data.users[id].waterDropsAvailable, 17);
+});
+
+test('study reminders count starts, including very short sessions, for three Vietnam dates per person', async () => {
+  await FocusState.open(noon);
+  assert.equal(FocusState.needsStudy('ppa', noon), true);
+  assert.equal(FocusState.needsStudy('tbv', noon), true);
+  for (const [user, activity, instant] of [
+    ['ppa', 'home_studying', noon], ['tbv', 'home_french_studying', noon + MINUTE],
+    ['ppa', 'out_going_to_school', noon + 5 * DAY_MS],
+  ]) {
+    assert.equal(FocusState.needsStudy(user, instant), true);
+    assert.equal(await FocusState.changeActivity(user, activity, instant), true);
+    assert.equal(FocusState.needsStudy(user, instant), false);
+    if (instant === noon) assert.equal(FocusState.needsStudy('tbv', instant), true);
+    assert.equal(await FocusState.changeActivity(user, 'home_idle', instant + 1000), true);
+    assert.equal(FocusState.data.users[user].waterDropsAvailable, 0);
+    assert.equal(FocusState.data.users[user].lastStudyStartedAt, instant);
+    await PeerState.open(instant + 1000);
+    const due = dateStart(today(instant)) + 3 * DAY_MS;
+    assert.equal(PeerState.needsStudy(user, due - 1), false);
+    assert.equal(PeerState.needsStudy(user, due), true);
+    assert.equal(PeerState.needsStudy(user, due + 2 * DAY_MS), true);
+  }
+});
+
+test('study plans clear reminders only when a real session starts, keeping the regular water threshold', async () => {
+  await FocusState.open(noon);
+  const start = noon + 60 * MINUTE;
+  await FocusState.scheduleActivity('ppa', 'home_studying', start, 1, noon, noon);
+  assert.equal(FocusState.needsStudy('ppa', start - 1), true);
+  await FocusState.refresh(start);
+  assert.equal(FocusState.needsStudy('ppa', start), false);
+  await FocusState.refresh(start + STUDY - 1);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
+  await FocusState.refresh(start + STUDY);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 8);
+  assert.equal(FocusState.needsStudy('tbv', start + STUDY), true);
+});
+
+test('a legacy unrewarded study in the three-day window suppresses the first study reminder', async () => {
+  await FocusState.open(noon);
+  delete room.users.ppa.lastStudyStartedAt;
+  const instant = noon - 2 * DAY_MS;
+  const mutate = PocketDB.mutate;
+  PocketDB.mutate = (fn, ...args) => mutate((raw, logs, proof) => fn(raw, logs, proof,
+    [{ kind:'activity', user:'ppa', activity:'out_going_to_school', startTimestamp:instant }]), ...args);
+  await FocusState.refresh(noon);
+  assert.equal(room.users.ppa.lastStudyStartedAt, instant);
+  assert.equal(FocusState.needsStudy('ppa', noon), false);
+  assert.equal(FocusState.needsStudy('ppa', midnight), true);
 });
 
 test('needsExercise flags users with no sport or walking completed in the last 2 days', async () => {

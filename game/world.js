@@ -486,7 +486,7 @@ export function createWorld(canvas) {
         const pull =
           action === 'sleep' && sibling.action === 'sleep' ? 0.235
           : spot.id === 'sofa' ? (action === 'relax' && sibling.action === 'relax' ? .093 + .058*kiss : .04 + .1*kiss)
-          : (spot.id === 'bench' || spot.id === 'pond') ? 0.06
+          : spot.id === 'bench' ? 0.06
           : action === 'shower' && sibling.action === 'shower' ? 0 : 0;
         if (pull) {
           x += (ox - x) * pull;
@@ -515,7 +515,6 @@ export function createWorld(canvas) {
         z = bike.position.z - spacing * Math.cos(yaw);
         y = bike.position.y;
       }
-      if (spot.id === 'pond') y = 0.073;
       if (spot.id === 'gym') y = 0.063;
       if (state.action === 'cook' && spot.seats.length >= 2) {
         if (together && sibling.action === 'cook' && id === 'tbv' && spot.sinkSeat) {

@@ -57,7 +57,7 @@ export function onPath(x, z) {
 
 export function parkSpotAt(x, z, portrait = false) {
   if (onPath(x, z)) return 'track';
-  if (x < -2.2) return 'pond';
+  if (x < -2.2) return null; // The pond is scenery.
   if (x > 2.25) return 'gym';
   return (portrait ? x < -.18 : z < -.47) ? 'bench' : 'picnic';
 }
@@ -310,8 +310,7 @@ export function buildPark(portrait = false) {
       disk(honey, x, .455, z, .129, .036);
     }
   }
-  const pond = {id:'pond', name:'Đài ngắm hồ', at:[lakeX,.28,-.737], seats:[[lakeX-.654,.913,.48],[lakeX+.654,.913,-.48]]};
-  faceViewer(pondStart, lakeX, -3.86, pond);
+  faceViewer(pondStart, lakeX, -3.86);
 
   // The bench sits on a small plaza in the shade of two trees.
   const plazaStart = root.children.length;
@@ -403,7 +402,7 @@ export function buildPark(portrait = false) {
   return {
     root,
     spots: [
-      pond, bench, picnic,
+      bench, picnic,
       {id:'track', name:'Đường chạy', at:[.234,.14,3.6], seats:[[0,4.24,Math.PI/2],[0,2.96,Math.PI/2]]},
       gym
     ],

@@ -10,6 +10,12 @@
 2. Chạm một đồ vật hoặc biểu tượng tròn tại địa điểm muốn đến để chọn hoạt động. Chạm nhân vật của mình để mở ghi chú. Mỗi lệnh chỉ điều khiển hồ sơ đang chọn. Nếu hai người cùng chọn một chỗ, game tự ghép cảnh.
 3. Thanh trên chỉ hiện ảnh, hoạt động và thời lượng của người kia. Chạm ảnh hoặc nhân vật đó để mở trò chuyện, nhập tin nhắn rồi bấm **Gửi**. Bong bóng trên mỗi người hiện tin gần nhất họ tự nhập.
 
+### Nhắc học và vận động
+
+Mỗi hồ sơ có một dòng **Học bài** trong sổ nếu chưa bắt đầu học trong hôm nay và hai ngày trước, theo giờ Việt Nam. Khi bắt đầu **Học bài**, **Đi học** hoặc **Học tiếng Pháp** (TBV), dòng nhắc được tích ngay. Lịch hẹn chỉ tính khi đến giờ và hoạt động đã bắt đầu. Mốc nhận nước vẫn là 40 phút.
+
+**Tập thể dục** giữ quy tắc riêng, dựa trên thưởng vận động của hôm nay và hôm qua. Việc chưa xong chuyển sang ngày mới một lần, giữ nguyên thứ tự và không thêm bản sao nếu tiếp tục bỏ lỡ.
+
 ### Di chuyển và quan sát
 
 - Dùng điện thoại dọc hoặc ngang. Bàn ghế và góc nhìn tự đổi theo màn hình. Đổi hướng không làm gián đoạn hoạt động.
@@ -32,7 +38,7 @@
 | Nhà → Phòng khách | Chọn **Chơi game** trên sofa. Bấm T0 để nhân vật chơi trước TV ngay hoặc chọn T+1, T+2 để hẹn giờ như các hoạt động khác. |
 | Nhà → Nhà bếp | Một biểu tượng chung cho Nấu ăn, Dùng bữa và Dọn nhà. Chạm bếp hoặc bàn ăn đều mở cùng danh sách. |
 | Nhà → Bàn làm việc | Dùng chung một biểu tượng cho Làm việc ở nhà và Hàn xì chế tạo. Chỉ TBV có thể chọn hàn. PPA vẫn dùng được máy tính khi TBV đang hàn. |
-| Công viên | Đi bộ hoặc chạy quanh đường vòng, ngắm hồ, ngồi ghế, tập tạ, dã ngoại. |
+| Công viên | Đi bộ hoặc chạy quanh đường vòng, ngồi ghế, tập tạ, dã ngoại. |
 | Chỗ làm | Dạy học, tập trung trong phòng giáo viên, họp hoặc nghỉ uống cà phê. |
 | Ra ngoài | Đi học ở ghế gần cổng trường, ghé cửa hàng, hẹn cà phê, về quê hoặc đi xe máy. Khi đi chung, TBV cầm lái và PPA ngồi sau. |
 | Vườn | Chạm tên cây để xem 9 giai đoạn. Dùng dấu × để trở lại cây đang chăm. |

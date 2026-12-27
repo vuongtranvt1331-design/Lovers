@@ -21,7 +21,6 @@ const library = {
     books: { home_studying: 'read', home_french_studying: 'read' }
   },
   park: {
-    pond: { out_lake: 'chat' },
     bench: { out_bench: 'sit' },
     track: { out_walking: 'walk', out_running: 'run' },
     gym: { out_gym: 'exercise' },
@@ -43,7 +42,7 @@ const library = {
     shop: { out_errand: 'idle' },
     coffee: { social_cafe: 'coffee' },
     porch: { travel_hometown: 'chat' },
-    car: { travel_driving_long: 'scooter', out_heading_home: 'scooter' }
+    car: { travel_driving_long: 'scooter' }
   }
 };
 // A menu belongs to an area. An animation can still need a separate seat

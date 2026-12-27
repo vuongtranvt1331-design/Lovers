@@ -4,6 +4,43 @@ import { createCharacter } from '../game/characters.js';
 import { createCofi } from '../game/cofi.js';
 import { Color, Mesh, Raycaster, Vector3 } from 'three';
 
+test('Studio details stay on the animated rig across outfit and expression changes', () => {
+  for (const id of ['PPA', 'TBV']) {
+    const {root, pose} = createCharacter(id);
+    const face = root.getObjectByName('face');
+    const eyes = face.getObjectByName('eyes'), gaze = eyes.getObjectByName('gaze');
+    const locks = face.getObjectByName('locks'), smile = face.getObjectByName('smile');
+    const left = root.getObjectByName('leftHand'), right = root.getObjectByName('rightHand');
+    assert.equal(left.geometry, right.geometry);
+    const original = new Set();
+    root.traverse(obj => { if (obj.isMesh) original.add(obj.geometry); });
+    for (const geometry of original) {
+      for (const channel of ['position', 'normal', 'color']) {
+        const attr = geometry.getAttribute(channel);
+        if (attr) assert.ok(attr.array.every(Number.isFinite), channel);
+      }
+    }
+    pose('sleep', 2);
+    assert.ok(!eyes.visible && !smile.visible && face.getObjectByName('resting').visible);
+    const angle = gaze.rotation.y;
+    pose('relax', 0, true);
+    assert.ok(eyes.visible && smile.visible);
+    assert.notEqual(gaze.rotation.y, angle);
+    const bounce = locks.position.y;
+    for (const action of ['run', 'shower', 'read', 'cook', 'scooter', 'relax', 'idle']) {
+      pose(action, .23, true);
+      if (action === 'run') assert.notEqual(locks.position.y, bounce);
+      assert.equal(left.scale.x, -right.scale.x);
+      root.updateMatrixWorld(true);
+      root.traverseVisible(obj => {
+        if (!obj.isMesh) return;
+        assert.ok(original.has(obj.geometry));
+        assert.ok(obj.matrixWorld.elements.every(Number.isFinite));
+      });
+    }
+  }
+});
+
 test('both sofa poses keep a two-handed grip through each sip, glance and kiss', () => {
   for (const name of ['PPA','TBV']) {
     const {root, pose} = createCharacter(name);

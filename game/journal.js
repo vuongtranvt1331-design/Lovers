@@ -1,4 +1,4 @@
-import { canSelectActivity } from '../js/catalog.js';
+import { canSelectActivity, isRetiredOutdoor } from '../js/catalog.js';
 
 // One key per event so that simultaneous tabs cannot replace each other's pending writes.
 // Names and note contents never enter the diagnostic stream.
@@ -22,7 +22,10 @@ export function journal({ store, prefix, db, state, online, notify }) {
           const r = JSON.parse(store.getItem(key));
           if (key !== prefix + r.id || !/^[a-f0-9]{32}$/.test(r.id) || !roles.includes(r.owner) ||
               !Number.isSafeInteger(r.at) || r.at < 1) continue;
-          if (r.activity ? canSelectActivity(r.owner, r.activity) : codes.has(r.code)) records.set(r.id,r);
+          if (isRetiredOutdoor(r.activity)) {
+            // Archive an old offline command without replaying a removed activity.
+            records.set(r.id, { ...r, outcome: r.outcome || 'superseded' });
+          } else if (r.activity ? canSelectActivity(r.owner, r.activity) : codes.has(r.code)) records.set(r.id,r);
         } catch {}
       }
     } catch {}

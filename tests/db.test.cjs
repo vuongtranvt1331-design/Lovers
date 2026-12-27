@@ -139,6 +139,38 @@ async function main() {
   assert.deepEqual(store.get('notes/' + exOwner + '_' + date).doneIds, ['auto_exercise']);
   assert.equal(await env.api.notes.completeExercise(exOwner, date), false);
   console.log('PASS exercise note stays single across rollover, deduplicates legacy copies and auto-completes');
+
+  // An old copy with a user-assigned ID retains its order through repeated
+  // openings. Neither manual casing nor a late rollover rewards a duplicate.
+  const oldStudy = time.offsetDay(date, -5);
+  const target = 'notes/tbv_' + date;
+  const oldId = 'tbv_' + oldStudy;
+  store.set('notes/' + oldId, { owner:'tbv', date:oldStudy, pendingDay:oldStudy,
+    tasks:{ backlog:task('Học bài') }, doneIds:[], taskOrder:['backlog'], notesVersion:2 });
+  await env.test.archiveNoteSource(client, {ref:'notes/' + oldId, id:oldId}, date);
+  const sync = action => env.api.notes.syncReminders('tbv', date, { exercise:'ensure', study:action });
+  for (let i=0; i<5; i++) assert.equal(await sync('ensure'), false);
+  assert.deepEqual(store.get(target).taskOrder, ['auto_exercise','backlog']);
+  assert.equal(store.get(target).tasks.backlog.carriedFromDate, oldStudy);
+  const todayNotes = store.get(target);
+  todayNotes.tasks.auto_study = task('Học bài');
+  todayNotes.tasks.duplicate = task('  HỌC  BÀI ');
+  todayNotes.tasks.other = task('Học bài Toán');
+  todayNotes.taskOrder.push('auto_study','duplicate','other');
+  await sync('ensure');
+  assert.deepEqual(store.get(target).taskOrder, ['auto_exercise','backlog','other']);
+  assert.equal(await env.api.notes.syncReminders('tbv', date, {study:'complete'}, start-2000), false);
+  assert.deepEqual(store.get(target).doneIds, ['auto_exercise']);
+  assert.equal(await sync('complete'), true);
+  assert.equal(await sync('complete'), false);
+  assert.equal(await sync('ensure'), false);
+  assert.deepEqual(store.get(target).doneIds, ['auto_exercise','backlog']);
+  assert.equal(store.get(target).tasks.other.text, 'Học bài Toán');
+  store.delete(target);
+  await sync('ensure');
+  assert.deepEqual(store.get(target).taskOrder, ['auto_exercise','auto_study']);
+  await sync('complete');
+  assert.deepEqual(store.get(target).doneIds, ['auto_study']);
 }
 test('history cache, note capacity, ordering and priority persist correctly', main);
 
@@ -201,8 +233,37 @@ async function noteRewardFixture() {
     return change;
   };
   const options = { actor: 'ppa', now, noteQuest: { owner: 'ppa', date } };
-  return { api: env.api, store, put, attempts, config, date, now, time, note, noChange, claim, options };
+  return { api: env.api, fs: env.client.fs, store, put, attempts, config, date, now, time, note, noChange, claim, options };
 }
+
+test('study migration reads only indexed dates in the three-day window and runs once', async () => {
+  const f = await noteRewardFixture();
+  const past = f.time.offsetDay(f.date, -2);
+  const room = f.store.get('room');
+  room.historyIndex = { [past]: 1, [f.time.offsetDay(f.date, -3)]: 3 };
+  const instant = f.time.dateStart(past) + 1000;
+  const old = { id: 'short', kind: 'activity', user: 'ppa', activity: 'home_studying', dateStr: past,
+    startTimestamp: instant, endTimestamp: instant + 1, roomRevision: room.revision };
+  let queries = 0;
+  f.fs.where = (field, op, dates) => [field, op, ...dates];
+  f.fs.query = (collection, constraint) => [collection, ...constraint];
+  f.fs.getDocsFromServer = async query => {
+    assert.deepEqual(query, ['logs', 'dateStr', 'in', past]);
+    queries++;
+    return { docs: [old, {...old, roomRevision:99}].map(row => ({data:() => row})) };
+  };
+  const migrate = (raw, legacy, proof, logs) => {
+    const change = f.noChange(raw);
+    for (const [id, user] of Object.entries(change.draft.users)) {
+      user.lastStudyStartedAt ??= logs.find(row => row.user === id)?.startTimestamp ?? null;
+    }
+    assert.equal(logs.length, Object.hasOwn(raw.users.ppa, 'lastStudyStartedAt') ? 0 : 1);
+    return change;
+  };
+  for (let i=0;i<2;i++) await f.api.mutate(migrate, () => false, { actor:'ppa', now:f.now });
+  assert.equal(f.store.get('room').users.ppa.lastStudyStartedAt, instant);
+  assert.equal(queries, 1);
+});
 
 test('note quest proof reads the exact owner/day and counts only distinct existing completed IDs', async () => {
   const f = await noteRewardFixture();

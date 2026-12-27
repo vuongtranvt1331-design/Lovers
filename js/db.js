@@ -1,4 +1,4 @@
-import { dateStart, nextDay, today } from './gameTime.js';
+import { dateStart, nextDay, offsetDay, today } from './gameTime.js';
 
 const sdkRoot = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const firebaseConfig = {
@@ -271,6 +271,7 @@ async function mutate(transform, needsLegacyLogs, options = {}) {
     noteQuest = { owner, date };
   }
   let legacyHistory;
+  let recentHistory;
   try {
     for (let migrationAttempt = 0; migrationAttempt < 5; migrationAttempt++) {
       try {
@@ -289,6 +290,14 @@ async function mutate(transform, needsLegacyLogs, options = {}) {
         };
       }
       const needsHistory = typeof needsLegacyLogs === 'function' && needsLegacyLogs(raw);
+      // Upgrade older rooms once, using only indexed dates with logs. A
+      // concurrent activity switch changes the revision, forcing a fresh read.
+      const date = today(options.now ?? Date.now());
+      const days = roles.some(key => raw.users[key] && !Object.hasOwn(raw.users[key], 'lastStudyStartedAt'))
+        ? [date, offsetDay(date, -1), offsetDay(date, -2)].filter(day => current?.historyIndex?.[day] > 0) : [];
+      if (days.length && (!recentHistory || recentHistory.revision !== (current.revision ?? 0))) {
+        throw Object.assign(dbError('recent-history-required', 'Đang kiểm tra hoạt động học.'), { days, revision: current.revision ?? 0 });
+      }
       const legacyDate = raw.plant?.date ?? today(options.now ?? Date.now());
       if (needsHistory && (!legacyHistory || legacyHistory.revision !== (current?.revision ?? 0)
         || legacyHistory.date !== legacyDate)) {
@@ -304,7 +313,7 @@ async function mutate(transform, needsLegacyLogs, options = {}) {
           completedCount: new Set(doneIds.filter(id => typeof id === 'string' && Object.hasOwn(tasks, id))).size,
           archived: Boolean(note?.archivedTo) || noteQuest.date < today() || Boolean(note && !matches) };
       }
-      const change = transform(raw, needsHistory ? legacyHistory.logs : [], proof);
+      const change = transform(raw, needsHistory ? legacyHistory.logs : [], proof, days.length ? recentHistory.logs : []);
       const { draft, logs } = change;
       if (!needsUsers && !logs.length && equal(draft.users, raw.users)
         && equal(draft.plant, raw.plant) && equal(draft.messages, raw.messages)) {
@@ -361,6 +370,13 @@ async function mutate(transform, needsLegacyLogs, options = {}) {
       return { ...change, revision };
         });
       } catch (error) {
+        if (error.code === 'recent-history-required') {
+          const result = await fs.getDocsFromServer(fs.query(refs.logs, fs.where('dateStr', 'in', error.days)));
+          const logs = result.docs.map(doc => doc.data()).filter(row =>
+            error.days.includes(row.dateStr) && historyEntry(row, row.dateStr, error.revision));
+          recentHistory = { revision: error.revision, logs };
+          continue;
+        }
         if (error.code !== 'legacy-history-required') throw error;
         legacyHistory = await readHistorySnapshot(client, error.date, true);
       }
@@ -442,19 +458,21 @@ async function historyDay(date) {
   return readHistorySnapshot(client, date, false);
 }
 
-const NOTE_LIMIT = 300;
+export const NOTE_LIMIT = 300;
 const NOTE_LENGTH = 240;
 const NOTE_ROLLOVER_PAGE = 16;
-const EXERCISE_NOTE_ID = 'auto_exercise';
-const EXERCISE_NOTE_TEXT = 'Tập thể dục';
+// IDs are stable across devices and day rollovers. An existing note typed
+// by either partner takes the place of the generated reminder.
+const reminders = {
+  exercise: { id: 'auto_exercise', text: 'Tập thể dục' },
+  study: { id: 'auto_study', text: 'Học bài' },
+};
 let noteRollover;
 
-function isExerciseNoteText(text) {
-  return typeof text === 'string' && text.trim().toLowerCase() === EXERCISE_NOTE_TEXT.toLowerCase();
-}
-
-function exerciseNoteIds(draft) {
-  return draft.taskOrder.filter(id => id === EXERCISE_NOTE_ID || isExerciseNoteText(draft.tasks[id]?.text));
+export function matchesReminder(kind, id, text) {
+  const rule = reminders[kind];
+  return id === rule.id || (typeof text === 'string'
+    && text.trim().normalize('NFC').replace(/\s+/g, ' ').toLowerCase() === rule.text.toLowerCase());
 }
 
 function noteDayId(owner, date) {
@@ -609,44 +627,42 @@ async function pinNote(owner, date, id) {
     return true;
   });
 }
-async function ensureExerciseNote(owner, date) {
+async function syncReminders(owner, date, changes, studyStart = null) {
   const createdAt = Date.now();
   return mutateNoteDay(owner, date, draft => {
-    const existing = exerciseNoteIds(draft);
-    if (existing.length) {
-      const keep = existing.find(id => !draft.doneIds.includes(id)) ?? existing[0];
-      const extras = existing.filter(id => id !== keep && !draft.doneIds.includes(id));
-      if (!extras.length) return false;
-      for (const id of extras) {
+    let changed = false;
+    for (const [kind, rule] of Object.entries(reminders)) {
+      const action = changes[kind];
+      if (action !== 'ensure' && action !== 'complete') continue;
+      const ids = draft.taskOrder.filter(id => matchesReminder(kind, id, draft.tasks[id]?.text));
+      if (!ids.length) {
+        if (action !== 'ensure' || draft.taskOrder.length >= NOTE_LIMIT) continue;
+        draft.tasks[rule.id] = { text: rule.text, createdAt };
+        draft.taskOrder.push(rule.id);
+        changed = rule.id;
+        continue;
+      }
+      // Keep a checked item, otherwise the first matching task in the user's order.
+      // Only redundant, still-open copies go away. Never grant extra checkmarks.
+      const done = ids.find(id => draft.doneIds.includes(id));
+      const keep = done ?? ids[0];
+      for (const id of ids) {
+        if (id === keep || draft.doneIds.includes(id)) continue;
         delete draft.tasks[id];
         draft.taskOrder = draft.taskOrder.filter(value => value !== id);
         if (draft.pinnedId === id) draft.pinnedId = null;
+        changed = keep;
       }
-      return keep;
+      // Yesterday's session must not complete a fresh, manually entered
+      // study plan. Check again here in case the other device edited it.
+      if (kind === 'study' && keep !== rule.id && studyStart !== null && draft.tasks[keep].createdAt > studyStart) continue;
+      if (!done && action === 'complete') {
+        draft.doneIds.push(keep);
+        if (draft.pinnedId === keep) draft.pinnedId = null;
+        changed = true;
+      }
     }
-    draft.tasks[EXERCISE_NOTE_ID] = { text: EXERCISE_NOTE_TEXT, createdAt };
-    draft.taskOrder.push(EXERCISE_NOTE_ID);
-    return EXERCISE_NOTE_ID;
-  });
-}
-async function completeExerciseNote(owner, date) {
-  return mutateNoteDay(owner, date, draft => {
-    const existing = exerciseNoteIds(draft);
-    const pending = existing.filter(id => !draft.doneIds.includes(id));
-    if (!pending.length) return false;
-    const hasDone = existing.some(id => draft.doneIds.includes(id));
-    const toComplete = hasDone ? null : pending[0];
-    if (toComplete) {
-      draft.doneIds = [...draft.doneIds, toComplete];
-      if (draft.pinnedId === toComplete) draft.pinnedId = null;
-    }
-    for (const id of pending) {
-      if (id === toComplete) continue;
-      delete draft.tasks[id];
-      draft.taskOrder = draft.taskOrder.filter(value => value !== id);
-      if (draft.pinnedId === id) draft.pinnedId = null;
-    }
-    return true;
+    return changed;
   });
 }
 async function archiveNoteSource({ fs, db, refs }, item, date) {
@@ -749,7 +765,8 @@ export const PocketDB = {
     move: watchNoteErrors(moveNote),
     pin: watchNoteErrors(pinNote),
     rollover: watchNoteErrors(rolloverNotes),
-    ensureExercise: watchNoteErrors(ensureExerciseNote),
-    completeExercise: watchNoteErrors(completeExerciseNote),
+    syncReminders: watchNoteErrors(syncReminders),
+    ensureExercise: watchNoteErrors((owner, date) => syncReminders(owner, date, {exercise: 'ensure'})),
+    completeExercise: watchNoteErrors((owner, date) => syncReminders(owner, date, {exercise: 'complete'})),
   },
 };

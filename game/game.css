@@ -15,6 +15,10 @@
   --navy: #213856;
   --milk: #fffdf3;
   --gold: #ffcf52;
+  --hud-glass: rgba(26, 47, 75, .61);
+  --paper-glass: rgba(251, 245, 229, .69);
+  --glass-edge: rgba(255, 253, 243, .38);
+  --glass-shadow: inset 0 1px 0 #fff2, 0 4px 14px #13263f2e;
   --edge: clamp(16px, 2vw, 32px);
   --size: clamp(48px, 4.3vw, 64px);
   --rim: 3px;
@@ -108,15 +112,16 @@ svg {
 .row > * {
   pointer-events: auto;
 }
-.tile {
+.tile,
+.player-chip {
   display: flex;
   align-items: center;
-  background: rgba(33, 56, 86, 0.44);
+  background: var(--hud-glass);
   color: var(--milk);
-  border: var(--rim) solid rgba(255, 253, 243, 0.28);
+  border: var(--rim) solid var(--glass-edge);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 4px 14px #13263f2e;
+  box-shadow: var(--glass-shadow);
   text-shadow: 0 1px 2px #0f1d3080;
   border-radius: calc(var(--size) * 0.34);
   height: var(--size);
@@ -220,11 +225,6 @@ svg {
   gap: 0.18em;
   height: var(--dock-height);
   border-radius: 1.4em;
-  background: rgba(33, 56, 86, 0.44);
-  border-color: rgba(255, 253, 243, 0.28);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 4px 14px #13263f2e;
   transition: opacity 0.22s ease, translate 0.22s ease;
 }
 .camera-tools {
@@ -516,15 +516,17 @@ dialog header {
   padding: 0.48em 0.6em 0.48em 1.18em;
   gap: 1em;
 }
-#panel {
-  background: rgba(251, 245, 229, 0.44);
-  border: 2.5px solid rgba(255, 253, 243, 0.28);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+#panel,
+#notesDrawer {
+  background: var(--paper-glass);
+  border: 2px solid var(--glass-edge);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 8px 26px #13263f38;
 }
-#panel header {
-  background: rgba(33, 56, 86, 0.44);
+#panel header,
+#notesDrawer header {
+  background: var(--hud-glass);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba(255, 253, 243, 0.24);
@@ -1072,15 +1074,6 @@ h2 {
 }
 .player-chip {
   --accent: #ffb2ca;
-  color: var(--milk);
-  background: rgba(33, 56, 86, 0.44);
-  border: var(--rim) solid rgba(255, 253, 243, 0.28);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-radius: calc(var(--size) * .34);
-  box-shadow: 0 4px 14px #13263f2e;
-  text-shadow: 0 1px 2px #0f1d3080;
-  height: var(--size);
   width: clamp(166px, 14vw, 206px);
   justify-content: flex-start;
   padding: 0 .54em 0 .36em;

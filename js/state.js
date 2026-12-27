@@ -1,4 +1,4 @@
-import { BALANCE_VERSION, canSelectActivity, DAILY_QUESTS, DAILY_WATER_MAX, stageTarget, STAGE_GROWTH_DAY_CAP,
+import { BALANCE_VERSION, canSelectActivity, isRetiredOutdoor, DAILY_QUESTS, DAILY_WATER_MAX, stageTarget, STAGE_GROWTH_DAY_CAP,
   STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js';
 import { PocketDB } from './db.js';
 import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, offsetDay, timestamp, today } from './gameTime.js';
@@ -49,6 +49,7 @@ export const FocusState = (() => {
   const bounded = (value, fallback, max = Number.MAX_SAFE_INTEGER) =>
     Number.isFinite(value) ? Math.min(max, Math.max(0, Math.trunc(value))) : fallback;
   const ruleFor = activity => activityRules.get(activity);
+  const receiptRule = activity => activity === 'out_heading_home' ? WATER_REWARDS.mobility : ruleFor(activity);
   const carryLimit = rule => Math.max(rule.minutes, rule.previousMinutes, rule.legacyMinutes ?? 0) * MINUTE - 1;
   const legacyReward = activity => activity === 'out_running' ? 15 : 10;
   const userKey = value => {
@@ -149,7 +150,7 @@ export const FocusState = (() => {
     const pairedFocusThrough = explicitSession ? Math.max(startTime, timestamp(raw.pairedFocusThrough) ?? startTime) : null;
     const pairedFocusTodayMs = explicitSession ? bounded(raw.pairedFocusTodayMs,
       today(startTime) === today(pairedFocusThrough) ? pairedFocusMs : 0, pairedFocusMs) : 0;
-    const hasRewardReceipt = activity => ruleFor(activity) || (key === 'ppa' && activity === 'travel_thailand');
+    const hasRewardReceipt = activity => receiptRule(activity) || (key === 'ppa' && activity === 'travel_thailand');
     return {
       id: key,
       user: key,
@@ -306,7 +307,7 @@ export const FocusState = (() => {
       const creditDate = dateStart(entry.creditDate) !== null ? entry.creditDate : end === null ? null : today(end);
       if (creditDate !== plant.date || (entry.id && seen.has(entry.id))) continue;
       if (entry.id) seen.add(entry.id);
-      const rule = ruleFor(entry.activity);
+      const rule = receiptRule(entry.activity);
       const amount = bounded(entry.awardedWater, bounded(entry.waterDrops, 0));
       if (!rule || !amount) continue;
       amounts[entry.activity] = (amounts[entry.activity] ?? 0) + amount;
@@ -347,7 +348,7 @@ export const FocusState = (() => {
     }
   }
 
-  function normalize(raw, now, legacyLogs = []) {
+  function normalize(raw, now, legacyLogs = [], recentLogs = null) {
     const plant = readPlant(raw?.plant, now);
     const legacyRewards = raw?.plant && !raw.plant.activityRewardRulesVersion;
     const users = Object.fromEntries(USERS.map(key => {
@@ -355,7 +356,27 @@ export const FocusState = (() => {
       // Version 8 saved active showers with a null reward target. Start the
       // new clock from today's portion of that session, never a settled day.
       const migrate = legacyRewards || saved?.currentActivity === 'home_showering';
-      return [key, readUser(key, saved, plant.date, migrate ? today(now) : null)];
+      const user = readUser(key, saved, plant.date, migrate ? today(now) : null);
+      // The first server transaction backfills short, unrewarded sessions
+      // from older builds. A live study session is immediately authoritative.
+      if (ruleFor(user.currentActivity)?.category === 'study') {
+        user.lastStudyStartedAt = user.startTime;
+      } else if (Object.hasOwn(saved ?? {}, 'lastStudyStartedAt')) {
+        user.lastStudyStartedAt = timestamp(saved.lastStudyStartedAt);
+      } else if (recentLogs) {
+        user.lastStudyStartedAt = null;
+        for (const row of recentLogs) {
+          if (row.user !== key || row.kind !== 'activity' || ruleFor(row.activity)?.category !== 'study') continue;
+          const start = timestamp(row.startTimestamp);
+          if (start !== null && start <= now && start > (user.lastStudyStartedAt ?? -1)) user.lastStudyStartedAt = start;
+        }
+      }
+      if (isRetiredOutdoor(saved?.currentActivity) || (key === 'ppa' && saved?.currentActivity === 'travel_thailand')) {
+        // Project the same version onto the UI that settlement will commit.
+        const end = Math.min(now, user.activitySchedule[0]?.startsAt ?? now);
+        setActivity(user, IDLE, Math.max(user.lastActivityTimestamp ?? 0, end));
+      }
+      return [key, user];
     }));
     const recoverWater = raw?.plant && !Object.hasOwn(raw.plant, 'waterHistoryByDate');
     const recoverCategories = raw?.plant && !Object.hasOwn(raw.plant, 'rewardHistoryByDate');
@@ -372,7 +393,7 @@ export const FocusState = (() => {
         const record = plant.waterHistoryByDate[day] ??= { ppa: 0, tbv: 0 };
         record[key] += amount;
       }
-      const category = entry.activity === 'home_eating' ? 'meal' : ruleFor(entry.activity)?.category;
+      const category = entry.activity === 'home_eating' ? 'meal' : receiptRule(entry.activity)?.category;
       if (recoverCategories && category) {
         const record = plant.rewardHistoryByDate[day] ??= dayCategories();
         record[key][category] += amount;
@@ -573,6 +594,7 @@ export const FocusState = (() => {
 
   function setActivity(user, activity, instant) {
     const explicitSession = activity !== IDLE;
+    if (ruleFor(activity)?.category === 'study') user.lastStudyStartedAt = instant;
     Object.assign(user, {
       currentActivity: activity,
       startTime: explicitSession ? instant : null,
@@ -722,8 +744,8 @@ export const FocusState = (() => {
     }
   }
 
-  function apply(raw, now, operation, legacyLogs, guard, proof) {
-    const draft = normalize(raw, now, legacyLogs);
+  function apply(raw, now, operation, legacyLogs, guard, proof, recentLogs = []) {
+    const draft = normalize(raw, now, legacyLogs, recentLogs);
     const logs = [];
     const day = today(now);
     const daysAhead = (dateStart(day) - dateStart(draft.plant.date)) / DAY_MS;
@@ -732,20 +754,28 @@ export const FocusState = (() => {
         code: 'clock-range',
       });
     }
-    // Close the removed trip once, up to the next valid schedule or this
-    // transaction. splitLog handles midnight and historyLoggedThrough avoids
-    // writing any part of a trip already recorded by an older client.
-    const trip = raw?.users?.ppa;
-    if (trip?.currentActivity === 'travel_thailand') {
-      const user = draft.users.ppa;
-      const start = timestamp(trip.startTime);
-      const end = Math.max(user.lastActivityTimestamp ?? 0, Math.min(now, user.activitySchedule[0]?.startsAt ?? now));
-      const from = Math.max(start ?? end, timestamp(trip.historyLoggedThrough) ?? 0);
-      if (trip.explicitSession && from < end && end - from <= MAX_CATCH_UP_DAYS * DAY_MS) {
-        logs.push(logInterval('ppa', trip.currentActivity, from, end, (end - from) / MINUTE, 'activity'));
+    // Older clients can still save these IDs. Retire one profile per commit,
+    // just like scheduled switches, so neither profile rewrites the other's queue.
+    const retiring = USERS.filter(key => {
+      const saved = raw?.users?.[key];
+      return isRetiredOutdoor(saved?.currentActivity) || (key === 'ppa' && saved?.currentActivity === 'travel_thailand')
+        || (Array.isArray(saved?.activitySchedule) && saved.activitySchedule.some(item => isRetiredOutdoor(item?.activity)));
+    });
+    if (retiring.length) {
+      const [actor, deferred] = retiring;
+      if (deferred) draft.users[deferred] = raw.users[deferred];
+      const saved = raw.users[actor];
+      const end = draft.users[actor].idleStartedAt;
+      if (saved.explicitSession && end !== null && saved.currentActivity !== IDLE) {
+        const from = Math.max(timestamp(saved.startTime) ?? end, timestamp(saved.historyLoggedThrough) ?? 0);
+        if (from < end && end - from <= MAX_CATCH_UP_DAYS * DAY_MS) {
+          // Limit each outdoor catch-up to two log segments, including midnight.
+          const until = isRetiredOutdoor(saved.currentActivity) ? Math.min(end, from + DAY_MS) : end;
+          logs.push(logInterval(actor, saved.currentActivity, from, until, (until - from) / MINUTE, 'activity'));
+          if (until < end) draft.users[actor] = { ...saved, historyLoggedThrough: until };
+        }
       }
-      setActivity(user, IDLE, end);
-      return { draft, logs, result: false, pendingSettlement: true };
+      return { draft, logs, actor, result: false, pendingSettlement: true };
     }
     if (day < draft.plant.date) {
       return { draft, logs, result: false };
@@ -806,7 +836,7 @@ export const FocusState = (() => {
       try {
         do {
           change = await PocketDB.mutate(
-            (raw, legacyLogs, proof) => apply(raw, instant, operation, legacyLogs, guard, proof),
+            (raw, legacyLogs, proof, recentLogs) => apply(raw, instant, operation, legacyLogs, guard, proof, recentLogs),
             requiresLegacyLogs,
             { actor, action, now: instant, ...(noteQuest ? { noteQuest } : {}) },
           );
@@ -824,6 +854,18 @@ export const FocusState = (() => {
       const changed = adopt(change.draft, change.revision);
       return operation ? change.result : changed;
     });
+  }
+
+  // Older builds kept daily reward receipts even before they tracked starts.
+  function missingRecentReward(value, now, days, categories) {
+    const key = userKey(value);
+    if (!key || !model?.plant) return false;
+    const day = today(now);
+    for (let i = 0; i < days; i++) {
+      const entry = model.plant.rewardHistoryByDate?.[offsetDay(day, -i)]?.[key];
+      if (categories.some(category => entry?.[category] > 0)) return false;
+    }
+    return true;
   }
 
   function snapshot() {
@@ -1157,16 +1199,16 @@ export const FocusState = (() => {
     },
     today,
     needsExercise(value, now = Date.now()) {
-      const key = userKey(value);
-      if (!key || !model?.plant) return false;
-      const day = today(now);
-      const previous = offsetDay(day, -1);
-      for (const date of [day, previous]) {
-        if (!date) continue;
-        const entry = model.plant.rewardHistoryByDate?.[date]?.[key];
-        if ((entry?.sport ?? 0) > 0 || (entry?.walking ?? 0) > 0) return false;
-      }
-      return true;
+      return missingRecentReward(value, now, 2, ['sport', 'walking']);
+    },
+    needsStudy(value, now = Date.now()) {
+      const user = model?.users[userKey(value)];
+      if (!user) return false;
+      if (user.lastStudyStartedAt === undefined) return null; // Await the initial history check.
+      if (ruleFor(user.currentActivity)?.category === 'study' && user.startTime <= now) return false;
+      const start = user.lastStudyStartedAt;
+      if (start !== null && start <= now && today(start) >= offsetDay(today(now), -2)) return false;
+      return missingRecentReward(value, now, 3, ['study']);
     },
     get data() { return snapshot(); },
     get persisted() { return persisted; },

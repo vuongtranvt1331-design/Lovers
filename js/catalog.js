@@ -18,10 +18,9 @@ export const ACTIVITY_GROUPS = [
   ]],
   ["Ngoài trời", [
     ["out_walking", "Đi bộ", "◇"], ["out_running", "Chạy bộ", "➜"],
-    ["out_lake", "Ngắm hồ", "≈"], ["out_bench", "Nghỉ ở công viên", "🌿"],
+    ["out_bench", "Nghỉ ở công viên", "🌿"],
     ["out_gym", "Tập tạ", "✚"], ["out_errand", "Ghé cửa hàng", "▦"],
     ["out_going_to_school", "Đi học", "🎒"],
-    ["out_heading_home", "Về nhà lúc chạng vạng", "⌂"],
   ]],
   ["Đi chơi & đi xa", [
     ["social_cafe", "Hẹn ở quán cà phê", "♨"], ["social_dining", "Ăn ngoài", "◈"],
@@ -31,7 +30,9 @@ export const ACTIVITY_GROUPS = [
 const activities = ACTIVITY_GROUPS.flatMap(([, group]) => group);
 export const ACTIVITY_IDS = new Set(activities.map(([id]) => id));
 // Past timeline entries keep their original title.
-export const ACTIVITY_TITLES = new Map([...activities, ["travel_thailand", "Đi chơi Thái Lan"]]);
+const retiredOutdoor = new Map([["out_lake", "Ngắm hồ"], ["out_heading_home", "Về nhà lúc chạng vạng"]]);
+export const isRetiredOutdoor = activity => retiredOutdoor.has(activity);
+export const ACTIVITY_TITLES = new Map([...activities, ...retiredOutdoor, ["travel_thailand", "Đi chơi Thái Lan"]]);
 const activityProfiles = new Map(activities.map(([id, , , profile]) => [id, profile]));
 
 export function canSelectActivity(user, activity) {
@@ -82,7 +83,7 @@ export const WATER_ACTIVITY_CATEGORIES = {
   out_going_to_school: "study", work_meeting: "focus", home_welding: "focus",
   home_morning: "care", home_showering: "care", home_nap: "care", home_play_with_cofi: "care",
   home_eating: "nutrition", out_walking: "walking",
-  out_errand: "mobility", out_heading_home: "mobility", travel_driving_long: "mobility",
+  out_errand: "mobility", travel_driving_long: "mobility",
   social_cafe: "connection", social_dining: "connection", travel_hometown: "connection",
 };
 

@@ -215,6 +215,8 @@ test('each area lists its activities once and keeps the correct physical destina
     });
 
   for (const vertical of [false, true]) {
+    assert.ok(!buildPark(vertical).spots.some(s => s.id === 'pond'));
+    assert.equal(parkSpotAt(-4, 0, vertical), null);
     const {spots} = buildHome(vertical);
     const areas = activityAreas('home', spots);
     assert.deepEqual(areas.map(a => a.id), ['bed','bath','kitchen','books','sofa','desk']);
@@ -231,6 +233,8 @@ test('each area lists its activities once and keeps the correct physical destina
     assert.deepEqual(optionsFor('home','desk',profile).map(a => [a.id, a.spot]), desks);
     assert.deepEqual(optionsFor('home', 'bath', profile).map(a => a.id), ['home_morning', 'home_showering', 'home_laundry']);
     assert.equal(optionsFor('town', 'study', profile)[0].id, 'out_going_to_school');
+    assert.deepEqual(optionsFor('town', 'car', profile).map(a => a.id), ['travel_driving_long']);
+    assert.deepEqual(optionsFor('park', 'pond', profile), []);
     assert.ok(!optionsFor('school', null, profile).some(a => a.id === 'out_going_to_school'));
     const activities = [];
     for (const { zone, area, spots } of destinations) {
@@ -323,10 +327,13 @@ test('stale changes and closed days are retained only in the separate journal ac
   };
   journal(config).queue('ppa','home_chores',90,1);
   journal(config).queue('ppa','home_cooking',102,2);
+  const removed = {id: 'a'.repeat(32), owner: 'ppa', at: 108, activity: 'out_lake', version: 3};
+  values.set('test:'+removed.id, JSON.stringify(removed));
   const restored = journal(config);
   assert.equal(restored.pending('ppa').length,2);
   await Promise.all([restored.flush(), restored.flush()]);
-  assert.deepEqual(sent.map(r=>r.outcome), ['superseded','superseded']);
+  assert.deepEqual(sent.map(r=>r.outcome), ['superseded','superseded','superseded']);
+  assert.equal(sent.at(-1).activity, removed.activity);
   assert.equal(errors.length,1);
   assert.equal(values.size,0);
 });

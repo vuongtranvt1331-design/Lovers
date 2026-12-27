@@ -1,36 +1,8 @@
-/* Pocket Space · tactile miniature theme. Common colors and edge lighting. */
-:root {
-  --ink: #304b3b;
-  --navy: #44644e;
-  --milk: #fffaf0;
-  --gold: #ffcf79;
-  --enamel: linear-gradient(177deg,#fffbed 0%,#fff3d9 55%,#ffebc7 100%);
-  --shell: inset 0 2px 0 #fffef6, inset 0 -3px #f2cea1, 0 2px 0 #a4654077, 0 4px 9px #57432940;
-  --pressed: inset 0 2px 4px #48674440, 0 1px 1px #fff9;
-  --matcha: linear-gradient(#cce9ac,#addb9f);
-}
-.tile,#pause,#partner,#zones,dialog,#panel {
-  color:var(--ink);
-  text-shadow:none;
-  background:var(--enamel);
-  border:1px solid #b97c4d85;
-  box-shadow:var(--shell);
-  backdrop-filter:none;
-  -webkit-backdrop-filter:none;
-}
-#loading {
-  background:radial-gradient(ellipse at 50% 40%,#fff9df,#f7eacd 60%,#d5e5bb);
-  color:#597052;
-}
-#loading strong {
-  color:#385942;
-  font-size:2.2em;
-  letter-spacing:-.045em;
-}
+/* Preserve the miniature controls, using the same glass panes as the HUD. */
+#loading strong {font-size:2.2em;letter-spacing:-.045em}
 #loading:before {
   content:'';
-  width:40px;
-  height:40px;
+  width:40px;height:40px;
   background:url('../assets/icons/icon.svg') center / contain no-repeat;
   border-radius:12px;
   animation:float 2s infinite;
@@ -39,10 +11,11 @@
 #hud #weather .weather-text b {font-weight:950}
 #hud #weather,#partner {border-radius:calc(var(--size) * .5)}
 #partner {padding-inline:.32em .66em;gap:.54em}
-#partner img {border:2px solid #fff9ed;box-shadow:0 1px 2px #65402166}
+#partner img {border:2px solid #fff9edbf;box-shadow:0 1px 2px #10233f55}
 #partner b {font-weight:1000;letter-spacing:-.018em}
-#partner small {color:#547160;font-weight:880}
-#partner.together small {color:#744824}
+#partner small {font-weight:880;color:#ffd6e4}
+#partner[data-id='tbv'] small {color:#c4eeff}
+#hud #partner.together small {color:#ffdd83}
 #partner.together {padding-inline:.32em;gap:.12em}
 #partner.together b {
   display:block;
@@ -54,124 +27,88 @@
 #partner.together img {width:calc(var(--size)*.63);height:calc(var(--size)*.63)}
 #weather .metrics {display:none}
 #weather .weather-text b {gap:.33em;letter-spacing:-.03em}
-#temperature {color:var(--ink)}
-#weather[data-stale=true] #temperature {color:#706e5f}
+#weather[data-stale=true] #temperature {color:#e3edf6}
 #hud #weather {gap:.45em;padding:0 .86em 0 .65em}
-#skyIcon svg {filter:drop-shadow(0 1px 1px #aa6b3640)}
-#pause {border-radius:38%}
-#pause svg {filter:drop-shadow(0 1px #fff);width:57%;height:57%}
-#zones {
-  border-radius:1.56em;
-  gap:.25em;
-  padding:.35em .48em .48em;
-  box-shadow:var(--shell),0 7px 14px #52412d2e;
-}
-#zones button,#zones #notesOpen {color:#4b5640}
+#skyIcon svg {filter:drop-shadow(0 1px 1px #13263f4d)}
+#zones {border-radius:1.56em;gap:.25em;padding:.35em .48em .48em}
 #zones button svg {
   width:2.25em;height:2.25em;
-  stroke:#694b36;
+  stroke:#453542;
   stroke-width:1.3;
-  filter:drop-shadow(0 2px 1px #7b4b3550);
+  filter:drop-shadow(0 2px 1px #13263f55);
   transition:transform .18s;
 }
-#zones button[aria-pressed=true] {background:var(--matcha);color:#204734;box-shadow:var(--pressed)}
+#zones button[aria-pressed=true] {text-shadow:none}
 #zones button[aria-pressed=true] svg {transform:translateY(-2px) scale(1.05)}
-#zones button[aria-pressed=false]:hover,#zones #notesOpen:hover {background:#ffdfa8}
-#zones button[data-current=true][aria-pressed=false]:after {background:#4e8e68}
 #zones button:active svg {transform:scale(.91)}
 #world.dock-hidden .camera-tools button {pointer-events:none}
+
+/* The moving pins use translucency without costly blur on every frame. */
 #markers .mark {min-width:44px;min-height:44px}
 #markers .mark i {
   width:clamp(28px,7.95vw,37px);
   height:clamp(28px,7.95vw,37px);
   border-radius:50%;
   transform:none;
-  background:var(--enamel);
-  box-shadow:var(--shell);
-  border:1px solid #cd955bba;
+  background:linear-gradient(#fffdf4eb,#ffe9afde);
+  box-shadow:inset 0 -2px #d79d455c,0 2px 6px #152b4740;
+  border:1.5px solid #fffef4e3;
   transition:opacity .45s,scale .2s;
 }
 .mark i svg {width:68%;height:68%;margin-bottom:2px;filter:drop-shadow(0 1px 0 #fff)}
-#markers .mark[data-urgent=true] i {box-shadow:var(--shell),0 0 0 3px #f97269}
+#markers .mark[data-urgent=true] i {box-shadow:0 0 0 3px #f65753,0 2px 7px #722c2f6e}
 #markers.subtle .mark:not(:hover,:focus-visible,[data-urgent=true]) i {opacity:.78;animation-play-state:paused}
 #markers.subtle .actor[data-compact=true]:not(:focus-visible,:hover) {opacity:0;pointer-events:none}
-#markers .actor {
-  background:#ffdfdf;
-  color:#742c41;
-  border:1px solid #fffbef;
-  text-shadow:none;
-  box-shadow:0 2px #cb777a,0 3px 6px #49271e38;
-  outline:none;
-  border-radius:1em;
-}
-#markers .actor[data-id=tbv] {background:#d9efff;color:#214c65;box-shadow:0 2px #729ec3,0 3px 6px #49271e38}
+#markers .actor {background:#bf3169eb;border-radius:1em;box-shadow:0 2px 5px #13263f4f}
+#markers .actor[data-id=tbv] {background:#236eafea}
 #markers .actor[data-compact=true] {padding:1px 7px 4px;letter-spacing:.07em}
-#markers .actor[data-me=true] {border-style:dashed;border-color:currentColor}
 #markers .actor[data-unread=true]:before {content:'';width:8px;height:8px;background:#ee6e61;position:absolute;top:-2px;right:0;border-radius:50%;border:1.5px solid white}
 #markers .actor:focus-visible {outline:2px solid var(--ink)}
-#toast {font-weight:850;background:#304b3bf5;padding:.84em 1.2em;border:1px solid #fff9;z-index:5}
+#toast {font-weight:850;background:rgba(27,49,77,.92);padding:.84em 1.2em;border:1px solid var(--glass-edge);z-index:5}
 #gardenBar {border-radius:1.65em}
 #previewRow {width:max-content}
 #previewRow button {flex-shrink:0}
 #previewRow #previewLabel {min-width:min(39vw,12em)}
-.waterTrack {background:#e0d4b9;box-shadow:inset 0 1.5px 2px #76553848}
-#careRow #treeWater,#previewRow #exitPreview {
-  background:linear-gradient(#b8e6f7,#93d4ee);
-  color:#284c60;box-shadow:inset 0 -3px #69aec8;
-}
-#treeWater svg path {fill:#4fafe0;stroke:#38779e}
-dialog,#panel,#notesDrawer {
-  border:3px solid #fffaed;
-  box-shadow:0 4px 0 #d7b38b,0 13px 42px #3a2f2a55;
-  background:#faf2df;
-  border-radius:1.62em;
-}
-dialog::backdrop {background:#192d2859}
+#careRow #treeWater,#previewRow #exitPreview {text-shadow:none}
+#treeWater svg path {fill:#70c9ff;stroke:#236699}
+
+/* A darker rim and frosted paper separate text from the scenery below. */
 #panel {max-height:calc(var(--play-height) - var(--safe-top) - var(--safe-bottom) - 24px);scrollbar-width:thin}
-#panel header,#notesDrawer header {
-  background:#fff9e9;
-  color:#304b3b;
-  border-bottom:1px solid #dfd1ad;
-  text-shadow:none;
-  z-index:10;
-}
-#close,#notesClose {background:#efe9d6;flex-shrink:0}
-#panel #choices p,#panel .choice small,.chat-empty {color:#536859;text-shadow:none}
-#panel .choice,#panel[data-menu=pause] .choice:not(.mixer) {
-  background:#fffdf5;
-  border:1px solid #e5d8b9;
-  box-shadow:0 2px #ddcba6;
-  color:var(--ink);
-  border-radius:1.08em;
-}
-#panel .choice.active,#panel[data-menu=pause] .choice#resume {
-  background:var(--matcha);
-  color:#23452e;
-  border:1px solid #8cb981;
-  box-shadow:0 2px #83ae76;
-}
-#panel[data-menu=pause] .choice.active:not(.mixer,#resume) {background:#e5f0d7;color:#2f533d;border:1px solid #bdd0a4;box-shadow:0 2px #c3d3ac}
-#panel[data-menu=pause] .choice#switch {background:#ffe3b9}
-#panel .choice.expanded {border-color:#e4a036;background:#fff1cb;box-shadow:0 2px #e4a036}
+#panel header,#notesDrawer header {z-index:10}
+#close,#notesClose {flex-shrink:0}
+#panel .choice.expanded {border-color:#d29d31;background:#fff1c4c9;box-shadow:0 2px #d6a23a75}
 #panel[data-menu=pause] .choice:not(.mixer):has(small) {height:auto;padding-block:.44em}
 #panel[data-menu=pause] .choice:not(.mixer) span small {font-size:.74em}
-#panel .choice.mixer {background:#eaddc1;box-shadow:inset 0 2px 3px #87583e33}
-.volume-fill {background:linear-gradient(#b8dfa9,#8dbe87);border-radius:.8em}
-#panel .choice.mixer:after {content:attr(aria-label);position:absolute;left:1em;font-weight:950;pointer-events:none}
+#panel .choice.mixer:after {
+  content:attr(aria-label);
+  position:absolute;left:1em;
+  color:var(--ink);
+  font-weight:950;
+  pointer-events:none;
+  padding:.14em .55em;
+  border-radius:1em;
+  background:#fffdf3dd;
+}
+#panel .choice.mixer:focus-within {outline:2px solid var(--ink)}
 #panel .choice span:has(.mini) {display:flex;align-items:center;gap:.6em}
 .mini {display:inline-flex;align-items:center;justify-content:center;flex:none}
-.return-pause {width:44px;height:44px;border-radius:50%;font-size:1.65em;background:#f2e8cf}
+.return-pause {width:44px;height:44px;border-radius:50%;font-size:1.65em;background:#ffffff25}
 .return-pause+h2 {flex:1}
 .studio-row,.album-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;grid-column:1/-1}
 .studio-row button,.album-grid button,.fabrics {
-  padding:.65em .28em;border-radius:1.12em;background:#fffdf7;
-  border:1px solid #dfccac;box-shadow:0 2px #dfccac;flex-direction:column;gap:.33em;
+  padding:.65em .28em;
+  border-radius:1.12em;
+  background:#fffdf7a8;
+  border:1px solid #fffdf38a;
+  box-shadow:0 2px 8px #182b4218;
+  flex-direction:column;
+  gap:.33em;
 }
 .studio-row button {font-size:.9em}
 .studio-row .mini svg {width:2.2em;height:2.2em}
-.studio-row button:first-child {background:#e4f1dc}
-.studio-row button:nth-child(2) {background:#ffe4ce}
-.studio-row button:nth-child(3) {background:#ffe4e5}
+.studio-row button:first-child {background:#e1f5dfb5}
+.studio-row button:nth-child(2) {background:#fff0c9c2}
+.studio-row button:nth-child(3) {background:#ffe4e5bf}
 .studio-row button:active,.album-grid button:active {translate:0 2px}
 .album-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 .album-grid button {align-items:stretch;text-align:left;padding:.45em;font-size:.86em}
@@ -180,30 +117,26 @@ dialog::backdrop {background:#192d2859}
 .fabrics {padding:.72em .86em}
 .fabrics div {display:flex;gap:.54em;margin-top:.5em}
 .fabrics button {
-  flex:1;height:44px;border-radius:.9em;color:#253935;
-  background:var(--swatch);box-shadow:inset 0 -4px #49343823;
+  flex:1;height:44px;border-radius:.9em;color:var(--ink);
+  background:var(--swatch);box-shadow:inset 0 -4px #192e4a23;
   font-size:1.15em;text-shadow:0 1px 1px #ffffffe8;
 }
-.fabrics button:disabled {font-size:.76em;background:linear-gradient(#fff6,#fffa),var(--swatch);opacity:1}
+.fabrics button:disabled {font-size:.76em;background:linear-gradient(#fff9,#fffc),var(--swatch);opacity:1}
 .fabrics button[aria-pressed=true] {outline:2px solid var(--ink);outline-offset:1px}
 #panel .choice .mini svg {width:1.65em;height:1.65em;margin:0}
-#panel .choice .reward.disabled {font-size:.75em;color:#676e61}
-#panel .slot-picker {background:#f0e4cc;border-color:#eadaad}
+#panel .choice .reward.disabled {font-size:.75em;color:#526177}
 #panel .slot-btn {min-height:48px}
 .queue-cancel {width:44px;height:44px}
-#notesDrawer {background:#fffdf4}
-.book-owners button {color:#4e5c4f}
-.book-owners button[aria-pressed=true] {border-color:#dfad6d;background:#ffe4bc}
-#notesDays {background:#f8f1df}
-#notesDays button {color:#48654b}
-#notesDays button[aria-pressed=true],#notesAdd,#notesDateApply,#chatSend {
-  background:var(--matcha);
-  box-shadow:inset 0 -3px #89b478;
-  color:var(--ink);
-  border-color:transparent;
+#notesDrawer {--paper:var(--paper-glass);--rule:#304f7326}
+#notesDrawer .note-tools,#notesDays {background:#fffdf47a}
+#notesDrawer input,#chatInput {background:#ffffffc9;border-color:#7f93a859}
+#notesDrawer .notes-entry input:checked + span,.notes-mark:not(:empty) + span {color:#516574}
+#notesDrawer .notes-row-tools button:not(.notes-delete) {color:#344f70}
+#notesScroll {background:rgba(255,253,246,.34)}
+#notesDrawer .book-owners button[aria-pressed=true] {text-shadow:none}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  :root {--hud-glass:#213856ed;--paper-glass:#fbf5e5f7}
 }
-.chat-date span {background:#526d58}
-#chatInput {background:#fffef8;border-color:#e3d2ad}
 @media (orientation:portrait) {
   #zones {grid-template-columns:repeat(6,minmax(0,1fr));padding:4px 5px 7px;gap:3px;width:min(96%,495px)}
   #zones button {border-radius:32%}
