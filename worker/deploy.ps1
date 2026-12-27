@@ -47,7 +47,7 @@ try {
     $endpoint = [regex]::Match(($release -join ' '), 'https://pocket-space-notifications\.[a-z0-9-]+\.workers\.dev').Value
     if (!$endpoint) { throw 'Worker URL missing. Verify the workers.dev subdomain and retry.' }
     $ready = $false
-    for ($i=0; $i -lt 12; $i++) {
+    for ($i=0; $i -lt 27; $i++) {
         try { $ready = (Invoke-RestMethod -Uri "$endpoint/health" -TimeoutSec 8).ready } catch {}
         if ($ready) { break }
         Start-Sleep -Seconds 5

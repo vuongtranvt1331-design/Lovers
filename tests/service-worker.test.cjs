@@ -16,7 +16,7 @@ const styles = assets.find(name => name.endsWith('.css'));
 const mime = name => name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
   : name.endsWith('.html') ? 'text/html' : name.endsWith('.webmanifest') ? 'application/manifest+json'
     : name.endsWith('.woff2') ? 'font/woff2' : name.endsWith('.bin') ? 'application/octet-stream'
-    : name.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
+    : name.endsWith('.webp') ? 'image/webp' : name.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
 const urlKey = request => typeof request === 'string' ? request : request.url ?? request.href;
 
 function fixture(scope) {
@@ -115,7 +115,7 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     const shell = f.stores.get(f.SHELL_CACHE);
     assert.deepEqual(await f.caches.keys(), [f.SHELL_CACHE], 'one game shell per release');
     const expected = new Set(['index.html', 'manifest.webmanifest', 'game/nunito.woff2', ...assets,
-      ...['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(name => 'assets/icons/' + name),
+      ...['icon.svg', 'cofi-wordmark.webp', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(name => 'assets/icons/' + name),
     ]);
     for (const name of expected) assert.ok(shell.has(new URL(name, scope).href), name + ' canonical file');
     for (const href of f.network.filter(url => url.startsWith(scope))) {

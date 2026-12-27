@@ -2,6 +2,7 @@ import { createNotesDrawer } from '../js/notes.js';
 import { matchesReminder, NOTE_LIMIT, PocketDB } from '../js/db.js';
 import { FocusState } from '../js/state.js';
 import { DAILY_QUESTS } from '../js/catalog.js';
+import { requiredActivities } from './markerProgress.js';
 
 // Both devices edit the same owner/day document.
 export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onNotesChange) {
@@ -26,6 +27,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
   let stop;
   let clock;
   let topList = [];
+  let required = new Set();
   let watchKey = '';
   let unsubTop;
   let liveSnap = null;
@@ -101,8 +103,11 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
   function setTopFrom(owner, date, tasks) {
     if (owner !== currentProfile() || date !== FocusState.today()) return;
     const next = tasks.filter((t) => !t.done && typeof t.text === 'string' && t.text.trim()).slice(0, 3).map((t) => t.text.trim());
-    if (next.length === topList.length && next.every((v, i) => v === topList[i])) return;
+    const activities = requiredActivities(tasks);
+    if (next.length === topList.length && next.every((v, i) => v === topList[i]) &&
+        activities.size === required.size && [...activities].every(id => required.has(id))) return;
     topList = next;
+    required = activities;
     onNotesChange?.();
   }
 
@@ -115,6 +120,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
     watchKey = key;
     liveSnap = null;
     topList = [];
+    required.clear();
     onNotesChange?.();
     unsubTop = PocketDB.notes.subscribe(owner, date, (snap) => {
       if (watchKey !== key) return;
@@ -214,5 +220,5 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
     if (liveSnap) void reconcileReminders(liveSnap, true);
   }
   syncTopNotes();
-  return { openNotes, topNotes: () => topList, syncTopNotes, syncActivityNotes };
+  return { openNotes, topNotes: () => topList, requiredActivities: () => required, syncTopNotes, syncActivityNotes };
 }

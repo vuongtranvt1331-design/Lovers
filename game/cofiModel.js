@@ -3,8 +3,8 @@ import * as T from 'three';
 // Cofi faces local +Z. Her dark moustache is on the viewer's left.
 // Cut each patch along the coat surface. Adjacent colors share the exact
 // boundary and smooth normals, even on the back of the head.
-export const fur = 0x4b3028, white = 0xfffcf4;
-const velvet = 0x3d251e, ink = 0x211516;
+export const fur = 0x291915, white = 0xfffcf4;
+const velvet = 0x211411, ink = 0x130d0d;
 const sides = [-1, 1];
 
 function coat(width, height, distance) {

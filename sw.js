@@ -5,16 +5,16 @@
  */
 'use strict';
 
-const VERSION = 'PPA0.5.7-ff505311fe91';
-const BUNDLE = ["app/core-5960af1103f8.bin","app/scene-f5fb58cec656.bin","app/start-252f45e6a3db.js","app/style-78ad3fba8365.css"];
-const BUNDLE_INTEGRITY = {"app/core-5960af1103f8.bin":"sha384-/BtVsOX1KUx2lRgEJj5aL+9nhb0Pfbjj5pmV3lBkdzbv3RML3TOAIMF2KsVo3e4H","app/scene-f5fb58cec656.bin":"sha384-+MVyadZcfpaqQnSYPXhgMuO1rOmHeYbvbAXOQo0K+u5SiYF9tcMSWIFhAfAQjsuD"};
+const VERSION = 'PPA0.5.8-a32eb6b495aa';
+const BUNDLE = ["app/core-21c8520257f9.bin","app/scene-ab3cf66be800.bin","app/start-c8e38992325b.js","app/style-259194a42c47.css"];
+const BUNDLE_INTEGRITY = {"app/core-21c8520257f9.bin":"sha384-rZ4dVpDd2FfXCSxoqVyajA50lG6fBhpZdJP9GvYo+QpUqB+9t/124tzHOyEzOQB9","app/scene-ab3cf66be800.bin":"sha384-kVanb35yldCNO0AYecrBPrhzXGV3SZ9pGHEhog177bFXnge/riiVfcXfYwGhbpTt"};
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
 const NAVIGATION_TIMEOUT = 3500;
 const INSTALL_TIMEOUT = 20000;
 const SHELL_FILES = ['index.html', 'manifest.webmanifest', ...BUNDLE, 'game/nunito.woff2',
-  'assets/icons/icon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
+  'assets/icons/icon.svg', 'assets/icons/cofi-wordmark.webp', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   'assets/icons/apple-touch-icon.png'];
 const FIREBASE_MODULES = new Set(['firebase-app.js', 'firebase-firestore.js']
   .map(name => 'https://www.gstatic.com/firebasejs/10.14.1/' + name));
@@ -106,6 +106,7 @@ function executable(response, url) {
   if (url.pathname.endsWith('.js')) return /(?:javascript|ecmascript)/i.test(type);
   if (url.pathname.endsWith('.css')) return /text\/css/i.test(type);
   if (url.pathname.endsWith('.html')) return /text\/html/i.test(type);
+  if (url.pathname.endsWith('.webp')) return /image\/webp/i.test(type);
   if (/\.(bin|woff2)$/.test(url.pathname)) return !/text\/html/i.test(type);
   return true;
 }

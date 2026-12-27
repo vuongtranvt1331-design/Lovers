@@ -2,6 +2,7 @@
   "name": "pocket-space-notifications",
   "main": "index.js",
   "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
@@ -9,7 +10,7 @@
   "d1_databases": [{
     "binding": "DB",
     "database_name": "pocket-space-notifications",
-    "database_id": "00000000-0000-0000-0000-000000000000"
+    "database_id": "45e7be16-363f-412b-a423-5747fe3e1c80"
   }],
   "vars": {
     "VAPID_PUBLIC_KEY": "BPNijHaz9RrPj0YFfw0n0_e38xHpIWS1PQffBzhqw-Ob7te47DMxv2jPzIqWHVMwZ3UaP5izsW3dLo8V_WzbySk"

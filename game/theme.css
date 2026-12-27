@@ -1,0 +1,155 @@
+/* The location dock is the reference for the glass. Use the volume meter's
+   exact two stops for cream controls, leaving all icon artwork untouched. */
+:root {
+  --cream: linear-gradient(180deg, rgba(255, 253, 244, .94), rgba(255, 238, 190, .9));
+  --cream-edge: #fff8e0a8;
+  --cream-shadow: inset 0 1px 0 #fff9, inset 0 -2px 0 #a57a3833, 0 2px 4px #10244026;
+  --pane: rgba(255, 253, 243, .86);
+  --line: #21385622;
+  --glass-type: 0 1px 2px #0f1d3080;
+}
+
+/* One blur per pane. In particular, avoid extra filters on scrolling lists
+   or on every animated marker projected over the game. */
+#panel, #notesDrawer, .furn-head, .furn-panel, #toast {
+  background: var(--hud-glass);
+  border-color: var(--glass-edge);
+  color: var(--milk);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+#panel::backdrop, #notesDrawer::backdrop { background: rgba(13, 29, 49, .32); }
+#panel header, #notesDrawer header {
+  background: rgba(19, 38, 62, .46);
+  border-color: #fff8e433;
+  text-shadow: var(--glass-type);
+}
+#panel #choices p, #panel .pause-version, #panel .chat-empty,
+#panel :is(.wx-credit, .wx-effect, .wx-sun, .wx-title), #toast,
+.furn-caption, .furn-head button:not([aria-pressed=true]):not(#saveFurniture) {
+  color: var(--milk);
+  text-shadow: var(--glass-type);
+}
+#panel #choices p, #panel .pause-version { line-height: 1.38; }
+.volume-fill, #markers .mark i { background: var(--cream); }
+#panel .choice.mixer { background: #0c20395e; }
+#panel .choice.mixer:focus-within { outline-color: var(--milk); }
+
+/* Filled actions use the same material across menus. In segmented controls
+   only the selected option receives the full cream fill. */
+#zones button[aria-pressed=true],
+#panel .choice:not(.mixer),
+#panel[data-menu=pause] .choice:not(.mixer),
+#panel[data-menu=pause] .choice.active:not(.mixer),
+#panel :is(.album-grid, .studio-row) button,
+#panel .slot-btn, #panel .queue-cancel, #chatSend,
+#panel .push-settings button, #panel .push-settings[data-enabled=true] #pushToggle,
+#careRow #treeWater, #previewRow #exitPreview, #saveFurniture,
+#furnitureEditor :is(.furn-tabs, .furn-styles) button[aria-pressed=true],
+#notesDrawer .book-owners button[aria-pressed=true],
+#notesDays button[aria-pressed=true],
+#notesAdd, #notesDateApply, #notesDrawer .notes-row-menu button {
+  color: var(--ink);
+  background: var(--cream);
+  border-color: var(--cream-edge);
+  box-shadow: var(--cream-shadow);
+  text-shadow: none;
+}
+#panel .choice.active:not(.mixer), #panel .choice.expanded, #panel .slot-btn.now,
+#panel .slot-btn.later.selected, #notesDrawer .book-owners button[aria-pressed=true] {
+  border-color: #ffe198;
+  box-shadow: var(--cream-shadow), inset 0 0 0 1px #cb923b85;
+}
+#panel .slot-btn.later.selected { border-color: #9ce3ff; }
+#panel .slot-btn.cancel { background: var(--pane); }
+#panel .slot-picker { background: #12274233; border-color: #fff9e535; }
+#panel .queue-pill { background: #d6f2f9ed; border-color: var(--glass-edge); }
+#panel .fabrics { color: var(--ink); background: var(--pane); }
+#panel :is(#close,.return-pause), #notesClose, #cancelFurniture {
+  color: var(--milk);
+  background: #ffffff20;
+  box-shadow: inset 0 0 0 1px #fff8df45;
+}
+#furnitureEditor .furn-pins [aria-pressed=true] svg { background: var(--cream); }
+.furn-styles button[aria-pressed=false] { background: #10294449; }
+
+/* Notebook keeps the reading surface light, including the checked rows. */
+#notesDrawer { --rule: var(--line); }
+#notesDrawer .note-tools, #notesDrawer #notesDays {
+  background: #152c482e;
+  border-color: #fff8df38;
+}
+#notesDays button:not([aria-pressed=true]), #notesToday, #bookProgress {
+  color: var(--milk);
+  text-shadow: var(--glass-type);
+}
+#notesDays button[aria-current=date]:not([aria-pressed=true]) { color: #ffe8a6; }
+#notesScroll { background: var(--pane); color: var(--ink); }
+#notesDrawer .notes-delete { background: #ffe3da; color: #952c46; }
+#notesDrawer input:not([type=checkbox]), #chatInput, #panel .push-settings input[type=time] {
+  color: var(--ink);
+  background: #fffdf4ef;
+  border-color: #21385636;
+}
+#notesInput::placeholder, #chatInput::placeholder { color: #52647a; opacity: 1; }
+#notesDrawer input:not([type=checkbox]):focus, #chatInput:focus {
+  border-color: #86d4ff;
+  box-shadow: 0 0 0 2px #86d4ff33;
+}
+
+/* Keep the two owners' pink and blue message colours and receipt meanings. */
+#panel .chat-date::before, #panel .chat-date::after { background: #fff8df49; }
+#panel .chat-date span { background: #1126405c; }
+#panel .chat-message.ppa .chat-bubble { background: #ffd0e0e8; }
+#panel .chat-message.tbv .chat-bubble { background: #c4e6ffe8; }
+#panel .chat-bubble, #chatInput { -webkit-backdrop-filter: none; backdrop-filter: none; }
+#chatStatus { color: #ffedd1; text-shadow: var(--glass-type); }
+#panel .chat-receipt { filter: drop-shadow(0 1px 1px #0e213e80); }
+#panel .chat-receipt.sent { color: #96efbf; }
+#panel .chat-receipt.read { color: #9fddff; }
+
+/* Forecast and reminder details have dark text on chilled ivory paper. */
+#panel .wx-view:not(.at-night) {
+  color: var(--ink);
+  background: linear-gradient(#aadff4ef,#d3f2fbee 66%,#fff1c3e8);
+}
+#panel .wx-metrics, #panel .wx-days, #panel .wx-hour:not([aria-current=time]),
+#panel .push-settings section, #panel .push-settings footer {
+  color: var(--ink);
+  background: var(--pane);
+  box-shadow: 0 2px 5px #13263f24;
+}
+#panel .wx-metrics div + div, #panel .wx-day + .wx-day { border-color: var(--line); }
+#panel #choices .wx-days p { color: var(--ink); text-shadow: none; padding: .75em; }
+#panel .wx-hour[aria-current=time] { background: #142b47a6; border-color: var(--cream-edge); }
+#panel .wx-day[aria-pressed=true] { background: var(--cream); box-shadow: inset 3px 0 #c59247; }
+#panel .wx-title button:not(:disabled):active { color: var(--ink); background: var(--cream); }
+#panel .push-settings footer { background: #fffaf0f5; }
+#panel .push-settings[data-enabled=true] .push-device { border-color: #9cedca; }
+#panel .push-settings[data-enabled=true] #pushState { color: #12624f; }
+#panel .push-settings button { border-color: #96754347; }
+#panel .push-settings button:disabled { color: #36465a; background: #fffdf489; opacity: .8; }
+
+@media (hover:hover) {
+  #panel button:enabled:hover, #notesDrawer button:enabled:hover, #furnitureEditor button:enabled:hover {
+    filter: brightness(1.045);
+  }
+  #zones button[aria-pressed=false]:hover, #zones #notesOpen:hover { background: #fff8df27; }
+}
+
+/* Daily water changes the fill. Pending notes have an independent red rim. */
+#markers .mark[data-progress=none] i { background: linear-gradient(#fff1a6, #ffc34c); }
+#markers .mark[data-progress=partial] i { background: linear-gradient(#bceaff, #64b5fa); }
+#markers .mark[data-progress=complete] i { background: linear-gradient(#c9f6cf, #75d59d); }
+#markers .mark[data-progress=complete]:not(:focus-visible,:active,[data-urgent=true]) i { opacity: .5; }
+#markers .mark[data-progress=complete]:is(:active,:focus-visible) i { opacity: 1; }
+#markers .mark[data-progress=complete][data-urgent=true]:not(:active,:focus-visible) i {
+  background: linear-gradient(#c9f6cf80, #75d59d80);
+  border-color: #fffef477;
+}
+#markers .mark[data-progress=complete][data-urgent=true]:not(:active,:focus-visible) i svg { opacity: .5; }
+@media (hover:hover) {
+  #markers .mark[data-progress=complete]:not([data-urgent=true]):hover i { opacity: 1; }
+}
+#markers .mark[data-urgent=true] i { box-shadow: 0 0 0 3px #ee514b, 0 3px 8px #722c2f6e; }

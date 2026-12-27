@@ -112,11 +112,11 @@ test('Cofi keeps a brown crown, white blaze and asymmetric muzzle in every pose'
       assert.ok(hit, 'no gap in the coat');
       return new Color().fromBufferAttribute(mesh.geometry.attributes.color,hit.face.a).getHex();
     }
-    for(const x of [-.071,.001,.071]) assert.equal(sample(x,.016,true),0x4b3028);
+    for(const x of [-.071,.001,.071]) assert.equal(sample(x,.016,true),0x291915);
     assert.equal(sample(.001,.08),0xfffcf4);
-    assert.equal(sample(-.065,-.052),0x4b3028);
+    assert.equal(sample(-.065,-.052),0x291915);
     assert.equal(sample(.065,-.052),0xfffcf4);
-    assert.equal(sample(.027,-.124),0x4b3028);
+    assert.equal(sample(.027,-.124),0x291915);
   }
   ppa.pose('relax',1.5);
   assert.equal(lap.visible,false);

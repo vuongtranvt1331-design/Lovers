@@ -6,6 +6,7 @@ import { FocusState } from '../js/state.js';
 import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js';
 import { icon } from './icons.js';
 import { miniature } from './miniatures.js';
+import { markerProgress } from './markerProgress.js';
 import { keepsakes } from './keepsakes.js';
 import { furnitureEditor } from './furniture.js';
 import { bindNotebook } from './notebook.js';
@@ -633,6 +634,18 @@ function updateOwnNoteLabel() {
   if (label.firstChild.textContent !== text) label.firstChild.textContent = text;
   label.setAttribute('aria-label', text ? 'Mở ghi chú · ' + text : 'Mở ghi chú');
 }
+function updateMarkers() {
+  const now = Date.now();
+  const required = book?.requiredActivities();
+  const rewardFor = id => FocusState.activityRewardStatus(profile, id, now);
+  for (const [id, marker] of markers) {
+    const state = markerProgress(optionsFor(zone,id,profile), required, rewardFor);
+    marker.dataset.progress = state.progress;
+    marker.dataset.urgent = String(state.urgent);
+    const description = state.total ? 'Đã nhận nước ' + state.claimed + '/' + state.total : 'Không có thưởng nước';
+    marker.setAttribute('aria-description', description + (state.urgent ? ' · Có việc trong ghi chú' : ''));
+  }
+}
 let lastMessage;
 function changed() {
   if (!view || !zone) return;
@@ -661,15 +674,8 @@ function changed() {
   if (lastMessage !== undefined && latest?.kind === 'text' && lastMessage !== latest.id && Date.now()-latest.at < 12000)
     view.received(latest.to.toLowerCase());
   lastMessage = latest?.id || '';
-  const exerciseAlert = FocusState.needsExercise(profile);
-  const studyAlert = Boolean(FocusState.needsStudy(profile));
   book?.syncActivityNotes(room.status === 'online');
-  for (const [id, marker] of markers) {
-    marker.dataset.urgent = String(
-      (zone === 'park' && exerciseAlert && (id === 'track' || id === 'gym')) ||
-      (studyAlert && ((zone === 'home' && id === 'books') || (zone === 'town' && id === 'study')))
-    );
-  }
+  updateMarkers();
   for (const id of profiles) {
     const label = labels.get(id);
     label.dataset.me = id === profile;
@@ -1120,7 +1126,7 @@ export async function boot(scene) {
       play();
     },
     () => { updateAmbience(); schedule(); },
-    () => { updateOwnNoteLabel(); if (areas) drawLabels(); }
+    () => { updateOwnNoteLabel(); updateMarkers(); if (areas) drawLabels(); }
   );
   started = true;
   switchZone(players[profile].zone);
