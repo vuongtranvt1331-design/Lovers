@@ -17,7 +17,6 @@
   font-size:.87em;
 }
 #partner.together img {width:calc(var(--size)*.63);height:calc(var(--size)*.63)}
-#weather .metrics {display:none}
 #weather .weather-text b {gap:.33em;letter-spacing:-.03em}
 #weather[data-stale=true] #temperature {color:#e3edf6}
 #hud #weather {gap:.45em;padding:0 .86em 0 .65em}

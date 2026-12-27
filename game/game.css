@@ -189,19 +189,17 @@ svg {
   color: #ffdd83;
 }
 .metrics {
-  margin-top: 3px;
+  margin-top: 2px;
   display: flex;
   align-items: center;
-  gap: 0.2em;
-  font-size: 0.79em;
+  gap: 0.3em;
+  font-size: max(11px, 0.9em);
+  font-variant-numeric: tabular-nums;
   font-weight: 900;
 }
 .metrics svg {
   width: 1.08em;
   height: 1.08em;
-}
-.metrics i:nth-of-type(2) {
-  margin-left: auto;
 }
 #weather[data-stale='true'] .metrics {
   color: #cad2dc;
@@ -1194,12 +1192,6 @@ h2 {
   #hud #weather {
     font-size: clamp(9.5px, 2.7vw, 11.5px);
     padding-inline: 1px;
-  }
-  .metrics {
-    gap: 1px;
-  }
-  .metrics i:nth-of-type(2) {
-    margin-left: 2px;
   }
 }
 @media (max-width: 360px) {

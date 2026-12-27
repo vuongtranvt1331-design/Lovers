@@ -10,9 +10,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
-  <meta name="pocket-version" content="PPA0.5.3 · 15:00 27 DEC 26">
-  <meta name="pocket-release" content="PPA0.5.3-79d456779a3e">
-  <link rel="stylesheet" href="./app/style-2412ca96b9e9.css">
+  <meta name="pocket-version" content="PPA0.5.4 · 15:08 27 DEC 26">
+  <meta name="pocket-release" content="PPA0.5.4-9190384753b1">
+  <link rel="stylesheet" href="./app/style-0ebd8c18a00e.css">
 </head>
 <body>
   <div id="loading">
@@ -26,11 +26,11 @@
     <div id="markers"></div>
     <header class="row top left" id="hud">
       <button class="tile icon" id="pause" data-icon="pause" aria-label="Tạm dừng"></button>
-      <button class="tile" id="weather" aria-label="Thời tiết Hà Nội" aria-haspopup="dialog">
+      <button class="tile" id="weather" aria-label="Thời tiết Hà Nội" aria-describedby="temperature uv" aria-haspopup="dialog">
         <span id="skyIcon" data-icon="weather"></span>
         <span class="weather-text">
           <b>Hà Nội <strong id="temperature">—°</strong></b>
-          <span class="metrics"><i data-icon="drop"></i><span id="rain">— mm</span><i data-icon="rays"></i><span id="uv">UV —</span></span>
+          <span class="metrics"><i data-icon="rays" aria-hidden="true"></i><span id="uv">UV —</span></span>
         </span>
       </button>
       <button id="partner" class="player-chip" aria-haspopup="dialog">
@@ -102,6 +102,6 @@
       <ul id="notesList" aria-label="Việc trong ngày"></ul>
     </div>
   </dialog>
-  <script type="module" src="./app/start-3e88dcdd9f45.js"></script>
+  <script type="module" src="./app/start-61b2b0c0d5bb.js"></script>
 </body>
 </html>

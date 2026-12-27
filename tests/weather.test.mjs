@@ -84,10 +84,12 @@ test('offline forecasts preserve the fetch stamp and drop expired Hanoi dates at
 
 test('a recent legacy cache triggers one immediate refresh and minute ticks leave the modal intact', async t => {
   const changes = [], nodes = new Map();
-  let now = instant, timer, saved = { ...report(), at: instant - 60_000 };
+  let now = instant, timer, saved = { ...report({ uv_index: 0 }), at: instant - 60_000 };
   t.mock.method(Date, 'now', () => now);
   t.mock.method(globalThis, 'setInterval', fn => { timer = fn; });
-  const api = t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => week().data }));
+  const forecast = week().data;
+  forecast.current.uv_index = 4.74;
+  const api = t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => forecast }));
   globalThis.document = { addEventListener() {}, getElementById(id) {
     if (!nodes.has(id)) nodes.set(id, { dataset: {} });
     return nodes.get(id);
@@ -98,7 +100,9 @@ test('a recent legacy cache triggers one immediate refresh and minute ticks leav
   globalThis.addEventListener = () => {};
   t.after(() => { delete globalThis.document; delete globalThis.localStorage; delete globalThis.addEventListener; });
   watchWeather(w => changes.push(w));
+  assert.equal(nodes.get('uv').textContent, 'UV 0');
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(nodes.get('uv').textContent, 'UV 4,7');
   assert.deepEqual(changes.map(w => w.days.length), [0, 7]);
   now += 60_000;
   await timer();

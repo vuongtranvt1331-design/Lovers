@@ -149,12 +149,11 @@ export function watchWeather(onChange) {
     const w = weatherAt(saved);
     // The modal needs a new active hour, sunrise/sunset, and freshness transitions.
     // The changing minute alone should not interrupt scrolling.
-    const key = [saved?.at, w.local.slice(0, 13), w.night, w.stale, w.temp].join('/');
+    const key = [saved?.at, w.local.slice(0, 13), w.night, w.stale, w.temp, w.uv].join('/');
     if (last === key) return;
     last = key;
     byId('skyIcon').innerHTML = weatherIcon(w.symbol);
     byId('temperature').textContent = (w.temp == null ? '—' : Math.round(w.temp)) + '°C';
-    byId('rain').textContent = fmt(w.mm) + ' mm';
     byId('uv').textContent = 'UV ' + fmt(w.uv);
     byId('weather').dataset.stale = w.stale;
     byId('weather').title = 'Hà Nội · ' + describeWeather(w).join(' · ');
