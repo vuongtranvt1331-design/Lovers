@@ -155,7 +155,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
     FocusState.completeNotesQuest(owner, date).catch(() => claimed.delete(owner));
   }
   const notes = createNotesDrawer(currentProfile, () => online, updateProgress);
-  const refreshMoods = bindMoodPicker(dialog, currentProfile, () => online, notes.report, play);
+  const refreshMoods = bindMoodPicker(dialog, currentProfile, () => roomOnline, notes.report, play);
   notes.mount();
   for (const owner of ['ppa', 'tbv']) {
     document.querySelector('#notes' + owner.toUpperCase() + ' img').src = faces[owner];

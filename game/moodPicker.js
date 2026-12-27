@@ -1,7 +1,8 @@
 import { MOODS } from '../js/moods.js';
 import { FocusState } from '../js/state.js';
 
-const moodOf = owner => FocusState.data?.users?.[owner]?.mood || '';
+const profileOf = owner => FocusState.data?.users?.[owner];
+const moodOf = owner => profileOf(owner)?.mood || '';
 
 export function partnerMood(owner) {
   const node = document.getElementById('partnerMood');
@@ -16,7 +17,10 @@ export function partnerMood(owner) {
 
 export function bindMoodPicker(dialog, currentProfile, online, report, play) {
   const bar = dialog.querySelector('#moodPicker');
-  let pending = false;
+  // Keep local intent separate from the confirmed room and from the other profile.
+  const pending = new Map();
+  let errorOwner;
+  const selected = owner => pending.get(owner)?.value ?? moodOf(owner);
   const buttons = MOODS.map(({ id, label }) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -28,36 +32,80 @@ export function bindMoodPicker(dialog, currentProfile, online, report, play) {
     return button;
   });
 
-  function refresh() {
+  function render() {
     if (!dialog.open) return;
     const owner = dialog.dataset.owner;
     const mine = owner === currentProfile();
-    const mood = moodOf(owner);
+    const mood = mine ? selected(owner) : moodOf(owner);
     bar.dataset.selected = String(Boolean(mood));
     bar.setAttribute('aria-label', mine ? 'Cảm xúc của bạn. Chạm lại để bỏ chọn.' : 'Cảm xúc của ' + owner.toUpperCase());
-    bar.setAttribute('aria-busy', String(pending));
     for (const button of buttons) {
-      button.disabled = !mine || pending || !online();
+      button.disabled = !mine;
       button.setAttribute('aria-pressed', String(mood === button.dataset.mood));
     }
   }
 
-  async function select(id) {
+  function select(id) {
     const owner = dialog.dataset.owner;
-    if (owner !== currentProfile() || pending || !online()) return;
-    pending = true;
+    if (owner !== currentProfile()) return;
+    const profile = profileOf(owner);
+    const job = pending.get(owner) ?? { saving: false, value: profile?.mood };
+    job.value = job.value === id ? '' : id;
+    job.version = profile?.moodVersion ?? 0;
+    pending.set(owner, job);
     refresh();
-    try {
-      const saved = await FocusState.setMood(owner, moodOf(owner) === id ? '' : id);
-      if (dialog.open && dialog.dataset.owner === owner) {
-        report(saved ? '' : 'Cảm xúc vừa đổi trên máy khác. Bạn chọn lại nhé.');
-        if (saved) play();
+    play();
+    if (errorOwner === owner) {
+      errorOwner = undefined;
+      report('');
+    }
+  }
+
+  // setMood captures a revision at call time. Wait for each write before
+  // sending only the latest tap, including an explicit clear ('').
+  async function flush(owner, job) {
+    job.saving = true;
+    const conflict = 'Cảm xúc vừa đổi trên máy khác. Bạn chọn lại nhé.';
+    let error = '';
+    while (online()) {
+      const { value, version } = job;
+      const current = profileOf(owner);
+      if (value === (current?.mood ?? '')) break;
+      if (version !== (current?.moodVersion ?? 0)) {
+        error = conflict;
+        break;
       }
-    } catch {
-      if (dialog.open && dialog.dataset.owner === owner) report('Chưa lưu được cảm xúc. Bạn thử lại nhé.');
-    } finally {
-      pending = false;
-      refresh();
+      try {
+        const saved = await FocusState.setMood(owner, value);
+        if (!saved) {
+          if (job.version !== version) continue;
+          if (job.value !== moodOf(owner)) error = conflict;
+          break;
+        }
+      } catch {
+        if (job.value !== value) continue;
+        error = 'Chưa lưu được cảm xúc. Bạn thử lại nhé.';
+        break;
+      }
+      if (job.value === value) break;
+      // Advance only over our own write, never over a newer remote edit.
+      if (job.version === version) job.version = version === Number.MAX_SAFE_INTEGER ? 1 : version + 1;
+    }
+    job.saving = false;
+    if (!online() && !error && job.value !== moodOf(owner)) return;
+    pending.delete(owner);
+    render();
+    if (error && dialog.open && dialog.dataset.owner === owner && currentProfile() === owner) {
+      errorOwner = owner;
+      report(error);
+    }
+  }
+
+  function refresh() {
+    render();
+    if (!online()) return;
+    for (const [owner, job] of pending) {
+      if (!job.saving) void flush(owner, job);
     }
   }
   return refresh;

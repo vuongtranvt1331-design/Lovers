@@ -295,13 +295,13 @@ label.notes-entry {
   transition: opacity .15s ease, background-color .15s ease;
 }
 #moodPicker button[aria-pressed=true] {
+  transition: none;
   background: var(--cream);
   box-shadow: var(--cream-shadow);
   opacity: 1;
 }
 #moodPicker[data-selected=true] button[aria-pressed=false] { opacity: .3; }
 #moodPicker button:enabled:active i { transform: scale(.92); }
-#moodPicker[aria-busy=true] { cursor: wait; }
 #notesDrawer.compact:focus-within #moodPicker { padding-block: 0; }
 #notesDrawer.tiny #moodPicker,
 #notesDrawer.compact:has(#notesInput:focus) #moodPicker { display: none; }
