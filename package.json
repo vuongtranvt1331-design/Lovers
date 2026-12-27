@@ -1,6 +1,6 @@
 {
   "name": "pocket-space",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "private": true,
   "type": "module",
   "scripts": {
@@ -18,5 +18,5 @@
     "terser": "5.51.4",
     "three": "0.160.0"
   },
-  "versionTime": "2026-12-27T09:24:09.439Z"
+  "versionTime": "2026-12-27T09:43:14.290Z"
 }

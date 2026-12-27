@@ -1,4 +1,5 @@
 import { FocusState } from '../js/state.js';
+import { signalChat } from './pushClient.js';
 
 const other = id => id === 'ppa' ? 'tbv' : 'ppa';
 const clock = new Intl.DateTimeFormat('vi-VN', {
@@ -217,6 +218,7 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
       } else notify(error);
       return;
     }
+    signalChat(other(owner));
     if (drafts[owner] === raw) {
       drafts[owner] = '';
       if (active) view.input.value = '';

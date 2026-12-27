@@ -1,5 +1,7 @@
 import { placeAreaMarker, placeCaptions } from './captions.js';
 import { bindChat } from './chat.js';
+import { notificationClient } from './pushClient.js';
+import { showNotificationSettings } from './notificationSettings.js';
 import { FocusState } from '../js/state.js';
 import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from '../js/catalog.js';
 import { icon } from './icons.js';
@@ -227,6 +229,10 @@ function updateConnectionIndicator(node = el('connectionIndicator')) {
   node.setAttribute('aria-label', info.label + ' · Chạm để kiểm tra lại');
   node.title = info.label + ' · Chạm để kiểm tra lại';
 }
+const notifications = notificationClient(() => profile);
+function openNotifications() {
+  showNotificationSettings({modal, choices, showMenu, pause, client: notifications});
+}
 function pause() {
   showMenu('Pocket Space', 'pause');
   studio.shortcuts();
@@ -300,6 +306,7 @@ function pause() {
   conn.innerHTML = '<i class="conn-dot" aria-hidden="true"></i><span class="conn-label"></span>';
   choices.append(conn);
   updateConnectionIndicator(conn);
+  choice('Thông báo', null, openNotifications).id = 'openNotifications';
   choice(
     effects ? 'Hiệu ứng thời tiết · Bật' : 'Hiệu ứng thời tiết · Tắt',
     null,
@@ -1131,12 +1138,65 @@ export async function boot(scene) {
   el('world').removeAttribute('aria-busy');
   loading.hidden = true;
   if (!loaded) notify('Một số mẫu chưa tải được. Đang dùng đồ mặc định.');
+  void followPush();
+}
+// Both cold starts and taps on an already running app open the same view.
+// Never interrupt an in-progress write or discard a furniture edit.
+let pendingPush, routing = false, routeRetry;
+function receivePush({target, profile: owner}) {
+  if (!profiles.includes(owner) || !['chat','settings','activity','notes','garden'].includes(target)) return;
+  pendingPush = {target, owner};
+  void followPush();
+}
+async function followPush() {
+  if (!pendingPush || !started || routing) return;
+  clearTimeout(routeRetry);
+  if (busy || editor.active) {
+    routeRetry = setTimeout(followPush, 500);
+    return;
+  }
+  const {target, owner} = pendingPush;
+  pendingPush = null;
+  routing = true;
+  try {
+    if (profile === owner && target === 'chat' && modal.open && menu === 'chat') return;
+    for (const dialog of [modal, notebook]) {
+      if (!dialog.open) continue;
+      const closed = new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
+      dialog.close();
+      await closed;
+    }
+    if (profile !== owner) await chooseProfile(owner);
+    if (target === 'chat') chat.open();
+    else if (target === 'settings') openNotifications();
+    else if (target === 'notes') book.openNotes();
+    else if (target === 'garden') switchZone('garden');
+    else {
+      switchZone(players[profile].zone);
+      activityPanel(areas.find(a => a.id === players[profile].area) || areas[0]);
+    }
+  } catch { notify('Chưa mở được mục này. Bạn thử lại nhé.'); }
+  finally {
+    routing = false;
+    if (pendingPush) void followPush();
+  }
 }
 function registerOffline() {
+  function readPushHash() {
+    const match = /^#push\/(activity|chat|garden|notes|settings)\/(ppa|tbv)$/.exec(location.hash);
+    if (!match) return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    receivePush({target:match[1], profile:match[2]});
+  }
+  window.addEventListener('hashchange', readPushHash);
+  readPushHash();
   if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', e => {
+      if (e.data?.type === 'POCKET_OPEN') receivePush(e.data);
+    });
     // Keep this document on its current immutable assets. The updated
     // worker serves the new release on the next visit without a mid-boot reload.
-    navigator.serviceWorker.register('./sw.js').then((reg) => {
+    navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then((reg) => {
       const activate = (worker) => worker?.postMessage({ type: 'SKIP_WAITING' });
       if (reg.waiting && navigator.serviceWorker.controller) activate(reg.waiting);
       reg.addEventListener('updatefound', () => {

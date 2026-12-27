@@ -1,0 +1,185 @@
+#panel[data-menu="notifications"] {
+  width: min(430px, calc(var(--play-width) - var(--safe-left) - var(--safe-right) - 20px));
+  overflow: auto;
+  scroll-padding-block: 64px 72px;
+  touch-action: auto;
+  font-size: clamp(14px, 3.9vw, 16px);
+}
+#panel[data-menu="notifications"] header { padding: .34em .55em; gap: .75em; }
+#panel[data-menu="notifications"] #choices { padding: .65em; }
+.push-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .65em;
+  font-size: .94em;
+}
+.push-settings [hidden] { display: none; }
+.push-settings section, .push-settings footer {
+  border-radius: 1.13em;
+  padding: .68em .9em;
+  border: 1px solid #fffdf391;
+  background: #fffdf5af;
+  box-shadow: var(--glass-shadow);
+  min-width: 0;
+}
+.push-settings .push-device, .push-settings footer { grid-column: 1/-1; }
+.push-settings .push-device { background: linear-gradient(125deg,#fff0c7dc,#fff9edef); }
+.push-settings[data-enabled=true] .push-device { background: linear-gradient(125deg,#dcf7e4de,#fffcedee); }
+.push-settings strong, .push-settings h3 { font-weight: 1000; font-size: 1.08em; margin: 0; }
+.push-settings h3 {
+  display: flex;
+  align-items: center;
+  gap: .35em;
+  justify-content: space-between;
+  padding: .12em 0 .34em;
+}
+.push-settings small { display: block; color: #435872; line-height: 1.38; font-weight: 750; font-size: .89em; }
+.push-settings h3 small { font-size: .78em; white-space: nowrap; }
+.push-line, .push-period {
+  display: flex;
+  gap: .52em;
+  align-items: center;
+  min-height: 44px;
+}
+.push-line + .push-line:not(.push-owner),
+.push-preview:not([hidden]) + .push-line,
+.push-quiet { border-top: 1px solid #3146591c; }
+.push-quiet { margin-top: .44em; }
+.push-line:has([type=time]) { padding-block: 2px; }
+.push-line > small { font-variant-numeric: tabular-nums; }
+.push-line > :is(strong, span) { flex: 1; }
+.push-line svg { width: 1.55em; height: 1.55em; }
+.push-device .push-line:first-child svg { width: 2em; height: 2em; }
+.push-settings button {
+  min-height: 44px;
+  border: 1px solid #30486129;
+  border-radius: .92em;
+  background: #fffcf3c4;
+  box-shadow: 0 2px 0 #30486121;
+  padding: .4em .8em;
+  font-weight: 950;
+}
+.push-settings button:active:not(:disabled) { transform: translateY(1px); }
+#pushToggle, #pushSave { background: var(--navy); color: white; }
+.push-settings[data-enabled=true] #pushToggle { background: #fffdf391; color: var(--ink); }
+.push-owner { margin-block: .24em; }
+.push-owner label, .push-switch {
+  min-height: 44px;
+  cursor: pointer;
+  position: relative;
+  display: grid;
+  align-items: center;
+}
+.push-settings input:not([type=time]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.push-owner label span {
+  display: flex;
+  pointer-events: none;
+  gap: .26em;
+  align-items: center;
+  justify-content: center;
+  width: 5.2em;
+  height: 2.4em;
+  font-weight: 975;
+  border-radius: 2em;
+  background: #fffdf7c4;
+  border: 1.5px solid #243d5929;
+}
+.push-owner label svg { width: 1em; height: 1em; display: none; }
+.push-owner input:checked + span svg { display: block; }
+.push-owner input[value=ppa]:checked + span { color: #80234c; background: #ffd6e5; border-color: #db87a6; }
+.push-owner input[value=tbv]:checked + span { color: #164a77; background: #c8e7ff; border-color: #68a7d4; }
+.push-settings input:focus-visible + :is(i,span) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.push-tests {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: .5em;
+  margin-top: .62em;
+}
+.push-tests button { padding-inline: .26em; font-size: .93em; }
+#pushNow { background: #ffe598; }
+.push-switch i {
+  display: block;
+  pointer-events: none;
+  width: 46px;
+  border-radius: 22px;
+  padding: 3px;
+  background: #78899d;
+  box-shadow: inset 0 1px 3px #13263f27;
+}
+.push-switch i::after {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #13263f40;
+}
+.push-switch input:checked + i { background: #207e72; }
+.push-switch input:checked + i::after { transform: translateX(20px); }
+.push-settings input[type=time] {
+  appearance: none;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 7.25em;
+  height: 44px;
+  border: 1px solid #29415d26;
+  background: #ffffffac;
+  padding: 0 .22em;
+  font: 850 16px Nunito, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  border-radius: .75em;
+  text-align: center;
+  color: var(--ink);
+  color-scheme: light;
+}
+.push-settings input[type=time]::-webkit-date-and-time-value { text-align: center; }
+.push-settings input[type=time]:disabled,
+.push-settings input:disabled + :is(i,span) { opacity: .56; }
+.push-settings input[type=time]::-webkit-calendar-picker-indicator { padding: 0; margin: 0; }
+.push-preview { padding-left: 1.05em; color: #344f70; }
+.push-preview small {
+  background: #d9e8f6a6;
+  border-radius: .9em;
+  padding: .56em .85em;
+  margin-bottom: .65em;
+}
+.push-preview b { display: block; color: var(--ink); font-weight: 975; }
+.push-period { justify-content: space-between; }
+.push-period input { flex: 1; }
+.push-settings footer {
+  display: flex;
+  gap: .75em;
+  align-items: center;
+  position: sticky;
+  bottom: .36em;
+  z-index: 2;
+  background: #f9f8ef;
+  padding-block: .5em;
+  box-shadow: 0 -3px 12px #243d5919;
+}
+.push-settings [role=status] { flex: 1; overflow-wrap: anywhere; font-size: .92em; }
+.push-settings [data-error=true] { color: #9f2e42; }
+@media (min-width: 740px) {
+  #panel[data-menu="notifications"] { width: min(744px, calc(var(--play-width) - var(--safe-left) - var(--safe-right) - 24px)); }
+  .push-settings { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .push-device { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .4em 1.75em; align-items: center; }
+  .push-device .push-tests, .push-device .push-owner { margin: 0; }
+}
+@media (max-width: 359px) {
+  .push-settings section { padding-inline: .64em; }
+  .push-line, .push-period { gap: .36em; }
+  .push-line > svg { width: 1.36em; height: 1.36em; }
+  .push-settings input[type=time] { width: 6.2em; position: relative; }
+  .push-settings input[type=time]::-webkit-calendar-picker-indicator {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+  }
+}

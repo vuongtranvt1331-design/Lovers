@@ -1,6 +1,9 @@
 # Local secrets, dependencies, and Firebase Emulator data
 .env
 .env.*
+.wrangler/
+.dev.vars*
+.secrets/
 !.env.example
 node_modules/
 Pocket-Space-3D.zip

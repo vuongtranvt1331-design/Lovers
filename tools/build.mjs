@@ -36,7 +36,7 @@ const {outputFiles:[loader]} = await build({...options, entryPoints:['tools/load
     SCENE:quote(basename(scene.path)), SCENE_INTEGRITY:quote(scene.integrity)}});
 const start = 'app/start-' + hash(loader.contents) + '.js';
 
-const sheets = ['game','notebook','chat','activities','forecast','miniature','furniture'].map(name => read('game/' + name + '.css'));
+const sheets = ['game','notebook','chat','activities','forecast','miniature','furniture','notificationSettings'].map(name => read('game/' + name + '.css'));
 const {outputFiles:[css]} = await build({minify:true, write:false, charset:'utf8',
   target:options.target, stdin:{loader:'css',contents:sheets.join('\n')}});
 const styles = 'app/style-' + hash(css.contents) + '.css';

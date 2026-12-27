@@ -5,9 +5,9 @@
  */
 'use strict';
 
-const VERSION = 'PPA0.5.6-25769c9e1dce';
-const BUNDLE = ["app/core-9ef75eacaaf5.bin","app/scene-f5fb58cec656.bin","app/start-19b8ec6676e4.js","app/style-c51b69d9f346.css"];
-const BUNDLE_INTEGRITY = {"app/core-9ef75eacaaf5.bin":"sha384-Ey+j8MUvMOLxJixbVaqs0S0qnr26x6rH95Aw0MK5RV8nNhEEWGZfJcMjS0/XhAhc","app/scene-f5fb58cec656.bin":"sha384-+MVyadZcfpaqQnSYPXhgMuO1rOmHeYbvbAXOQo0K+u5SiYF9tcMSWIFhAfAQjsuD"};
+const VERSION = 'PPA0.5.7-4634152f36e1';
+const BUNDLE = ["app/core-1e7496faa2a6.bin","app/scene-f5fb58cec656.bin","app/start-3bc0103a0e8d.js","app/style-78ad3fba8365.css"];
+const BUNDLE_INTEGRITY = {"app/core-1e7496faa2a6.bin":"sha384-xWAkpae3ufUPbVI0JTiynI5/XOlfUL+35rfF2VyL1Xt30YDQq8noo6lxoAOl5LAF","app/scene-f5fb58cec656.bin":"sha384-+MVyadZcfpaqQnSYPXhgMuO1rOmHeYbvbAXOQo0K+u5SiYF9tcMSWIFhAfAQjsuD"};
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
@@ -25,6 +25,43 @@ function inScope(url) { return url.origin === SCOPE.origin && url.pathname.start
 function appNavigation(url) {
   return inScope(url) && [SCOPE.pathname, localURL('index.html').pathname].includes(url.pathname);
 }
+
+// Only route to known screens within this installation. Never open a URL
+// supplied in a push payload or persist the contents of a received message.
+function pushRoute(data) {
+  const target = ['activity','chat','garden','notes','settings'].includes(data?.target)
+    ? data.target : 'settings';
+  return {target, profile: data?.profile === 'tbv' ? 'tbv' : 'ppa'};
+}
+self.addEventListener('push', event => {
+  let data;
+  try { data = event.data?.json(); } catch {}
+  const route = pushRoute(data);
+  const title = typeof data?.title === 'string' && data.title.trim() ? data.title.slice(0, 80) : 'Pocket Space';
+  const body = typeof data?.body === 'string' ? data.body.slice(0, 240) : 'Chạm để mở Pocket Space.';
+  event.waitUntil(self.registration.showNotification(title, {
+    body, data: route, icon: localURL('assets/icons/icon-192.png').href,
+    tag: 'pocket-' + route.profile + '-' + route.target, lang: 'vi'
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  const route = pushRoute(event.notification.data);
+  event.notification.close();
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+    const windows = clients.filter(client => appNavigation(new URL(client.url)));
+    const current = windows.find(client => client.focused) || windows[0];
+    const url = localURL('./#push/' + route.target + '/' + route.profile).href;
+    if (current) {
+      try {
+        await current.focus();
+        current.postMessage({type:'POCKET_OPEN', ...route});
+        return;
+      } catch { /* iOS may have unloaded the window between matchAll and focus. */ }
+    }
+    await self.clients.openWindow(url);
+  })());
+});
 function isFirebase(url) { return FIREBASE_MODULES.has(url.href); }
 function shellRequest(url) {
   return inScope(url) && shellPaths.has(url.pathname) && !appNavigation(url);
