@@ -1002,14 +1002,16 @@ export function buildTown(portrait = false) {
     for (let j = 0; j < 6; j++) {
       box((i + 2 * j) % 4 ? stone : 0xefd9b8, -8.5 + i, -.027, -4.5 + j, .981, .058, .982);
     }
-    box(cream, -8.5 + i, .009, 1.048, .979, .075, .177);
+    // Keep a continuous walking lane between the displays and the scooter lane.
+    box(i % 3 ? stone : 0xefd9b8, -8.5 + i, -.027, 1.26, .981, .058, .515);
+    box(cream, -8.5 + i, .009, 1.591, .979, .075, .164);
     box(cream, -8.5 + i, .009, 4.907, .979, .075, .177);
   }
   box(0x787f88, 0, -.056, 2.986, 18, .107, 3.74);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 3; i++) box(cream, side * (2.07 + i * 1.727), .004, 3.003, .982, .012, .089);
-    for (let i = 0; i < 7; i++) box(cream, side * 7.207, .004, 1.541 + i * .475, 1.427, .011, .219);
-    for (const z of [1.289, 4.632]) box(0xffdb86, side * 4.5, .004, z, 9, .011, .059);
+    for (let i = 0; i < 6; i++) box(cream, side * 7.207, .004, 2.016 + i * .475, 1.427, .011, .219);
+    for (const z of [1.79, 4.632]) box(0xffdb86, side * 4.5, .004, z, 9, .011, .059);
   }
   const reflections=[];
   for (const x of [-7.9,-4.06,4.98,7.79]) {
@@ -1171,9 +1173,9 @@ export function buildTown(portrait = false) {
     ball(0xc97435, x + side * .379, .87, -1.492, .168, .099, .114);
   }
   layout.turn('coffee', coffee, -.115, -1.524, -.115, -1.559);
-  if (portrait) tree(-1.94, .551, .53);
-  else tree(-2.003, .364, .705);
-  tree(2.733, .105, .91);
+  if (portrait) tree(-1.94, .134, .53);
+  else tree(-2.003, .039, .705);
+  tree(2.733, -.105, .91);
 
   // A courtyard with terracotta tiles, a low garden wall and a tiled country house.
   box(0x9bcf63, 5.956, .008, -1.987, 6.02, .022, 5.968);
@@ -1208,10 +1210,10 @@ export function buildTown(portrait = false) {
   if (portrait) tree(8.351, -2.761, .753);
   else tree(8.351, -1.323, 1.071);
   for (const x of [3.947, 7.488]) {
-    rounded(cream, x, .178, .567, 1.469, .337, .621, .054);
+    rounded(cream, x, .178, .397, 1.469, .337, .621, .054);
     for (let i = 0; i < 9; i++) {
       const px = x + (i - 4) * .13;
-      const pz = .561 + (i % 2 ? .131 : -.129);
+      const pz = .391 + (i % 2 ? .131 : -.129);
       tuft(jade, px, .43, pz, .188, .198, .175);
       tuft([gold, pink, coral][i % 3], px, .592, pz, .126, .119, .131);
     }

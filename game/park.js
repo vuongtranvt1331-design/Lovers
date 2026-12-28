@@ -49,6 +49,10 @@ export function routeAt(distance, lane) {
   return sample(distance, lane === 0 ? .64 : -.64);
 }
 
+export function parkWalkZ(x) {
+  return -5.70 + .09 * Math.cos(x * .75);
+}
+
 export function onPath(x, z) {
   const dx = Math.max(0, Math.abs(x) - turnX);
   const dz = Math.max(0, Math.abs(z) - turnZ);
@@ -175,6 +179,13 @@ export function buildPark(portrait = false) {
   }
 
   box(grass, 0, -.16, 0, 18, .31, 10);
+  // A flagstone path between the picket fence and the outer running lane.
+  box(grass, 0, -.163, -5.77, 18.8, .309, 1.56);
+  for (let i = 0; i < 22; i++) {
+    const x = (i - 10.5) * .85;
+    rounded(i % 3 ? 0xf4d5a0 : 0xffe4b7, x, -.044, parkWalkZ(x),
+      .827, .093, .998, .043);
+  }
   joggingTrack(root, box);
   for (let i = 0; i < 92; i++) {
     const x = random() * 17.75 - 8.875, z = random() * 9.7 - 4.85;

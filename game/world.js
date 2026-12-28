@@ -10,6 +10,7 @@ import { createSnow } from './snow.js';
 import { snowing } from './weather.js';
 import { buildCamp } from './campsite.js';
 import { createBonsai } from './bonsai.js';
+import { createVisitors } from './visitors.js';
 
 const builders = { home: buildHome, park: buildPark, school: buildWork, town: buildTown, garden: buildCamp };
 const ids = ['ppa', 'tbv'];
@@ -235,6 +236,7 @@ export function createWorld(canvas) {
   world.add(batch(garden()));
   const lighting = createLighting(world, sun, sky, fill, batch);
   const cacheView = sceneryCache(renderer, world, camera);
+  const visitors = createVisitors(world, shadow, Boolean(cacheView));
   if (cacheView) {
     for (const light of [sun, sky, fill]) light.layers.enable(1);
     for (const actor of Object.values(actors)) {
@@ -308,7 +310,7 @@ export function createWorld(canvas) {
     // The portrait floor plan faces +X. A small roll keeps the long walls nearly
     // parallel to the display while the viewer can still see the sides of props.
     if (vertical) {
-      const requiredWidth = place === 'town' ? 14.2 : place === 'home' ? 11.42 : 12.3;
+      const requiredWidth = place === 'town' ? 14.2 : place === 'home' ? 11.42 : place === 'park' ? 13.2 : 12.3;
       frameWidth = Math.max(requiredWidth, 21.7 * width / height);
     } else if (place === 'home' && width > 1024) {
       frameWidth = Math.max(20.1, (10.55 * width) / height);
@@ -434,6 +436,7 @@ export function createWorld(canvas) {
     if (area) world.remove(area.root);
     area = next;
     place = zone;
+    visitors.open(zone);
     snow.update(place, snowEnabled);
     if (!reflow) drivingSince = null;
     world.add(area.root);
@@ -619,6 +622,7 @@ export function createWorld(canvas) {
         aim();
       }
     }
+    visitors.frame(t, height > width);
     if (viewChanged) {
       cacheView?.();
       viewChanged = false;
