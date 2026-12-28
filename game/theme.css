@@ -170,11 +170,11 @@
   display: grid;
   height: fit-content;
   grid-template-columns: minmax(0,1fr);
-  grid-template-rows: auto minmax(0,max-content);
+  grid-template-rows: auto minmax(0,1fr);
   overflow: hidden;
 }
 #panel[data-menu=pause] #choices {
-  grid-template-rows: minmax(0,max-content) auto;
+  grid-template-rows: minmax(0,1fr) auto;
   min-height: 0;
   padding: 0;
   gap: 0;
