@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { airQualityURL, describeWeather, forecastURL, interfaceTheme, scorching, snowing, watchWeather, weatherAt } from '../game/weather.js';
+import { airQualityURL, describeWeather, forecastURL, interfaceTheme, scorching, snowing, watchWeather, weatherAt, weatherColor } from '../game/weather.js';
+import { renderForecast } from '../game/forecast.js';
 import { createAtmosphere } from '../game/atmosphere.js';
 
 const instant = Date.parse('2026-12-22T17:15:00+07:00');
@@ -111,6 +112,29 @@ function airSample(pm2_5, time = '2026-12-22T17:00') {
   return { current: { time, pm2_5 } };
 }
 
+test('HUD colors follow the visible temperature, UV index and hourly dust level independently', () => {
+  const ranges = {
+    temperature: [[-1,'blue'], [14.4,'blue'], [14.5,'green'], [25,'green'], [25.9,'yellow'], [28,'yellow'], [29,'red']],
+    uv: [[0,'green'], [2.9,'green'], [3,'yellow'], [5.9,'yellow'], [6,'orange'], [7.9,'orange'], [8,'red'], [13,'red']],
+    pm25: [[0,'green'], [5.4,'green'], [5.5,'yellow'], [15,'yellow'], [16,'orange'], [50,'orange'], [50.5,'red']]
+  };
+  for (const [metric, entries] of Object.entries(ranges)) {
+    for (const [value, color] of entries) assert.equal(weatherColor(metric, value), color, metric + ' ' + value);
+    for (const bad of [null,undefined,NaN,Infinity,'0']) assert.equal(weatherColor(metric, bad), 'unknown');
+  }
+  assert.equal(weatherAt(report({uv_index:-1}), instant).uv, null);
+});
+
+test('current readings in the forecast reuse HUD colors without painting missing data green', () => {
+  const container = {closest: () => ({scrollTop:0}), querySelector: () => ({})};
+  renderForecast(container, weatherAt(report({uv_index:7.3}),instant,airSample(51)), false);
+  assert.match(container.innerHTML, /data-weather-color="yellow">26°C/);
+  assert.match(container.innerHTML, /data-weather-color="orange">7,3/);
+  assert.match(container.innerHTML, /data-weather-color="red">51 µg\/m³/);
+  renderForecast(container, weatherAt(null,instant), false);
+  assert.equal(container.innerHTML.match(/data-weather-color="unknown">—/g).length, 3);
+});
+
 test('air and UV use the same Hanoi coordinates, preserving real zeroes and rejecting missing or stale dust values', () => {
   const forecast = new URL(forecastURL), air = new URL(airQualityURL);
   assert.equal(air.origin, 'https://air-quality-api.open-meteo.com');
@@ -153,9 +177,13 @@ test('a recent legacy cache triggers one immediate refresh and minute ticks leav
   t.after(() => { delete globalThis.document; delete globalThis.localStorage; delete globalThis.addEventListener; });
   watchWeather(w => changes.push(w));
   assert.equal(nodes.get('uv').textContent, 'UV 0');
+  assert.equal(nodes.get('uv').dataset.weatherColor, 'green');
+  assert.equal(nodes.get('temperature').dataset.weatherColor, 'yellow');
   assert.equal(nodes.get('pm25').textContent, 'PM2.5 23');
+  assert.equal(nodes.get('pm25').dataset.weatherColor, 'orange');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(nodes.get('uv').textContent, 'UV 4,7');
+  assert.equal(nodes.get('uv').dataset.weatherColor, 'yellow');
   assert.deepEqual(changes.map(w => w.days.length), [0, 7]);
   now += 60_000;
   await timer();
@@ -194,6 +222,7 @@ test('weather paints during a slow air request, retries independently and renews
   assert.deepEqual(calls, [forecastURL, airQualityURL]);
   assert.equal(changes.at(-1).days.length, 7);
   assert.equal(nodes.get('pm25').textContent, 'PM2.5 —');
+  assert.equal(nodes.get('pm25').dataset.weatherColor, 'unknown');
   finishAir({ok:false});
   await new Promise(resolve=>setImmediate(resolve));
   now += 60000;
@@ -202,6 +231,7 @@ test('weather paints during a slow air request, retries independently and renews
   events.online();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(nodes.get('pm25').textContent, 'PM2.5 13');
+  assert.equal(nodes.get('pm25').dataset.weatherColor, 'yellow');
   assert.equal(calls.length, 3);
   assert.equal(storage.size, 2);
   now = instant + 44*60000;
@@ -217,6 +247,7 @@ test('weather paints during a slow air request, retries independently and renews
   assert.equal(calls.length, 5);
   assert.equal(calls.at(-1), airQualityURL);
   assert.equal(nodes.get('pm25').textContent, 'PM2.5 0');
+  assert.equal(nodes.get('pm25').dataset.weatherColor, 'green');
   assert.equal(changes.at(-1).airStamp, '18:00');
 });
 

@@ -1,6 +1,5 @@
 /* Preserve the miniature controls, using the same glass panes as the HUD. */
 #hud {gap:clamp(6px,1.8vw,12px)}
-#hud #weather .weather-text b {font-weight:950}
 #hud #weather,#partner {border-radius:calc(var(--size) * .5)}
 #partner {padding-inline:.32em .66em;gap:.54em}
 #partner img {border:2px solid #fff9edbf;box-shadow:0 1px 2px #10233f55}
@@ -19,8 +18,6 @@
   font-size:.87em;
 }
 #partner.with-mood img {width:calc(var(--size)*.63);height:calc(var(--size)*.63)}
-#weather .weather-text b {gap:.33em;letter-spacing:-.03em}
-#weather[data-stale=true] #temperature {color:#e3edf6}
 #hud #weather {gap:.45em;padding:0 .86em 0 .65em}
 #skyIcon svg {filter:drop-shadow(0 1px 1px #13263f4d)}
 #zones {border-radius:1.56em;gap:.25em;padding:.35em .48em .48em}
@@ -100,10 +97,11 @@
   #partner b {white-space:nowrap;display:block}
   #panel {font-size:15px}
 }
-/* On narrow phones the sky joins the city, leaving both readings a full row. */
+/* On narrow phones the sky joins the temperature above the two readings. */
 @media (max-width:450px) {
   #hud #weather { display:grid; grid-template-columns:auto auto; place-content:center; gap:0 4px; }
   #weather .weather-text { display:contents; }
+  #weather #temperature { justify-self:start; }
   #hud #skyIcon { display:block; justify-self:end; }
   #hud #skyIcon svg { width:17px; height:17px; }
   #weather .metrics { grid-column:1/-1; margin-top:0; letter-spacing:-.02em; }
@@ -111,7 +109,6 @@
 @media (max-width:359px) {
   #hud {gap:4px}
   #hud #weather {font-size:10.7px}
-  #weather .weather-text b {gap:.18em}
   #weather .metrics { gap: .48em; }
   #partner.with-mood img,#partnerMood {width:23px}
 }

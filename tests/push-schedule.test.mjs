@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { duePush, isQuiet } from '../worker/schedule.js';
+import { dueCommute, duePush, isQuiet } from '../worker/schedule.js';
 
 const day = '2026-12-31';
 const next = '2027-01-01';
@@ -8,6 +8,20 @@ const at = (time, date = day) => Date.parse(date + 'T' + time + '+07:00');
 const slot = time => ({ enabled: true, time });
 const standard = { profile: 'ppa', reminders: ['07:00','12:00','17:00','22:30'].map(slot),
   quiet: { enabled: true, start: '23:00', end: '06:30' } };
+
+test('commute uses Hanoi departure minus an hour and never bypasses quiet hours', () => {
+  const commute = {enabled:true,times:['13:00','07:29','00:30']};
+  const prefs = {...standard,commute};
+  assert.equal(dueCommute(standard, at('12:00')), null);
+  assert.equal(dueCommute(prefs, at('11:59')), null);
+  assert.equal(dueCommute(prefs, at('06:30')), null);
+  assert.equal(dueCommute(prefs, at('23:30')), null);
+  assert.equal(dueCommute(prefs, at('12:03')), null);
+  assert.equal(dueCommute({commute},at('23:30')).scheduledAt, at('00:30',next)-3600000);
+  assert.deepEqual(dueCommute(prefs,at('12:02:59')), {
+    key:'commute', stamp:day+'T12:00', scheduledAt:at('12:00'), target:'weather'
+  });
+});
 
 test('each Hanoi slot is eligible once per local day, including two delayed ticks', () => {
   const sent = {};

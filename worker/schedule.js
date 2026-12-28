@@ -1,3 +1,5 @@
+import { reminderTime } from '../js/commuteSchedule.js';
+
 // The Worker clock is UTC. Keep the same Hanoi calendar as js/gameTime.js.
 const MINUTE = 60_000;
 const HANOI = 7 * 60 * MINUTE;
@@ -17,6 +19,25 @@ function quietAt(quiet, minute) {
 
 export function isQuiet(settings, nowMs) {
   return quietAt(settings?.quiet, Math.floor((nowMs + HANOI) / MINUTE) % 1440);
+}
+
+// Only invoked by cron. The stamp is ordered by the local *send* time,
+// so a late tick, a rearranged list or two devices cannot replay a shift.
+export function dueCommute(settings, nowMs) {
+  if (!settings?.commute?.enabled || !Number.isSafeInteger(nowMs) || isQuiet(settings, nowMs)) return null;
+  const clock = new Date(nowMs + HANOI);
+  const minute = clock.getUTCHours() * 60 + clock.getUTCMinutes();
+  let latest = null;
+  for (const time of settings.commute.times) {
+    const at = reminderTime(time);
+    const m = minutes(at);
+    if (m === null || minute < m || minute - m > 2 || quietAt(settings.quiet, m)) continue;
+    const scheduledAt = nowMs - (minute - m) * MINUTE - nowMs % MINUTE;
+    if (!latest || scheduledAt > latest.scheduledAt) {
+      latest = { key:'commute', stamp:clock.toISOString().slice(0,10) + 'T' + at, scheduledAt, target:'weather' };
+    }
+  }
+  return latest;
 }
 
 // Return at most one notification. Only the caller records a successful

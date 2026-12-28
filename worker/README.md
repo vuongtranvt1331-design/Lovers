@@ -7,6 +7,14 @@ Trên iPhone chạy iOS 16.4 trở lên, mở Pocket Space từ biểu tượng 
 - Khi gửi tin thành công, ứng dụng báo mã người nhận cho Worker. Worker kiểm tra tin chưa đọc trên Firestore. Nhịp quét mỗi phút dự phòng nếu mất kết nối. Nhấn thông báo mở đúng hồ sơ và cuộc trò chuyện.
 - Worker sử dụng giờ Hà Nội. D1 lưu đăng ký thiết bị, tùy chọn, lịch thử và các mốc chống gửi trùng. Không lưu nội dung tin nhắn hay ghi chú vào D1. Khi tắt thông báo trong ứng dụng, Worker xóa đăng ký máy đó.
 
+## Thời tiết trước giờ đi làm
+
+Trong **Menu → Thông báo → Nhắc thông minh**, bật **Thời tiết trước giờ đi làm**, chọn từ một đến ba giờ bắt đầu mỗi ngày rồi lưu. Mục này mặc định tắt. Ví dụ, với ca 13h, thiết bị nhận lời nhắc lúc 12h theo giờ Việt Nam. Bản xem trước trong cài đặt dùng số liệu minh họa. Chạm lời nhắc thật để mở bảng thời tiết.
+
+Worker chỉ lấy dự báo Hà Nội từ [Open-Meteo](https://open-meteo.com/en/docs) và [CAMS qua Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) khi đến giờ nhắc. Gợi ý trang phục dựa vào nhiệt độ cảm nhận, gió, mưa và UV. Ca chiều có thể kèm dự báo lúc 19h nếu trời trở lạnh. Khi bụi mịn ở mức đỏ, lời nhắc gợi ý cân nhắc [khẩu trang lọc hạt vừa khít](https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication). Nếu thiếu PM2.5 thì bỏ phần bụi mịn.
+
+Giờ yên lặng vẫn áp dụng. Lời nhắc thời tiết thay cho nhắc đổi hoạt động trùng giờ. Nếu thiếu nhiệt độ, Worker thử lại trong hai phút rồi giữ lời nhắc đổi hoạt động nếu đến hạn. Mỗi máy giữ lịch riêng. D1 chỉ bổ sung giờ đi làm vào tùy chọn và mốc nhắc gần nhất vào lịch sử gửi.
+
 ## Triển khai
 
 Chạy tại thư mục gốc bằng PowerShell với Node 24. Máy triển khai cần giữ khóa VAPID gốc trong thư mục **worker/.secrets** nằm ngoài Git. Không chạy lại bước tạo khóa cho bản đang sử dụng. Với dự án mới hoàn toàn, chạy `node worker/init-keys.mjs` một lần rồi đặt khóa công khai trong `game/pushConfig.js` và `worker/wrangler.jsonc`. Tuyệt đối không đưa tệp vapid.json lên Pages.

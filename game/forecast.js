@@ -1,5 +1,5 @@
 import { weatherIcon as art } from './weatherIcons.js';
-import { snowing, scorching } from './weather.js';
+import { snowing, scorching, weatherColor } from './weather.js';
 import { icon } from './icons.js';
 
 // A small lakeside illustration. Its palette follows the Hanoi day/night cycle.
@@ -34,15 +34,15 @@ function overview(w, effects) {
   const scene = effects && snowing(w) ? 'Tuyết trong game' : effects && scorching(w) ? 'Hơi nóng trong game' : '';
   return `<div class="wx-view ${w.night ? 'at-night' : ''}">
     ${lakeside}
-    <div class="wx-now">${art(w.symbol)}<div><strong>${temp(w.temp)}${w.temp == null ? '' : 'C'}</strong><b>${w.name}</b></div></div>
+    <div class="wx-now">${art(w.symbol)}<div><strong data-weather-color="${weatherColor('temperature', w.temp)}">${temp(w.temp)}${w.temp == null ? '' : 'C'}</strong><b>${w.name}</b></div></div>
     <small>${cached}</small>
     </div>
     <div class="wx-metrics">
       <div>${art('drop')}<span>Mưa ${value(w.minutes,' phút')}<b>${value(w.mm, ' mm')}</b></span></div>
       <div><span>Mưa giờ này<b>${value(w.probability, '%')}</b></span></div>
       <div>${art('wind')}<span>Gió<b>${value(w.wind, ' km/h')}</b></span></div>
-      <div><span>UV<b>${value(w.uv, '')}</b></span></div>
-      <div><span>Bụi mịn PM2.5${w.airStamp ? ' · ' + timeLabel(w.airStamp) : ''}<b>${value(w.pm25, ' µg/m³')}</b></span></div>
+      <div><span>UV<b data-weather-color="${weatherColor('uv', w.uv)}">${value(w.uv, '')}</b></span></div>
+      <div><span>Bụi mịn PM2.5${w.airStamp ? ' · ' + timeLabel(w.airStamp) : ''}<b data-weather-color="${weatherColor('pm25', w.pm25)}">${value(w.pm25, ' µg/m³')}</b></span></div>
     </div>
     ${scene ? `<small class="wx-effect">${scene}</small>` : ''}`;
 }

@@ -47,6 +47,21 @@ const wetCode = code => (code >= 51 && code <= 67) || (code >= 80 && code <= 82)
 const numeric = value => Number.isFinite(value) ? value : null;
 const clock = value => typeof value === 'string' ? value.slice(11, 16) : null;
 
+// Compare the same precision shown on the HUD. The three highest EEA hourly
+// PM2.5 bands share red. These are concentrations (µg/m³), not AQI scores.
+export function weatherColor(metric, reading) {
+  if (!Number.isFinite(reading)) return 'unknown';
+  const n = Math.round(reading);
+  if (metric === 'temperature') return n < 15 ? 'blue' : n <= 25 ? 'green' : n <= 28 ? 'yellow' : 'red';
+  if (reading < 0) return 'unknown';
+  if (metric === 'pm25') return n <= 5 ? 'green' : n <= 15 ? 'yellow' : n <= 50 ? 'orange' : 'red';
+  if (metric === 'uv') {
+    const uv = Math.round(reading * 10) / 10;
+    return uv < 3 ? 'green' : uv < 6 ? 'yellow' : uv < 8 ? 'orange' : 'red';
+  }
+  return 'unknown';
+}
+
 function skyCondition(code, night, cloud = 0, rain = 0, hot = false) {
   if (thunder(code)) return ['Mưa dông', 'storm'];
   if (snowCodes.has(code)) return ['Tuyết rơi', 'snow'];
@@ -123,7 +138,7 @@ export function weatherAt(saved, now = Date.now(), air) {
   const storm = thunder(code);
   const wet = wetCode(code) || storm;
   const mm = current?.precipitation ?? null;
-  const uv = numeric(current?.uv_index);
+  const uv = current?.uv_index >= 0 ? numeric(current.uv_index) : null;
   const pm25 = airForHour(air, local) ? air.current.pm2_5 : null;
   const rain = mm || (wet ? (storm ? 1.3 : 0.25) : 0);
   const hot = !night && !rain && (uv >= 8 || (temp >= 35 && cloud < 40));
@@ -191,6 +206,11 @@ export function watchWeather(onChange) {
   const feeds = [forecast, air];
   let last;
   const byId = (id) => document.getElementById(id);
+  function reading(id, value, text) {
+    const node = byId(id);
+    node.textContent = text;
+    node.dataset.weatherColor = weatherColor(id, value);
+  }
   function show() {
     const w = weatherAt(forecast.saved, Date.now(), air.saved?.data);
     // The modal needs a new active hour, sunrise/sunset, and freshness transitions.
@@ -199,9 +219,9 @@ export function watchWeather(onChange) {
     if (last === key) return;
     last = key;
     byId('skyIcon').innerHTML = weatherIcon(w.symbol);
-    byId('temperature').textContent = (w.temp == null ? '—' : Math.round(w.temp)) + '°C';
-    byId('uv').textContent = 'UV ' + fmt(w.uv);
-    byId('pm25').textContent = 'PM2.5 ' + (w.pm25 == null ? '—' : Math.round(w.pm25));
+    reading('temperature', w.temp, (w.temp == null ? '—' : Math.round(w.temp)) + '°C');
+    reading('uv', w.uv, 'UV ' + fmt(w.uv));
+    reading('pm25', w.pm25, 'PM2.5 ' + (w.pm25 == null ? '—' : Math.round(w.pm25)));
     byId('weather').dataset.stale = w.stale;
     byId('weather').title = 'Hà Nội · ' + describeWeather(w).join(' · ');
     onChange(w);

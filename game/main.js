@@ -1264,7 +1264,7 @@ export async function boot(scene) {
 // Never interrupt an in-progress write or discard a furniture edit.
 let pendingPush, routing = false, routeRetry;
 function receivePush({target, profile: owner}) {
-  if (!profiles.includes(owner) || !['chat','settings','activity','notes','garden'].includes(target)) return;
+  if (!profiles.includes(owner) || !['chat','settings','activity','notes','garden','weather'].includes(target)) return;
   pendingPush = {target, owner};
   void followPush();
 }
@@ -1289,6 +1289,7 @@ async function followPush() {
     if (profile !== owner) await chooseProfile(owner);
     if (target === 'chat') chat.open();
     else if (target === 'settings') openNotifications();
+    else if (target === 'weather') weatherPanel();
     else if (target === 'notes') book.openNotes();
     else if (target === 'garden') switchZone('garden');
     else {
@@ -1303,7 +1304,7 @@ async function followPush() {
 }
 function registerOffline() {
   function readPushHash() {
-    const match = /^#push\/(activity|chat|garden|notes|settings)\/(ppa|tbv)$/.exec(location.hash);
+    const match = /^#push\/(activity|chat|garden|notes|settings|weather)\/(ppa|tbv)$/.exec(location.hash);
     if (!match) return;
     history.replaceState(history.state, '', location.pathname + location.search);
     receivePush({target:match[1], profile:match[2]});

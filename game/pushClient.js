@@ -81,6 +81,8 @@ export function notificationClient(currentProfile) {
     if (!subscription) throw Error('Vui lòng bật thông báo trước.');
     const data = await post('/subscribe',{settings,subscription:subscription.toJSON()});
     if (!data.settings) throw Error('Chưa lưu được thông báo.');
+    if (settings.commute?.enabled && !data.settings.commute?.enabled)
+      throw Error('Máy chủ chưa lưu được giờ đi làm. Hãy thử lại sau.');
     if (saved?.profile !== settings.profile) receipt = null;
     remember(data.settings);
     enabled = true;

@@ -49,7 +49,7 @@ function fixture(t) {
   const vapid = keys();
   const env = { DB:memoryD1(t), VAPID_PUBLIC_KEY:vapid.publicKey, VAPID_PRIVATE_KEY:vapid.privateKey };
   const subscription = { endpoint, keys:{ auth:randomBytes(16).toString('base64url'), p256dh:keys().publicKey } };
-  const f = { now:at('08:00'), pushes:[], room:{}, notes:{}, pushStatus:201, offline:false };
+  const f = { now:at('08:00'), pushes:[], room:{}, notes:{}, pushStatus:201, offline:false, forecasts:0 };
   t.mock.method(Date, 'now', () => f.now);
   // Capture only transport metadata. Payload generation is performed by the real library.
   async function request(url, init) {
@@ -62,6 +62,14 @@ function fixture(t) {
       return new Response(null,{ status:f.pushStatus });
     }
     const path = new URL(url);
+    if (['api.open-meteo.com','air-quality-api.open-meteo.com'].includes(path.hostname)) {
+      f.forecasts++;
+      if (f.weatherOffline) throw Error('unavailable');
+      return Response.json({hourly:{
+        time:['2026-12-27T13:00','2026-12-27T18:00','2026-12-27T22:00','2026-12-27T23:00'],
+        temperature_2m:[23,18,17,16], pm2_5:[80,9,7,10]
+      }});
+    }
     if (path.hostname !== 'firestore.googleapis.com' || f.offline) throw new Error('offline');
     return Response.json(firestore(path.pathname.endsWith('/plant_state') ? f.room : f.notes).mapValue);
   }
@@ -100,6 +108,71 @@ test('subscribe, check, immediate test, throttle and one delayed delivery across
   assert.equal(f.pushes.length,2);
   assert.equal((await f.device()).test_at,0);
   assert.deepEqual((await f.post('check')).receipt, {status:201,at:f.now,provider:'Apple',delayed:true});
+});
+
+test('commute is opt-in, times are validated and a legacy client cannot erase saved shifts', async t => {
+  const f = fixture(t);
+  const commute = {enabled:true,times:['13:00','18:00']};
+  for (const times of [[], ['1:00'], ['24:00'], ['13:00','13:00'], ['01:00','02:00','03:00','04:00']]) {
+    assert.deepEqual(await f.post('subscribe',{settings:{...settings, commute:{enabled:true,times}}},400),{error:'settings'});
+  }
+  await f.subscribe({commute});
+  await f.subscribe({notes:false});
+  assert.deepEqual((await f.post('check')).settings.commute, commute);
+  await f.subscribe({commute:{...commute,enabled:false}});
+  f.now = at('12:00');
+  await f.tick();
+  assert.equal(f.forecasts, 0);
+  assert.deepEqual(JSON.parse((await f.device()).sent), {activity1:'2026-12-27'});
+});
+
+test('two shifts replace matching activity prompts, even with concurrent cron ticks and recent activity', async t => {
+  const f = fixture(t);
+  await f.subscribe({commute:{enabled:true,times:['18:00','13:00']}});
+  f.now = at('12:00');
+  await f.post('signal',{profile:'ppa'},202);
+  assert.equal(f.forecasts,0);
+  await Promise.all([f.tick(),f.tick()]);
+  f.now += 120000;
+  await f.tick();
+  assert.equal(f.pushes.length,1);
+  assert.equal(f.forecasts,4);
+  assert.deepEqual(JSON.parse((await f.device()).sent), {commute:'2026-12-27T12:00'});
+  f.now = at('17:00');
+  f.room.users = {ppa:{currentActivity:'home_eating', startTime:f.now - 10000}};
+  await f.tick();
+  assert.equal(f.pushes.length,2);
+  assert.deepEqual(JSON.parse((await f.device()).sent), {commute:'2026-12-27T17:00'});
+});
+
+test('a simultaneous commute and activity slot cannot hide the garden or notebook', async t => {
+  const f = fixture(t);
+  await f.subscribe({commute:{enabled:true,times:['22:00','23:00']},
+    reminders:['07:00','12:00','21:00','22:00'].map(time => ({time,enabled:true}))});
+  f.room.plant = {date:'2026-12-27',targetDrops:30,dropsToday:20};
+  f.notes = {taskOrder:['a','b'],doneIds:['a']};
+  for (const time of ['21:00','21:01','22:00','22:02']) {
+    f.now = at(time);
+    await f.tick();
+  }
+  assert.equal(f.pushes.length,4);
+  assert.deepEqual(JSON.parse((await f.device()).sent),
+    {commute:'2026-12-27T22:00',water:'2026-12-27',notes:'2026-12-27'});
+});
+
+test('missing weather retries, then falls back once to an existing activity prompt', async t => {
+  const f = fixture(t);
+  await f.subscribe({commute:{enabled:true,times:['13:00']}});
+  f.now = at('12:00');
+  f.weatherOffline = true;
+  await f.tick();
+  assert.equal(f.pushes.length,0);
+  f.now += 120000;
+  await f.tick();
+  f.weatherOffline = false;
+  await f.tick();
+  assert.equal(f.pushes.length,1);
+  assert.equal(f.forecasts,4);
 });
 
 test('a push provider rejection never reports success', async t => {

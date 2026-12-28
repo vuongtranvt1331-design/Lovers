@@ -5,9 +5,9 @@
  */
 'use strict';
 
-const VERSION = 'PPA0.6.7-7a4de3bb6db7';
-const BUNDLE = ["app/core-1389be9a4ecb.bin","app/scene-9d31f77b3053.bin","app/start-dea59e57f5fa.js","app/style-c928693886f8.css"];
-const BUNDLE_INTEGRITY = {"app/core-1389be9a4ecb.bin":"sha384-D5ehEevzl5WgAa3M7TJYKx/CFMGzz6oXaSyc6VRsrO5NsJZyNjVFdqG8v5E3ihBB","app/scene-9d31f77b3053.bin":"sha384-sG1HiRo6FRNVc3atdkz/ANmTWqPgihBN3JE7VYXT5XUOmS22qEvosK5TzTUgieJz"};
+const VERSION = 'PPA0.7.0-ff7b786ab7b8';
+const BUNDLE = ["app/core-04188cba01e1.bin","app/scene-9d31f77b3053.bin","app/start-525ed560b3a8.js","app/style-2eddf9524632.css"];
+const BUNDLE_INTEGRITY = {"app/core-04188cba01e1.bin":"sha384-DsWArze6x6EL5jTda28Mngp1MFG5E7RNaKz6g6nTnEslnM0M5AL/RAPPYqVJYPIZ","app/scene-9d31f77b3053.bin":"sha384-sG1HiRo6FRNVc3atdkz/ANmTWqPgihBN3JE7VYXT5XUOmS22qEvosK5TzTUgieJz"};
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
@@ -29,7 +29,7 @@ function appNavigation(url) {
 // Only route to known screens within this installation. Never open a URL
 // supplied in a push payload or persist the contents of a received message.
 function pushRoute(data) {
-  const target = ['activity','chat','garden','notes','settings'].includes(data?.target)
+  const target = ['activity','chat','garden','notes','settings','weather'].includes(data?.target)
     ? data.target : 'settings';
   return {target, profile: data?.profile === 'tbv' ? 'tbv' : 'ppa'};
 }

@@ -11,6 +11,19 @@
   gap: .45em;
 }
 .wx-today, .wx-week { min-width: 0; }
+/* Bright on the glass HUD and dusk panel, deeper on the daytime paper. */
+[data-weather-color=blue]   { color: #8adeff; }
+[data-weather-color=green]  { color: #89f8ae; }
+[data-weather-color=yellow] { color: #ffe36a; }
+[data-weather-color=orange] { color: #ffac64; }
+[data-weather-color=red]    { color: #ff9090; }
+[data-weather-color=unknown] { color: #ccd7e5; }
+:root:not([data-theme=dark]) .wx-today [data-weather-color=blue]   { color: #065893; }
+:root:not([data-theme=dark]) .wx-today [data-weather-color=green]  { color: #006039; }
+:root:not([data-theme=dark]) .wx-today [data-weather-color=yellow] { color: #785800; }
+:root:not([data-theme=dark]) .wx-today [data-weather-color=orange] { color: #953d00; }
+:root:not([data-theme=dark]) .wx-today [data-weather-color=red]    { color: #af1c32; }
+:root:not([data-theme=dark]) .wx-today [data-weather-color=unknown] { color: #515d71; }
 .wx-view {
   background: linear-gradient(rgba(137, 217, 251, 0.64), rgba(211, 246, 255, 0.56) 70%, rgba(255, 241, 191, 0.56));
   position: relative;
@@ -60,7 +73,8 @@
   font-variant-numeric: tabular-nums;
 }
 .wx-metrics svg { width: 2em; height: 2em; }
-.wx-metrics b { display: block; font-size: 1.14em; font-weight: 1000; color: var(--ink); }
+.wx-metrics b { display: block; font-size: 1.14em; font-weight: 1000; }
+.wx-metrics b:not([data-weather-color]) { color: var(--ink); }
 .wx-effect { display: block; padding: .47em .4em 0; text-align: center; color: #566779; font-size: .76em; }
 .wx-title { display: flex; align-items: center; gap: .48em; padding-left: .16em; min-height: 2.5em; }
 .wx-title h3 { font-size: 1.05em; margin: 0; font-weight: 1000; flex: 1; }

@@ -169,6 +169,7 @@ svg {
   gap: 0.58em;
   text-align: left;
   height: calc(var(--size) * 1.08);
+  background: linear-gradient(#0b1f3799, #0b1f37af), var(--hud-glass);
 }
 #skyIcon svg {
   width: calc(var(--size) * 0.69);
@@ -178,15 +179,13 @@ svg {
   line-height: 1.1;
   white-space: nowrap;
 }
-.weather-text b {
-  font-size: 1.11em;
-  display: flex;
-  justify-content: space-between;
-  gap: 0.68em;
-  font-weight: 1000;
-}
 #temperature {
-  color: #ffdd83;
+  display: block;
+  text-align: center;
+  font-size: 1.25em;
+  letter-spacing: -.025em;
+  line-height: 1;
+  font-weight: 1000;
 }
 .metrics {
   margin-top: 2px;
@@ -198,10 +197,6 @@ svg {
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
   font-weight: 900;
-}
-#pm25 { color: #c6f3ff; }
-#weather[data-stale='true'] #uv {
-  color: #cad2dc;
 }
 .portrait {
   width: calc(var(--size) * 0.74);

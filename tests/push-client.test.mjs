@@ -157,6 +157,20 @@ test('immediate tests require acceptance, delayed tests require queueing, expire
   assert.equal(state.unsubscriptions,1);
 });
 
+test('the app does not confirm a work reminder until the server saves it', async () => {
+  const {client,state} = fixture();
+  await client.check();
+  const settings = client.state().settings;
+  await client.enable(settings);
+  const commute = {enabled:true,times:['13:00']};
+  state.respond = () => Response.json({settings});
+  await assert.rejects(client.save({...settings,commute}), /giờ đi làm/);
+  assert.equal(client.state().settings.commute, undefined);
+  state.respond = null;
+  await client.save({...settings,commute});
+  assert.deepEqual(client.state().settings.commute, commute);
+});
+
 test('failed edits and offline disable keep the last confirmed state', async () => {
   const {client,state,calls} = fixture();
   await client.check();

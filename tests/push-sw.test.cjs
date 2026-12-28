@@ -7,7 +7,7 @@ const vm = require('node:vm');
 // Exercise the shipped service worker without opening real windows or sending pushes.
 const source = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
 const scope = 'https://example.org/Lovers/';
-const targets = ['activity', 'chat', 'garden', 'notes', 'settings'];
+const targets = ['activity', 'chat', 'garden', 'notes', 'settings', 'weather'];
 
 function fixture(windows = []) {
   const handlers = new Map(), shown = [], opened = [];

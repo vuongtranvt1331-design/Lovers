@@ -104,7 +104,7 @@
 /* A forecast for a sunny day can still be viewed during the evening. */
 :root[data-theme=dark] #panel .wx-view:not(.at-night) { background: linear-gradient(#315778, #405d70); color: var(--milk); }
 :root[data-theme=dark] #panel .wx-view .lake { opacity: .77; }
-:root[data-theme=dark] #panel :is(.wx-metrics, .wx-days, .wx-hour, .wx-day, .wx-hour b, .wx-metrics b),
+:root[data-theme=dark] #panel :is(.wx-metrics, .wx-days, .wx-hour, .wx-day, .wx-hour b, .wx-metrics b:not([data-weather-color])),
 :root[data-theme=dark] #panel #choices .wx-days p { color: var(--milk); }
 :root[data-theme=dark] #panel :is(.wx-metrics div, .wx-day small, .wx-low) { color: var(--dusk-muted); }
 :root[data-theme=dark] #panel .wx-rain { color: var(--dusk-blue); }

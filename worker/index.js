@@ -1,13 +1,15 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { getPushContext } from './context.js';
-import { duePush, isQuiet } from './schedule.js';
+import { duePush, dueCommute, isQuiet } from './schedule.js';
+import { commuteForecast, commuteMessage } from './commute.js';
+import { validShifts } from '../js/commuteSchedule.js';
 
 const origin = 'https://vuongtranvt1331-design.github.io';
 const profiles = ['ppa','tbv'];
 const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const bool = x => typeof x === 'boolean';
 
-function settingsFor(input) {
+function settingsFor(input, previous) {
   if (!profiles.includes(input?.profile) || !Array.isArray(input.reminders) || input.reminders.length !== 4) return;
   const seen = new Set(), reminders = [];
   for (const slot of input.reminders) {
@@ -19,7 +21,14 @@ function settingsFor(input) {
   const {start, end, enabled} = input.quiet ?? {};
   if (![stale,messages,water,notes,preview,enabled].every(bool) ||
       !validTime(start) || !validTime(end) || (enabled && start === end)) return;
-  return {profile, stale, messages, water, notes, preview:messages && preview, reminders, quiet:{start,end,enabled}};
+  const settings = {profile, stale, messages, water, notes, preview:messages && preview, reminders, quiet:{start,end,enabled}};
+  // An older installed client can still save unrelated settings.
+  const commute = input.commute === undefined && previous?.profile === profile ? previous.commute : input.commute;
+  if (commute !== undefined) {
+    if (!bool(commute?.enabled) || !validShifts(commute.times)) return;
+    settings.commute = {enabled:commute.enabled, times:commute.times};
+  }
+  return settings;
 }
 
 // Do not turn a user-provided subscription into an arbitrary HTTP destination.
@@ -85,8 +94,8 @@ async function sendTest(env, row, delayed, request) {
 // the one-minute fallback can race. They must never deliver the same event twice.
 async function sendOnce(env, row, item, request) {
   const jsonPath = '$.' + item.key;
-  const claim = await sql(env, "UPDATE devices SET sent=json_set(sent,?,?) WHERE id=? AND since=? AND COALESCE(json_extract(sent,?), '') < ?",
-    jsonPath, item.stamp, row.id, row.since, jsonPath, item.stamp).run();
+  const claim = await sql(env, "UPDATE devices SET sent=json_set(sent,?,?) WHERE id=? AND since=? AND settings=? AND COALESCE(json_extract(sent,?), '') < ?",
+    jsonPath, item.stamp, row.id, row.since, row.settings, jsonPath, item.stamp).run();
   if (!claim.meta.changes) return;
   const result = await deliver(env, row, item, request);
   if (result !== 'accepted' && result !== 'expired') {
@@ -121,8 +130,28 @@ export async function tick(env, now = Date.now(), chatOnly = null, request = fet
         body:(s.preview && context.messagePreview) || 'Chạm để mở cuộc trò chuyện.'}, request);
     }
     if (chatOnly) continue;
+    const shift = dueCommute(s, now);
     const reminder = duePush(s,context,sent,now);
-    if (reminder) await sendOnce(env,row,reminder,request);
+    // Weather replaces a simultaneous activity nudge, including retry ticks.
+    // Chat, plant and notebook reminders keep their own routing and claims.
+    const overlap = shift && reminder?.target === 'activity' &&
+      (reminder.key === 'stale' || s.reminders.some((slot,i) =>
+        reminder.key === 'activity' + i && slot.time === shift.stamp.slice(11)));
+    if (shift && (!sent.commute || sent.commute < shift.stamp)) {
+      const content = commuteMessage(s.profile, await commuteForecast(shift.scheduledAt, request, cache));
+      if (content) await sendOnce(env, row, {...shift, ...content}, request);
+      else if (overlap && now - shift.scheduledAt >= 120000) {
+        // Weather was missing across the whole retry window. Retain the
+        // ordinary activity nudge without inventing a forecast.
+        await sendOnce(env, row, {...reminder, key:shift.key, stamp:shift.stamp}, request);
+      }
+    }
+    // Exclude only the conflicting prompt. Otherwise it would win the
+    // priority check on every retry and starve a 21h/22h garden or notes alert.
+    const remaining = overlap
+      ? duePush(s,context,{...sent, [reminder.key]:reminder.stamp},now)
+      : reminder;
+    if (remaining) await sendOnce(env,row,remaining,request);
   }
 }
 
@@ -136,7 +165,7 @@ export async function handle(req, env, ctx, request = fetch) {
   const reply = (data,status=200) => Response.json(data,{status,headers});
   if (req.method === 'GET' && path === '/health') {
     await sql(env,'SELECT 1 FROM devices LIMIT 1').first();
-    return reply({ready:Boolean(env.VAPID_PRIVATE_KEY && env.VAPID_PUBLIC_KEY)});
+    return reply({ready:Boolean(env.VAPID_PRIVATE_KEY && env.VAPID_PUBLIC_KEY), commute:true});
   }
   if (!allowed) return reply({error:'origin'},403);
   if (req.method === 'OPTIONS') return new Response(null,{status:204,headers});
@@ -164,10 +193,10 @@ export async function handle(req, env, ctx, request = fetch) {
   const row = await sql(env,'SELECT * FROM devices WHERE id=?',id).first();
   if (path === '/check') return reply({settings:row ? JSON.parse(row.settings) : null, receipt:row ? JSON.parse(row.sent).test : undefined});
   if (path === '/subscribe') {
-    const settings = settingsFor(body.settings);
+    const old = row && JSON.parse(row.settings);
+    const settings = settingsFor(body.settings, old);
     if (!settings) return reply({error:'settings'},400);
     if (!row && (await sql(env,'SELECT count(*) AS n FROM devices').first()).n >= 12) return reply({error:'limit'},429);
-    const old = row && JSON.parse(row.settings);
     const keep = old && old.profile === settings.profile;
     const since = keep && (old.messages || !settings.messages) ? row.since : now;
     await sql(env, 'INSERT INTO devices(id,subscription,settings,since) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET settings=excluded.settings,since=excluded.since,sent=CASE WHEN ? THEN sent ELSE ? END,test_at=CASE WHEN ? THEN test_at ELSE 0 END',

@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { weatherIcon } from './weatherIcons.js';
+import { commuteControls } from './commuteSettings.js';
 
 const hours = ['Buổi sáng', 'Buổi trưa', 'Buổi chiều', 'Buổi tối'];
 const sky = ['sunrise', 'rays', 'sunset', 'moon'];
@@ -74,6 +75,10 @@ export function showNotificationSettings({ modal, choices, showMenu, pause, clie
     </section>
     <section>
       <h3>Nhắc thông minh</h3>
+      <div class="push-line">${weatherIcon('weather')}<span>Thời tiết trước giờ đi làm</span>
+        ${toggle('commute', 'Thời tiết trước giờ đi làm')}</div>
+      <small id="commuteHelp">Nhắc trước 1 giờ về trang phục, mưa, UV và bụi mịn.</small>
+      <div class="commute-details" hidden></div>
       ${topics.map(([key, label, at]) => `<div class="push-line"><span>${label}</span>` +
         (at ? `<small>${at}</small>` : '') + toggle(key, label) + '</div>' +
         (key !== 'messages' ? '' : `<div class="push-preview">
@@ -89,9 +94,11 @@ export function showNotificationSettings({ modal, choices, showMenu, pause, clie
   const field = key => form.elements.namedItem(key);
   const status = form.querySelector('[role=status]');
   let pending = false, dirty = false;
+  const commute = commuteControls(form, field, time, () => { dirty = true; render(); });
 
   function fill(s) {
     field('profile').value = s.profile;
+    commute.fill(s.commute);
     s.reminders.forEach(({ time, enabled }, i) => {
       field('at'+i).value = time;
       field('on'+i).checked = enabled;
@@ -121,6 +128,7 @@ export function showNotificationSettings({ modal, choices, showMenu, pause, clie
       throw new Error('Chọn hai mốc giờ khác nhau để bắt đầu và kết thúc giờ yên lặng.');
     return {
       profile: field('profile').value, reminders, preview: field('messages').checked && field('preview').checked,
+      commute: commute.read(saved.commute),
       ...Object.fromEntries(topics.map(([key]) => [key, field(key).checked])),
       quiet: { enabled, start: start || saved.quiet.start, end: end || saved.quiet.end }
     };
@@ -149,7 +157,8 @@ export function showNotificationSettings({ modal, choices, showMenu, pause, clie
         + (status ? ' · HTTP ' + status : ' · Chưa nhận được phản hồi');
     }
     for (const input of form.querySelectorAll('input')) input.disabled = blocked;
-    const preview = form.querySelector('.push-preview');
+    commute.render(blocked);
+    const preview = form.querySelector('.push-preview:not(#shiftExample)');
     preview.hidden = !field('messages').checked;
     preview.querySelector('b').textContent = (field('profile').value === 'ppa' ? 'TBV' : 'PPA') + ' vừa nhắn cho bạn';
     preview.querySelector('small span').textContent = field('preview').checked

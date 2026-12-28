@@ -77,6 +77,10 @@ Mỗi cấp cần 10 ngày đủ nước để lên cấp tiếp theo. Ở ngày
 
 ## Thời tiết Hà Nội
 
+Thanh trên hiện nhiệt độ đã làm tròn. Dưới 15°C là xanh biển, 15–25°C xanh lá, 26–28°C vàng, từ 29°C đỏ. UV và PM2.5 dùng bốn màu xanh lá, vàng, cam, đỏ. Các mốc chuyển màu lần lượt là 3, 6, 8 cho [UV](https://www.canada.ca/en/environment-climate-change/services/weather-health/uv-index-sun-safety.html) và 6, 16, 51 µg/m³ cho [PM2.5 theo giờ](https://airindex.eea.europa.eu/AQI/), gộp ba mức bụi cao nhất thành màu đỏ.
+
+Trong **Menu → Thông báo**, bạn có thể bật [nhắc thời tiết trước giờ đi làm](worker/README.md#thời-tiết-trước-giờ-đi-làm).
+
 Chạm ô thời tiết để xem dự báo theo giờ, từng ngày và tổng quan 7 ngày. Game lấy dữ liệu [Open-Meteo](https://open-meteo.com/) tại tọa độ cố định của Hà Nội, không yêu cầu định vị.
 
 Trên thanh thời tiết, bên trái là UV và bên phải là nồng độ bụi mịn PM2.5 làm tròn. Chạm vào ô này để xem PM2.5 theo µg/m³ và giờ dữ liệu. [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) cung cấp ước tính cho Hà Nội từ [CAMS Global](https://ads.atmosphere.copernicus.eu/datasets/cams-global-atmospheric-composition-forecasts). Dữ liệu đại diện cho cả khu vực. Khi chưa có số liệu của giờ hiện tại, ô PM2.5 hiện dấu gạch ngang. Game cập nhật dự báo thời tiết và không khí độc lập.
