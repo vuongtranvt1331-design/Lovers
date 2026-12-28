@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { roomLayout } from './layout.js';
-import { section } from './bonsai.js';
 import { makeProp } from './props.js';
 
 const cream = 0xfff0d8, porcelain = 0xfff9ef, ink = 0x364e54;
@@ -1032,26 +1031,6 @@ export function buildTown(portrait = false) {
       ball(i%2?porcelain:gold,x-.509+.144*i,.601,5.809,.069,.071,.068);
     }
   }
-  // Passers-by take the far sidewalk and shelter under their hats in the rain.
-  const pedestrians = [0x5b92aa,0xf79f7b].map((colour,i)=>{
-    const passer = section(root);
-    const sphere = new THREE.SphereGeometry(1,9,6);
-    passer.add(sphere,colour,0,.439,0,.253,.309,.236);
-    passer.add(sphere,0xe9ae7f,.057,.832,0,.252,.24,.235);
-    passer.add(sphere,0x553f37,-.043,.91,0,.269,.224,.251);
-    for(const sign of [-1,1]){
-      passer.add(sphere,ink,.249,.856,sign*.106,.039,.048,.044);
-      passer.add(sphere,colour,.018,.471,sign*.21,.099,.196,.098);
-      passer.add(sphere,ink,sign*.079,.156,sign*.124,.123,.149,.091);
-      passer.add(sphere,cream,sign*.079+.043,.077,sign*.124,.144,.074,.103);
-    }
-    if(i===0) passer.add(new THREE.ConeGeometry(.443,.294,16),0xf8d287,.044,1.168,0);
-    else passer.add(sphere,0x823e2f,-.213,1.043,0,.188,.183,.18);
-    const model=passer.finish();
-    model.name='Pedestrian';
-    return model;
-  });
-
   // Produce shop. The fruit crates frame the open space under the awning.
   box(0xffc962, -5.993, 1.613, -4.889, 5.959, 3.23, .206);
   box(teal, -5.993, 3.193, -4.889, 6.046, .221, .26);
@@ -1255,15 +1234,6 @@ export function buildTown(portrait = false) {
         wet.visible=Boolean(weather.rain);
         wet.material.opacity=weather.night ? .65 : .19;
       }
-      pedestrians.forEach((person,i)=>{
-        const phase=t*(i===0 ? .112 : .085)+i*2.47;
-        const direction=Math.cos(phase);
-        const x=8.52*Math.sin(phase);
-        const pass=1-Math.min(Math.abs(x-8.52*Math.sin(t*(i===0 ? .085 : .112)+(1-i)*2.47))/1.31,1);
-        person.position.set(x,.045+.045*Math.abs(Math.sin(t*4)),5.095+(i ? 1 : -1)*.246*pass);
-        person.rotation.y=direction>=0 ? 0 : Math.PI;
-        person.rotation.x=.044*Math.sin(t*4);
-      });
       headlight.visible = tail.visible = beam.visible = activeAt(players,'car');
       lamp.visible = shopGlow.visible = Boolean(weather.night)||activeAt(players,'shop');
       signGlow.visible = Boolean(weather.night)||activeAt(players,'coffee');

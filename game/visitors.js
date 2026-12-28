@@ -9,10 +9,11 @@ const groups = {
   baymax:  {ids:['baymax'],                   sizes:[.8],          gap:0,    speed:.9,   gait:.9},
   hats:    {ids:['nobita','doraemon'],         sizes:[.78,.78],     gap:1.32, speed:1.05, gait:.78},
   minions: {ids:['minion','minion','minion'], sizes:[.81,.72,.77], gap:1.18, speed:1.16, gait:.9},
-  runners: {ids:['jerry','tom'],              sizes:[.84,.8],      gap:1.85, speed:1.74, gait:1.8}
+  runners: {ids:['jerry','tom'],              sizes:[.84,.8],      gap:1.85, speed:1.74, gait:1.8},
+  santa:   {ids:['santa'],                    sizes:[.82],         gap:0,    speed:.96,  gait:.92}
 };
 const order = Object.keys(groups);
-const shades = {nobita:.67, doraemon:.84, totoro:1.1, baymax:1, minion:.82, jerry:.53, tom:.79};
+const shades = {nobita:.67, doraemon:.84, totoro:1.1, baymax:1, minion:.82, jerry:.53, tom:.79, santa:.97};
 
 function choosePass(random, previous, kind) {
   const choices = order.filter(key => key !== previous);
@@ -110,7 +111,13 @@ export function createVisitors(scene, shadow, cached, random = Math.random) {
       walk(along / (size * gait) + i * .31);
       const glance = .5 + .5 * Math.cos(along * 1.34 + i * 1.7);
       const towardCamera = portrait && direction > 0;
-      if (kind === 'hats') {
+      if (kind === 'santa') {
+        // Keep the waving mitten on the viewer's side throughout the pass.
+        // The mirrored rig must glance in its own local positive X direction.
+        root.scale.x *= -direction;
+        head.rotation.y += towardCamera ? .13 : .40 + .22 * glance;
+        if (!portrait) body.rotation.y += .19;
+      } else if (kind === 'hats') {
         head.rotation.y -= direction * (towardCamera ? .10 + .24 * glance : .38 + .52 * glance);
         head.rotation.x -= (i ? .37 : .27) + .104 * glance;
       } else if (kind === 'runners') {

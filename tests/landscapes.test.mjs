@@ -31,15 +31,17 @@ test('park, workplace and street details animate and return to idle in both layo
   for(const portrait of [false,true]) {
     const town=buildTown(portrait), school=buildWork(portrait), park=buildPark(portrait);
     const wet=town.root.getObjectByName('Wet pavement');
-    const walker=town.root.getObjectByName('Pedestrian');
+    // Animated visitors are managed outside the scenery by createVisitors.
+    for (const place of [town, park]) assert.equal(place.root.getObjectByName('Pedestrian'), undefined);
     const bird=park.root.getObjectByName('Sparrow');
     const page=school.root.getObjectByName('Copier paper');
     town.update(1,{}, {rain:1,night:true});
     assert.ok(wet.visible);
-    const x=walker.position.x;
+    const nightOpacity=wet.material.opacity;
+    town.update(2,{}, {rain:1});
+    assert.ok(wet.visible && wet.material.opacity < nightOpacity);
     town.update(4,{}, {rain:0});
     assert.equal(wet.visible,false);
-    assert.notEqual(x,walker.position.x);
     school.update(2,{ppa:{spot:'desks'}});
     const length=page.scale.z;
     school.update(2,{});
