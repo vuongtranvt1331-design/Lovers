@@ -6,7 +6,7 @@
 
 ## Chơi trên hai thiết bị
 
-1. Mở cùng đường dẫn trên cả hai máy. Lần đầu, game chọn PPA. Trên máy còn lại, vào **Tạm dừng → Đổi nhân vật → TBV**. Game nhớ hồ sơ đã chọn.
+1. Mở cùng đường dẫn trên cả hai máy. Lần đầu, game chọn PPA. Trên máy còn lại, vào **Menu → Đổi nhân vật → TBV**. Game nhớ hồ sơ đã chọn.
 2. Chạm một đồ vật hoặc biểu tượng tròn tại địa điểm muốn đến để chọn hoạt động. Chạm nhân vật của mình để mở ghi chú. Mỗi lệnh chỉ điều khiển hồ sơ đang chọn. Nếu hai người cùng chọn một chỗ, game tự ghép cảnh.
    Nền **đỏ** báo khu vực có việc cần làm trong Ghi chú. Khi hết việc được nhắc, nền trở về màu theo số hoạt động đã nhận nước trong ngày. **Vàng** là chưa nhận, **xanh biển** là đã nhận một phần, **xanh lá mờ** là đã nhận hết.
 3. Thanh trên chỉ hiện ảnh, hoạt động và thời lượng của người kia. Chạm ảnh hoặc nhân vật đó để mở trò chuyện, nhập tin nhắn rồi bấm **Gửi**. Bong bóng trên mỗi người hiện tin gần nhất họ tự nhập.
@@ -23,13 +23,13 @@ Mỗi hồ sơ có một dòng **Học bài** trong sổ nếu chưa bắt đầ
 - Kéo để xem xung quanh. Chụm hai ngón hoặc lăn chuột để thu phóng. Kính lúp chuyển giữa cận cảnh và toàn cảnh. Mũi tên đưa bạn về đúng vị trí nhân vật của mình.
 - Thanh dưới cho phép xem khu vực khác mà vẫn giữ hoạt động đang chạy. Hai người ở hai nơi sẽ có avatar riêng. Khi cùng địa điểm, một trái tim trong vòng tròn đại diện cho cả hai.
 - Ở **Ra ngoài** và **Công viên**, bạn có thể gặp Tom đuổi Jerry, Totoro, Baymax, ba Minion hoặc Doraemon và Nobita đội nón lá. Mỗi lượt có một nhóm ngẫu nhiên. Khách đi ngang không thay đổi hoạt động hay điểm nước của hai bạn.
-- Trong **Tạm dừng**, kéo thanh âm lượng dưới nút đổi nhân vật. Kéo hết sang trái để tắt tiếng. Dấu ✓ xanh và × đỏ cho biết từng tùy chọn đang bật hay tắt. Tháng 12 có thêm trang phục và cây Noel.
+- Mở **Menu** bằng nút ba gạch ở góc trên bên trái. Kéo thanh âm lượng dưới nút đổi nhân vật. Kéo hết sang trái để tắt tiếng. Dấu ✓ xanh và × đỏ cho biết từng tùy chọn đang bật hay tắt. Tháng 12 có thêm trang phục và cây Noel.
 
 ### Trang trí và Gallery
 
 - Để xem cảnh hai người cùng uống trà, chọn **Phòng khách → Nghỉ ngơi** cho từng hồ sơ. Cofi cuộn tròn trong giỏ cạnh sofa. Dùng hai ngón để nhìn gần hơn.
 - Trên một màn hình tải duy nhất, game đồng thời tải cảnh 3D và tìm vị trí của PPA, TBV. Khi mất mạng, game dùng bản lưu trên máy nếu đã biết vị trí của cả hai. Lần mở đầu tiên trên máy mới cần kết nối mạng.
-- Vào **Tạm dừng → Trang trí**, chọn **Nhà** hoặc **Chỗ làm** rồi chạm biểu tượng con lăn sơn trên đồ vật. Mỗi món có 3 kiểu. Chạm **Lưu** để ghi lại cả hai khu vực, hoặc **×** để hủy và trở về góc nhìn trước đó. Thao tác trong chế độ này không đổi hoạt động của hai người.
+- Vào **Menu → Trang trí**, chọn **Nhà** hoặc **Chỗ làm** rồi chạm biểu tượng con lăn sơn trên đồ vật. Mỗi món có 3 kiểu. Chạm **Lưu** để ghi lại cả hai khu vực, hoặc **×** để hủy và trở về góc nhìn trước đó. Thao tác trong chế độ này không đổi hoạt động của hai người.
 - Chọn cây để đổi tất cả chậu trang trí trong cùng khu sang mẫu mặc định, thông nhỏ hoặc đào. Cả ba mẫu đều có sẵn từ đầu. Nhà và Chỗ làm lưu lựa chọn riêng.
 - Hai ghế đọc sách dùng chung một nút màu. Nếu hai ghế đã có màu riêng, màu ghế trái được ưu tiên. Nếu trước đây chỉ đổi ghế phải, cả hai ghế dùng màu đó.
 - Chọn sofa hoặc giường để đổi màu đệm hoặc chăn. Màu thảm đã lưu được giữ nguyên. Màu mới mở ở cấp 3 và 6. Mỗi kiểu nội thất chưa mở đều ghi cấp Bonsai cần đạt.
@@ -57,7 +57,7 @@ Kéo dấu ba chấm để đổi vị trí ngay trong danh sách. Thả tay đ�
 
 Giao diện theo giờ mọc và lặn của mặt trời tại Hà Nội. Khi trời lạnh dưới 15 °C, có tuyết, giông hoặc mưa âm u, ứng dụng dùng tông tối. Nếu thiếu dữ liệu thời tiết, giờ sáng mặc định là 6–18 giờ Hà Nội.
 
-Ở cuối sổ của mình, chạm một trong năm khuôn mặt để chọn cảm xúc. Chạm lại để bỏ chọn. Cảm xúc giữ nguyên đến khi bạn đổi và xuất hiện bên phải thanh hoạt động trên máy người kia. Bạn có thể xem cảm xúc khi mở sổ của người kia. Muốn đổi cảm xúc, hãy chọn đúng hồ sơ trong menu tạm dừng.
+Ở cuối sổ của mình, chạm một trong năm khuôn mặt để chọn cảm xúc. Chạm lại để bỏ chọn. Cảm xúc giữ nguyên đến khi bạn đổi và xuất hiện bên phải thanh hoạt động trên máy người kia. Bạn có thể xem cảm xúc khi mở sổ của người kia. Muốn đổi cảm xúc, hãy chọn đúng hồ sơ trong **Menu**.
 
 Thời gian của các lần làm cùng một hoạt động trong ngày được cộng dồn. Mỗi hoạt động nhận thưởng tối đa một lần mỗi ngày, trong hạn mức của nhóm trên từng hồ sơ.
 
@@ -81,7 +81,7 @@ Chạm ô thời tiết để xem dự báo theo giờ, từng ngày và tổng 
 
 - Dưới 15 °C hoặc khi dữ liệu báo tuyết, game có tuyết rơi và những mảng mỏng trên mặt đất ngoài trời. Tuyết do ngưỡng nhiệt độ là hiệu ứng trang trí.
 - Trên 32 °C, mặt đất có hơi nóng và có tiếng ve khi bật âm thanh.
-- Vào **Tạm dừng → Cài đặt game → Hiệu ứng thời tiết** để tắt các hiệu ứng. Ngày đêm vẫn thay đổi. Mưa và tuyết không cộng nước cho cây.
+- Vào **Menu → Hiệu ứng thời tiết** để tắt các hiệu ứng. Ngày đêm vẫn thay đổi. Mưa và tuyết không cộng nước cho cây.
 
 ## Cài lên iPhone và dùng khi mất mạng
 

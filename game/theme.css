@@ -147,18 +147,28 @@
   #zones button[aria-pressed=false]:hover, #zones #notesOpen:hover { background: #fff8df27; }
 }
 
-/* Pause keeps paired actions together and leaves the two destinations at the bottom. */
+/* Menu controls use the same touch target as the volume slider. */
 #panel[data-menu=pause] {
+  --menu-height: 44px;
+  --menu-gap: 7px;
+  --menu-edge: 10px;
+  font-size: clamp(15px, 1rem, 16px);
   width: min(25em, calc(var(--play-width) - 24px));
   --on-ink: #15753d;
   --off-ink: #bf3038;
 }
-#panel[data-menu=pause] header { gap: .4em; padding: .68em .52em 0 .8em; border:0; background:none; }
+#panel[data-menu=pause] header {
+  gap: var(--menu-gap);
+  padding: var(--menu-edge) var(--menu-edge) 0;
+  border: 0;
+  background: none;
+}
 #panel[data-menu=pause] #panelTitle {display:none}
 #panel[data-menu=pause] #close { color:#ff9b9e }
 /* Keep the release stamp and profile switch visible on short screens. */
 #panel[data-menu=pause][open] {
   display: grid;
+  grid-template-columns: minmax(0,1fr);
   grid-template-rows: auto minmax(0,1fr);
   overflow: hidden;
 }
@@ -171,61 +181,68 @@
 .pause-controls {
   display: grid;
   grid-template-columns: minmax(0,1fr);
+  align-content: start;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: .72em .8em .56em;
-  gap: .56em;
+  padding: var(--menu-gap) var(--menu-edge);
+  gap: var(--menu-gap);
 }
-#switch { padding: .38em .7em; min-width: 0; flex:1; }
-#switch img { height: 2.6em; width: 2.6em; flex: none; }
-#switch div { min-width: 0; }
-#switch b { font-weight: 950; }
-#switch span {
-  display: block;
-  font-size: .83em;
+#panel[data-menu=pause] :is(button,.mixer) {
+  min-height: var(--menu-height);
+  height: var(--menu-height);
+  min-width: 0;
+}
+#switch { padding: 0 .65em 0 .36em; gap: .45em; flex: 1; border-width: 1px; }
+#switch img { height: 34px; width: 34px; flex: none; }
+#switch div {
+  display: grid;
+  grid-template-columns: minmax(0,auto) auto;
+  min-width: 0;
   line-height: 1.15;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
 }
-#panel .sound-row .mixer { min-height: 44px; height: 44px; }
+#switch b { grid-column: 1/-1; font-weight: 950; font-size: .96em; }
+#panel #switch :is(span,small) {
+  margin: 1px 0 0;
+  font-size: 12px;
+  line-height: inherit;
+  color: inherit;
+  white-space: pre;
+}
+#switch span { text-overflow: ellipsis; overflow: hidden; }
 .pause-settings, .pause-actions, .studio-row {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: .55em;
+  gap: var(--menu-gap);
 }
-.pause-settings > :last-child:nth-child(odd) { grid-column: 1/-1; }
-#panel :is(.pause-actions,.pause-settings) > button {
-  border-width: 1px;
+.pause-settings > :only-child { grid-column: 1/-1; }
+/* With both toggles present, keep the fullscreen icon in the same row. */
+@media (min-height: 531px), (max-width: 559px) {
+  #fullscreen:nth-child(3) { grid-area: 1/3; width: var(--menu-height); }
+  #fullscreen:nth-child(3) span { display: none; }
+}
+#panel .pause-controls button {
+  border: 1px solid var(--cream-edge);
   border-radius: 1em;
-  padding: .48em .68em;
-  min-height: 46px;
+  padding: 0 .38em;
   font-size: .94em;
   font-weight: 950;
-  gap: .5em;
+  gap: .4em;
   line-height: 1.15;
+  justify-content: center;
+  text-align: center;
 }
-.pause-settings > button, .pause-actions button { justify-content: center; text-align: center; }
-.pause-settings > button span { text-wrap: balance; }
-#panel .pause-settings > .pause-toggle { gap: .25em; padding-inline: .4em; }
-#panel .pause-settings svg:first-child { width: 1.23em; height: 1.23em; }
-#panel .pause-toggle svg, #resume svg { margin:0; width: 1.23em; height: 1.23em; stroke-width: 3.6; }
+.pause-controls button span { text-wrap: balance; }
+#panel .pause-settings > .pause-toggle { gap: .25em; }
+#panel .pause-controls .choice svg { margin: 0; width: 1.25em; height: 1.25em; }
+#panel .pause-toggle svg, #resume svg { stroke-width: 3.6; }
 .pause-toggle[aria-pressed=true] svg, #resume svg { color: var(--on-ink); }
 .pause-toggle[aria-pressed=false] svg { color: var(--off-ink); }
-.studio-row button {
-  min-height: 78px;
-  padding: .48em .28em;
-  flex-direction: column;
-  gap: .22em;
-  border-radius: 1.1em;
-  font-size: 1.04em;
-  font-weight: 1000;
-}
-.studio-row svg { width: 2.28em; height: 2.28em; }
+.studio-row svg { width: 1.8em; height: 1.8em; }
 #panel[data-menu=pause] button:active { transform: scale(.975); }
 .pause-footer {
   text-align: center;
-  padding: 0 .56em .58em;
+  padding: 0 .56em var(--menu-gap);
   line-height: 1.25;
 }
 .pause-version {
@@ -243,25 +260,23 @@
 .gallery-art svg { margin: 0 auto .65em; width: 4em; height: 4em; }
 #panel[data-menu=gallery] #choices p:first-of-type { font-size: 1.06em; font-weight: 950; }
 @media (max-height: 530px) and (min-width: 560px) {
-  #panel[data-menu=pause] { width: min(44em, calc(var(--play-width) - 26px)); }
-  #panel[data-menu=pause] header { padding-block: .45em 0; }
-  .pause-controls {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    grid-template-areas: "audio options" "go options" "links links";
-    gap: .36em .72em;
-    padding-block: .5em .35em;
+  #panel[data-menu=pause] {
+    width: min(46em, calc(var(--play-width) - 24px));
+    --menu-edge: 7px;
+    --menu-gap: 5px;
   }
-  .sound-row { grid-area: audio; }
-  .pause-settings { grid-area: options; }
-  .pause-actions { grid-area: go; }
-  .studio-row { grid-area: links; }
-  .studio-row button {min-height: 64px; flex-direction:row; gap:.55em;}
-  .pause-footer { padding-bottom: .35em; }
-  .pause-settings, .pause-actions, .studio-row { gap: .36em; }
+  .pause-controls {
+    grid-template-columns: repeat(4,minmax(0,1fr));
+  }
+  /* Weather is always available. Fullscreen and holiday outfits are optional. */
+  .pause-settings { display: contents; }
+  .sound-row, .pause-actions, .studio-row, .pause-settings > :only-child { grid-column: span 2; }
+  .sound-row:has(+ .pause-settings > :nth-child(3)) { grid-column: auto; }
+  #resume { grid-column: 1/-1; }
 }
-@media (max-width: 365px) {
-  .pause-controls { padding: .5em .6em .45em; gap: .45em; }
-  #panel :is(.pause-actions,.pause-settings) > button { font-size: .88em; gap: .34em; }
+@media (max-width: 365px), (max-height: 530px) and (max-width: 660px) {
+  #panel[data-menu=pause] { --menu-edge: 7px; --menu-gap: 5px; }
+  #panel .pause-controls button { font-size: .87em; gap: .3em; }
 }
 
 /* A pending note takes priority over water progress, including a full area. */

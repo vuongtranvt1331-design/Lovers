@@ -1,6 +1,6 @@
 # Pocket Space 3D · Firestore và GitHub Pages
 
-Game dùng một phòng chung trên dự án Firebase [lovvers-95674](https://console.firebase.google.com/project/lovvers-95674/overview). Mở [Pocket Space](https://vuongtranvt1331-design.github.io/Lovers/) rồi chọn **Tạm dừng → Đổi nhân vật** trên từng thiết bị. Cách chơi và cài lên iPhone có trong [README](./README.md).
+Game dùng một phòng chung trên dự án Firebase [lovvers-95674](https://console.firebase.google.com/project/lovvers-95674/overview). Mở [Pocket Space](https://vuongtranvt1331-design.github.io/Lovers/) rồi chọn **Menu → Đổi nhân vật** trên từng thiết bị. Cách chơi và cài lên iPhone có trong [README](./README.md).
 
 **Phòng không yêu cầu đăng nhập.** Người có đường dẫn có thể chọn PPA hoặc TBV, đọc và thay đổi dữ liệu chung. Chọn hồ sơ chỉ xác định người thực hiện thao tác trong giao diện. [Quy tắc Firestore](./firestore.rules) kiểm tra cấu trúc và tính nhất quán của dữ liệu, không xác minh danh tính người chơi.
 

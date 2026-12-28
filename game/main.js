@@ -108,8 +108,9 @@ function notify(message) {
 function play(name = 'pop') {
   if (sound) void AudioEngine[name]();
 }
-function elapsed(player) {
+function elapsed(player, compact = false) {
   const min = Math.max(0, Math.floor((Date.now() - player.start) / 60000));
+  if (compact) return min >= 60 ? Math.floor(min / 60) + 'h' + String(min % 60).padStart(2, '0') : min + ' phút';
   if (!min) return 'Vừa bắt đầu';
   return (min >= 60 ? Math.floor(min / 60) + ' giờ ' : '') + (min % 60 ? (min % 60) + ' phút' : '');
 }
@@ -185,10 +186,13 @@ async function chooseProfile(id) {
   if (!loaded) notify('Một số mẫu chưa tải được. Đang dùng đồ mặc định.');
   play('chime');
 }
-function partnerSwitchLabel() {
-  const other = profile === 'ppa' ? 'tbv' : 'ppa';
+function updateSwitcher(switcher, other) {
   const partner = players[other];
-  return other.toUpperCase() + ' · ' + partner.title + ' · ' + zones[partner.zone] + ' · ' + elapsed(partner);
+  const activity = partner.title + ' · ' + zones[partner.zone];
+  switcher.querySelector('span').textContent = activity;
+  switcher.querySelector('small').textContent = ' · ' + elapsed(partner, true);
+  switcher.title = 'Đổi sang ' + other.toUpperCase() + ' · ' + activity + ' · ' + elapsed(partner);
+  switcher.setAttribute('aria-label', switcher.title);
 }
 function travelPanel() {
   showMenu('Đi đâu tiếp theo?', 'travel');
@@ -244,7 +248,7 @@ function openNotifications() {
 }
 function gallery() {
   showMenu('Gallery', 'gallery');
-  const back = button('Về menu', pause, 'return-pause');
+  const back = button('Về Menu', pause, 'return-pause');
   back.textContent = '‹';
   modal.querySelector('header').prepend(back);
   const picture = document.createElement('div');
@@ -256,19 +260,15 @@ function gallery() {
 }
 
 function pause() {
-  showMenu('Tạm dừng', 'pause');
+  showMenu('Menu', 'pause');
   const other = profile === 'ppa' ? 'tbv' : 'ppa';
-  const summary = partnerSwitchLabel();
-  const switcher = button('Đổi sang ' + summary, () => chooseProfile(other), 'choice');
+  const switcher = button('Đổi nhân vật', () => chooseProfile(other), 'choice');
   switcher.id = 'switch';
-  switcher.title = 'Đổi sang ' + summary;
   switcher.append(portrait(other));
   const details = document.createElement('div');
-  const label = document.createElement('span');
-  label.textContent = summary;
-  details.innerHTML = '<b>Đổi nhân vật</b>';
-  details.append(label);
+  details.innerHTML = '<b>Đổi nhân vật · ' + other.toUpperCase() + '</b><span></span><small></small>';
   switcher.append(details);
+  updateSwitcher(switcher, other);
   switcher.insertAdjacentHTML('beforeend', icon('swap'));
   modal.querySelector('header').prepend(switcher);
 
@@ -372,7 +372,7 @@ function pause() {
   if (isChristmasSeason()) {
     let festive = false;
     try { festive = localStorage.getItem('pocket-3d-festive') === 'on'; } catch {}
-    const toggleOutfit = toggle('toggleFestive', 'Trang phục Noel', festive, value => {
+    const toggleOutfit = toggle('toggleFestive', 'Trang\u00a0phục Noel', festive, value => {
       try {
         localStorage.setItem('pocket-3d-festive', value ? 'on' : 'off');
         location.reload();
@@ -384,25 +384,22 @@ function pause() {
   function setting(id, title, graphic, action) {
     const control = button(title, action, 'choice');
     control.id = id;
+    control.title = title;
     control.innerHTML = icon(graphic) + '<span>' + title + '</span>';
-    settings.append(control);
+    return control;
   }
-  setting('openNotifications', 'Thông báo', 'bell', openNotifications);
   if (document.fullscreenEnabled) {
-    setting('fullscreen', document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình', 'expand', async () => {
+    settings.append(setting('fullscreen', document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình', 'expand', async () => {
       dismiss();
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
         else await document.documentElement.requestFullscreen();
       } catch { notify('Trình duyệt chưa cho phép toàn màn hình.'); }
-    });
+    }));
   }
-  const resume = button('Tiếp tục', dismiss, 'choice');
-  resume.id = 'resume';
-  resume.innerHTML = '<span>Tiếp tục</span>' + icon('check');
   const actions = document.createElement('div');
   actions.className = 'pause-actions';
-  actions.append(conn,resume);
+  actions.append(setting('openNotifications', 'Thông báo', 'bell', openNotifications), conn);
   controls.append(actions);
 
   const row = document.createElement('div');
@@ -416,7 +413,10 @@ function pause() {
     control.innerHTML = miniature(image) + name;
     row.append(control);
   }
-  controls.append(row);
+  const resume = button('Tiếp tục', dismiss, 'choice');
+  resume.id = 'resume';
+  resume.innerHTML = '<span>Tiếp tục</span>' + icon('check');
+  controls.append(row, resume);
   const footer = document.createElement('footer');
   footer.className = 'pause-footer';
   const release = document.querySelector('meta[name="pocket-version"]')?.content
@@ -771,12 +771,7 @@ function changed() {
     if (menu === 'pause') {
       updateConnectionIndicator();
       const switcher = el('switch');
-      if (switcher) {
-        const summary = partnerSwitchLabel();
-        switcher.querySelector('span').textContent = summary;
-        switcher.title = 'Đổi sang ' + summary;
-        switcher.setAttribute('aria-label', 'Đổi sang ' + summary);
-      }
+      if (switcher) updateSwitcher(switcher, profile === 'ppa' ? 'tbv' : 'ppa');
     }
     if (menu === 'actions') activityPanel(currentArea, true);
     if (menu === 'chat') drawLabels();

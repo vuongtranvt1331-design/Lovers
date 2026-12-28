@@ -8,7 +8,7 @@ const shapes = {
     '<path stroke="#c5e2f6" fill="#e4f5ff" d="M5 13a3.6 3.6 0 1 1 .5-7A6 6 0 0 1 17 6a3.6 3.6 0 1 1 1 7Z"/><path stroke="#83ddff" d="m6 17-2 4m9-4-2 4m9-4-2 4"/>',
   storm:
     '<path stroke="#99b7d9" fill="#c7e0fb" d="M5 13a3.6 3.6 0 1 1 .5-7A6 6 0 0 1 17 6a3.6 3.6 0 1 1 1 7Z"/><path fill="#ffcb47" stroke="#ffec85" stroke-width="1" d="M12 8h5l-4 6h4L8 23l2-7H6Z"/>',
-  pause: '<path stroke-width="4.6" d="M8 5v14m8-14v14"/>',
+  menu: '<path stroke-width="3.2" d="M4 5.5h16M4 12h16M4 18.5h16"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>',
   expand: '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5M4 15v5h5"/>',
   bell: '<path d="M9 20q3 3 6 0M6 10a6 6 0 0 1 12 0c0 5 3 5 3 7H3c0-2 3-2 3-7ZM12 4V2"/>',

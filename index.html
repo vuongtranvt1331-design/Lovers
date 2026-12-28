@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
-  <meta name="pocket-version" content="PPA0.6.4 · 15:26 28 DEC 26">
-  <meta name="pocket-release" content="PPA0.6.4-a2dc491c8aa6">
+  <meta name="pocket-version" content="PPA0.6.5 · 15:32 28 DEC 26">
+  <meta name="pocket-release" content="PPA0.6.5-5f2ae06d80da">
   <script>
     // Set the splash before first paint, even while the 3D scene is offline.
     {
@@ -25,7 +25,7 @@
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     }
   </script>
-  <link rel="stylesheet" href="./app/style-5d2b112ab65e.css">
+  <link rel="stylesheet" href="./app/style-75a9dce9e60f.css">
 </head>
 <body>
   <div id="loading">
@@ -42,7 +42,7 @@
     <canvas id="atmosphere" aria-hidden="true"></canvas>
     <div id="markers"></div>
     <header class="row top left" id="hud">
-      <button class="tile icon" id="pause" data-icon="pause" aria-label="Tạm dừng"></button>
+      <button class="tile icon" id="pause" data-icon="menu" aria-label="Menu" aria-haspopup="dialog" aria-controls="panel"></button>
       <button class="tile" id="weather" aria-label="Thời tiết Hà Nội" aria-describedby="temperature uv" aria-haspopup="dialog">
         <span id="skyIcon" data-icon="weather"></span>
         <span class="weather-text">
@@ -104,6 +104,6 @@
     </div>
     <footer id="moodPicker" role="group" aria-label="Cảm xúc"></footer>
   </dialog>
-  <script type="module" src="./app/start-bc71414f5943.js"></script>
+  <script type="module" src="./app/start-9b19a9ded077.js"></script>
 </body>
 </html>

@@ -38,7 +38,7 @@ export function showNotificationSettings({ modal, choices, showMenu, pause, clie
   showMenu('Thông báo', 'notifications');
   const back = document.createElement('button');
   back.className = 'return-pause';
-  back.setAttribute('aria-label', 'Về cài đặt');
+  back.setAttribute('aria-label', 'Về Menu');
   back.textContent = '‹';
   back.onclick = pause;
   modal.querySelector('header').prepend(back);
