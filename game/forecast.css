@@ -37,13 +37,15 @@
 .wx-view small { display: block; margin-top: .45em; font-size: .75em; }
 .wx-metrics {
   display: grid;
-  grid-template-columns: 1.18fr .92fr 1fr 1fr;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   background: rgba(255, 254, 250, 0.52);
   box-shadow: 0 2px rgba(215, 207, 183, 0.45);
   border-radius: 0 0 1em 1em;
-  padding: .65em 0;
+  row-gap: .55em;
+  padding: .6em 0;
 }
 .wx-metrics div {
+  grid-column: span 2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -51,7 +53,12 @@
   color: #536780;
   gap: .4em;
 }
-.wx-metrics div + div { border-left: 1px solid #e2dfcd; }
+.wx-metrics div + div:not(:nth-child(4)) { border-left: 1px solid #e2dfcd; }
+.wx-metrics div:nth-child(n+4) {
+  grid-column: span 3;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .wx-metrics svg { width: 2em; height: 2em; }
 .wx-metrics b { display: block; font-size: 1.14em; font-weight: 1000; color: var(--ink); }
 .wx-effect { display: block; padding: .47em .4em 0; text-align: center; color: #566779; font-size: .76em; }

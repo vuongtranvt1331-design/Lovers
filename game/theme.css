@@ -150,8 +150,8 @@
 /* Menu controls use the same touch target as the volume slider. */
 #panel[data-menu=pause] {
   --menu-height: 44px;
-  --menu-gap: 7px;
-  --menu-edge: 10px;
+  --menu-gap: 5px;
+  --menu-edge: 8px;
   font-size: clamp(15px, 1rem, 16px);
   width: min(25em, calc(var(--play-width) - 24px));
   --on-ink: #15753d;
@@ -168,12 +168,13 @@
 /* Keep the release stamp and profile switch visible on short screens. */
 #panel[data-menu=pause][open] {
   display: grid;
+  height: fit-content;
   grid-template-columns: minmax(0,1fr);
-  grid-template-rows: auto minmax(0,1fr);
+  grid-template-rows: auto minmax(0,max-content);
   overflow: hidden;
 }
 #panel[data-menu=pause] #choices {
-  grid-template-rows: minmax(0,1fr) auto;
+  grid-template-rows: minmax(0,max-content) auto;
   min-height: 0;
   padding: 0;
   gap: 0;
@@ -185,7 +186,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: var(--menu-gap) var(--menu-edge);
+  padding: var(--menu-gap) var(--menu-edge) 3px;
   gap: var(--menu-gap);
 }
 #panel[data-menu=pause] :is(button,.mixer) {
@@ -242,8 +243,8 @@
 #panel[data-menu=pause] button:active { transform: scale(.975); }
 .pause-footer {
   text-align: center;
-  padding: 0 .56em var(--menu-gap);
-  line-height: 1.25;
+  padding: 0 .56em 4px;
+  line-height: 1.1;
 }
 .pause-version {
   display: block;
@@ -263,7 +264,6 @@
   #panel[data-menu=pause] {
     width: min(46em, calc(var(--play-width) - 24px));
     --menu-edge: 7px;
-    --menu-gap: 5px;
   }
   .pause-controls {
     grid-template-columns: repeat(4,minmax(0,1fr));
@@ -275,7 +275,7 @@
   #resume { grid-column: 1/-1; }
 }
 @media (max-width: 365px), (max-height: 530px) and (max-width: 660px) {
-  #panel[data-menu=pause] { --menu-edge: 7px; --menu-gap: 5px; }
+  #panel[data-menu=pause] { --menu-edge: 7px; }
   #panel .pause-controls button { font-size: .87em; gap: .3em; }
 }
 

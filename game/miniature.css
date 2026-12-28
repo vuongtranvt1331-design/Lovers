@@ -100,11 +100,19 @@
   #partner b {white-space:nowrap;display:block}
   #panel {font-size:15px}
 }
+/* On narrow phones the sky joins the city, leaving both readings a full row. */
+@media (max-width:450px) {
+  #hud #weather { display:grid; grid-template-columns:auto auto; place-content:center; gap:0 4px; }
+  #weather .weather-text { display:contents; }
+  #hud #skyIcon { display:block; justify-self:end; }
+  #hud #skyIcon svg { width:17px; height:17px; }
+  #weather .metrics { grid-column:1/-1; margin-top:0; letter-spacing:-.02em; }
+}
 @media (max-width:359px) {
   #hud {gap:4px}
   #hud #weather {font-size:10.7px}
   #weather .weather-text b {gap:.18em}
-  #skyIcon {display:block}
+  #weather .metrics { gap: .48em; }
   #partner.with-mood img,#partnerMood {width:23px}
 }
 @media (orientation:landscape) and (max-width:730px) {

@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
-  <meta name="pocket-version" content="PPA0.6.5 · 15:32 28 DEC 26">
-  <meta name="pocket-release" content="PPA0.6.5-5f2ae06d80da">
+  <meta name="pocket-version" content="PPA0.6.6 · 16:25 28 DEC 26">
+  <meta name="pocket-release" content="PPA0.6.6-27bb10959cea">
   <script>
     // Set the splash before first paint, even while the 3D scene is offline.
     {
@@ -25,7 +25,7 @@
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     }
   </script>
-  <link rel="stylesheet" href="./app/style-75a9dce9e60f.css">
+  <link rel="stylesheet" href="./app/style-59e00b8796f0.css">
 </head>
 <body>
   <div id="loading">
@@ -43,11 +43,11 @@
     <div id="markers"></div>
     <header class="row top left" id="hud">
       <button class="tile icon" id="pause" data-icon="menu" aria-label="Menu" aria-haspopup="dialog" aria-controls="panel"></button>
-      <button class="tile" id="weather" aria-label="Thời tiết Hà Nội" aria-describedby="temperature uv" aria-haspopup="dialog">
+      <button class="tile" id="weather" aria-label="Thời tiết Hà Nội" aria-describedby="temperature uv pm25" aria-haspopup="dialog">
         <span id="skyIcon" data-icon="weather"></span>
         <span class="weather-text">
           <b>Hà Nội <strong id="temperature">—°</strong></b>
-          <span class="metrics"><i data-icon="rays" aria-hidden="true"></i><span id="uv">UV —</span></span>
+          <span class="metrics"><span id="uv">UV —</span><span id="pm25">PM2.5 —</span></span>
         </span>
       </button>
       <button id="partner" class="player-chip" aria-haspopup="dialog">
@@ -104,6 +104,6 @@
     </div>
     <footer id="moodPicker" role="group" aria-label="Cảm xúc"></footer>
   </dialog>
-  <script type="module" src="./app/start-9b19a9ded077.js"></script>
+  <script type="module" src="./app/start-dea59e57f5fa.js"></script>
 </body>
 </html>

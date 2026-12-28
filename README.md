@@ -79,6 +79,8 @@ Mỗi cấp cần 10 ngày đủ nước để lên cấp tiếp theo. Ở ngày
 
 Chạm ô thời tiết để xem dự báo theo giờ, từng ngày và tổng quan 7 ngày. Game lấy dữ liệu [Open-Meteo](https://open-meteo.com/) tại tọa độ cố định của Hà Nội, không yêu cầu định vị.
 
+Trên thanh thời tiết, bên trái là UV và bên phải là nồng độ bụi mịn PM2.5 làm tròn. Chạm vào ô này để xem PM2.5 theo µg/m³ và giờ dữ liệu. [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) cung cấp ước tính cho Hà Nội từ [CAMS Global](https://ads.atmosphere.copernicus.eu/datasets/cams-global-atmospheric-composition-forecasts). Dữ liệu đại diện cho cả khu vực. Khi chưa có số liệu của giờ hiện tại, ô PM2.5 hiện dấu gạch ngang. Game cập nhật dự báo thời tiết và không khí độc lập.
+
 - Dưới 15 °C hoặc khi dữ liệu báo tuyết, game có tuyết rơi và những mảng mỏng trên mặt đất ngoài trời. Tuyết do ngưỡng nhiệt độ là hiệu ứng trang trí.
 - Trên 32 °C, mặt đất có hơi nóng và có tiếng ve khi bật âm thanh.
 - Vào **Menu → Hiệu ứng thời tiết** để tắt các hiệu ứng. Ngày đêm vẫn thay đổi. Mưa và tuyết không cộng nước cho cây.

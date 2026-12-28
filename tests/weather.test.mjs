@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forecastURL, interfaceTheme, scorching, snowing, watchWeather, weatherAt } from '../game/weather.js';
+import { airQualityURL, describeWeather, forecastURL, interfaceTheme, scorching, snowing, watchWeather, weatherAt } from '../game/weather.js';
 import { createAtmosphere } from '../game/atmosphere.js';
 
 const instant = Date.parse('2026-12-22T17:15:00+07:00');
@@ -107,6 +107,32 @@ test('offline forecasts preserve the fetch stamp and drop expired Hanoi dates at
   assert.deepEqual(weatherAt(undefined, instant).days, []);
 });
 
+function airSample(pm2_5, time = '2026-12-22T17:00') {
+  return { current: { time, pm2_5 } };
+}
+
+test('air and UV use the same Hanoi coordinates, preserving real zeroes and rejecting missing or stale dust values', () => {
+  const forecast = new URL(forecastURL), air = new URL(airQualityURL);
+  assert.equal(air.origin, 'https://air-quality-api.open-meteo.com');
+  assert.equal(air.searchParams.get('current'), 'pm2_5');
+  for (const key of ['latitude','longitude','timezone'])
+    assert.equal(air.searchParams.get(key), forecast.searchParams.get(key));
+  const w = weatherAt(report({uv_index: 0}), instant, airSample(0));
+  assert.equal(w.uv, 0);
+  assert.equal(w.pm25, 0);
+  assert.equal(w.airStamp, '17:00');
+  assert.match(describeWeather(w).join(' '), /PM2\.5 · 0 µg\/m³ lúc 17:00/);
+  for (const bad of [null,undefined,NaN,-1,Infinity,'45']) {
+    assert.equal(weatherAt(report(), instant, airSample(bad)).pm25, null);
+  }
+  const old = weatherAt(report(), instant, airSample(50, '2026-12-21T17:00'));
+  assert.equal(old.pm25, null);
+  assert.equal(old.temp, 26);
+  const airOnly = weatherAt(null, instant, airSample(24.7));
+  assert.equal(airOnly.pm25, 24.7);
+  assert.equal(airOnly.uv, null);
+});
+
 test('a recent legacy cache triggers one immediate refresh and minute ticks leave the modal intact', async t => {
   const changes = [], nodes = new Map();
   let now = instant, timer, saved = { ...report({ uv_index: 0 }), at: instant - 60_000 };
@@ -120,12 +146,14 @@ test('a recent legacy cache triggers one immediate refresh and minute ticks leav
     return nodes.get(id);
   } };
   globalThis.localStorage = {
-    getItem: () => JSON.stringify(saved), setItem: (_, text) => { saved = JSON.parse(text); },
+    getItem: key => JSON.stringify(key === 'pocket-hanoi-air-v1' ? {at:instant,data:airSample(22.7)} : saved),
+    setItem: (_, text) => { saved = JSON.parse(text); },
   };
   globalThis.addEventListener = () => {};
   t.after(() => { delete globalThis.document; delete globalThis.localStorage; delete globalThis.addEventListener; });
   watchWeather(w => changes.push(w));
   assert.equal(nodes.get('uv').textContent, 'UV 0');
+  assert.equal(nodes.get('pm25').textContent, 'PM2.5 23');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(nodes.get('uv').textContent, 'UV 4,7');
   assert.deepEqual(changes.map(w => w.days.length), [0, 7]);
@@ -137,6 +165,59 @@ test('a recent legacy cache triggers one immediate refresh and minute ticks leav
   await timer();
   assert.equal(changes.length, 3);
   assert.ok(changes.at(-1).night);
+});
+
+test('weather paints during a slow air request, retries independently and renews PM2.5 on the Hanoi hour', async t => {
+  const nodes = new Map(), events = {}, storage = new Map(), calls = [];
+  let now = instant, tick, finishAir;
+  const changes = [];
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'setInterval', fn => { tick = fn; });
+  const pending = new Promise(resolve => { finishAir = resolve; });
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(url);
+    if (url === forecastURL) return { ok:true, json:async()=>week().data };
+    if (calls.filter(s=>s===airQualityURL).length === 1) return pending;
+    const data = now < instant+45*60000 ? airSample(12.7) : airSample(0,'2026-12-22T18:00');
+    return { ok:true, json:async()=>data };
+  });
+  globalThis.document = { hidden:false, addEventListener(){}, getElementById(id) {
+    if (!nodes.has(id)) nodes.set(id, { dataset:{} });
+    return nodes.get(id);
+  }};
+  globalThis.localStorage = {getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+  globalThis.addEventListener = (name, handler) => { events[name] = handler; };
+  t.after(() => { delete globalThis.document; delete globalThis.localStorage; delete globalThis.addEventListener; });
+  watchWeather(w => changes.push(w));
+  await new Promise(resolve=>setImmediate(resolve));
+  await tick();
+  assert.deepEqual(calls, [forecastURL, airQualityURL]);
+  assert.equal(changes.at(-1).days.length, 7);
+  assert.equal(nodes.get('pm25').textContent, 'PM2.5 —');
+  finishAir({ok:false});
+  await new Promise(resolve=>setImmediate(resolve));
+  now += 60000;
+  await tick();
+  assert.equal(calls.length, 2);
+  events.online();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(nodes.get('pm25').textContent, 'PM2.5 13');
+  assert.equal(calls.length, 3);
+  assert.equal(storage.size, 2);
+  now = instant + 44*60000;
+  await tick();
+  assert.equal(calls.at(-1), forecastURL);
+  assert.equal(calls.length, 4);
+  now += 60000;
+  document.hidden = true;
+  await tick();
+  assert.equal(calls.length, 4);
+  document.hidden = false;
+  await events.pageshow();
+  assert.equal(calls.length, 5);
+  assert.equal(calls.at(-1), airQualityURL);
+  assert.equal(nodes.get('pm25').textContent, 'PM2.5 0');
+  assert.equal(changes.at(-1).airStamp, '18:00');
 });
 
 test('Hanoi sunset flips the cached scene even between API calls', () => {

@@ -1,11 +1,12 @@
 import { weatherIcon } from './weatherIcons.js';
 
+const hanoi = 'latitude=21.0285&longitude=105.8542&timezone=Asia%2FHo_Chi_Minh';
+export const airQualityURL = 'https://air-quality-api.open-meteo.com/v1/air-quality?' + hanoi + '&current=pm2_5';
 export const forecastURL =
-  'https://api.open-meteo.com/v1/forecast?latitude=21.0285&longitude=105.8542&timezone=Asia%2FHo_Chi_Minh&forecast_days=7'
+  'https://api.open-meteo.com/v1/forecast?' + hanoi + '&forecast_days=7'
   + '&current=temperature_2m,precipitation,is_day,weather_code,cloud_cover,uv_index,wind_speed_10m'
   + '&hourly=temperature_2m,weather_code,is_day,precipitation_probability'
   + '&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,sunrise,sunset';
-const CACHE = 'pocket-hanoi-forecast-v1';
 const minute = 60000;
 const localTime = (now) => new Date(now + 7 * 3600000).toISOString().slice(0, 16);
 
@@ -91,7 +92,15 @@ function forecastDays(data, now) {
   return days;
 }
 
-export function weatherAt(saved, now = Date.now()) {
+// PM2.5 is an hourly model estimate, not a reading from a local station.
+// Match the provider's Hanoi hour rather than the phone's local time or the fetch time.
+function airForHour(data, local) {
+  const sample = data?.current;
+  return typeof sample?.time === 'string' && sample.time.slice(0, 13) === local.slice(0, 13)
+    && Number.isFinite(sample.pm2_5) && sample.pm2_5 >= 0;
+}
+
+export function weatherAt(saved, now = Date.now(), air) {
   const local = localTime(now);
   const age = now - saved?.at;
   const fresh = age >= 0 && age < 90 * minute;
@@ -114,7 +123,8 @@ export function weatherAt(saved, now = Date.now()) {
   const storm = thunder(code);
   const wet = wetCode(code) || storm;
   const mm = current?.precipitation ?? null;
-  const uv = current?.uv_index ?? null;
+  const uv = numeric(current?.uv_index);
+  const pm25 = airForHour(air, local) ? air.current.pm2_5 : null;
   const rain = mm || (wet ? (storm ? 1.3 : 0.25) : 0);
   const hot = !night && !rain && (uv >= 8 || (temp >= 35 && cloud < 40));
   const hourly = data?.hourly;
@@ -135,6 +145,8 @@ export function weatherAt(saved, now = Date.now()) {
     mm,
     temp,
     uv,
+    pm25,
+    airStamp: pm25 == null ? null : clock(air.current.time),
     code,
     name,
     symbol,
@@ -151,6 +163,7 @@ const fmt = (number) => (number == null ? '—' : String(Math.round(number * 10)
 export function describeWeather(w) {
   return [
     w.name + ' · ' + fmt(w.temp) + ' °C · UV ' + fmt(w.uv),
+    w.pm25 == null ? 'Chưa có PM2.5 giờ này' : 'Bụi mịn PM2.5 · ' + fmt(w.pm25) + ' µg/m³ lúc ' + w.airStamp,
     'Mưa trong ' + w.minutes + ' phút qua · ' + fmt(w.mm) + ' mm',
     'Khả năng mưa giờ này · ' + fmt(w.probability) + '%',
     'Gió · ' + fmt(w.wind) + ' km/h',
@@ -162,68 +175,77 @@ export function describeWeather(w) {
 }
 
 export function watchWeather(onChange) {
-  let saved,
-    last,
-    pending = false,
-    retryAt = 0;
+  // Independent cache and retry windows let either source paint immediately.
+  const forecast = {
+    key: 'pocket-hanoi-forecast-v1', url: forecastURL,
+    valid: data => Number.isFinite(data?.current?.temperature_2m) && Number.isFinite(data.current.weather_code)
+      && data.daily?.temperature_2m_max?.length && data.hourly?.temperature_2m?.length,
+    fresh: (saved, now) => now - saved.at < 15 * minute
+      && saved.data.daily?.time?.[0] === localTime(now).slice(0, 10) && forecast.valid(saved.data)
+  };
+  const air = {
+    key: 'pocket-hanoi-air-v1', url: airQualityURL,
+    valid: (data, now) => airForHour(data, localTime(now)),
+    fresh: (saved, now) => air.valid(saved.data, now)
+  };
+  const feeds = [forecast, air];
+  let last;
   const byId = (id) => document.getElementById(id);
   function show() {
-    const w = weatherAt(saved);
+    const w = weatherAt(forecast.saved, Date.now(), air.saved?.data);
     // The modal needs a new active hour, sunrise/sunset, and freshness transitions.
     // The changing minute alone should not interrupt scrolling.
-    const key = [saved?.at, w.local.slice(0, 13), w.night, w.stale, w.temp, w.uv].join('/');
+    const key = [forecast.saved?.at, w.local.slice(0, 13), w.night, w.stale, w.temp, w.uv, w.pm25].join('/');
     if (last === key) return;
     last = key;
     byId('skyIcon').innerHTML = weatherIcon(w.symbol);
     byId('temperature').textContent = (w.temp == null ? '—' : Math.round(w.temp)) + '°C';
     byId('uv').textContent = 'UV ' + fmt(w.uv);
+    byId('pm25').textContent = 'PM2.5 ' + (w.pm25 == null ? '—' : Math.round(w.pm25));
     byId('weather').dataset.stale = w.stale;
     byId('weather').title = 'Hà Nội · ' + describeWeather(w).join(' · ');
     onChange(w);
   }
-  async function refresh() {
-    if (document.hidden) return;
-    const now = Date.now();
-    try {
-      const cached = JSON.parse(localStorage.getItem(CACHE));
-      if (cached?.at > 0 && cached.at <= now && cached.at > (saved?.at || 0) && cached.data?.current)
-        saved = cached;
-    } catch {}
-    show();
-    if (
-      pending ||
-      now < retryAt ||
-      navigator.onLine === false ||
-      (saved && now >= saved.at && now - saved.at < 15 * minute
-        && saved.data.daily?.time?.[0] === localTime(now).slice(0, 10)
-        && saved.data.daily?.temperature_2m_max?.length && saved.data.hourly?.temperature_2m?.length)
-    )
-      return;
-    pending = true;
+  async function load(feed, now) {
+    if (feed.pending || now < feed.retryAt ||
+        (feed.saved && now >= feed.saved.at && feed.fresh(feed.saved, now))) return;
+    feed.pending = true;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 9000);
     try {
-      const res = await fetch(forecastURL, { signal: controller.signal, referrerPolicy: 'no-referrer' });
+      const res = await fetch(feed.url, { signal: controller.signal, referrerPolicy: 'no-referrer' });
       if (!res.ok) throw new Error('forecast');
       const data = await res.json();
-      if (!Number.isFinite(data.current?.temperature_2m) || !Number.isFinite(data.current?.weather_code)
-        || !data.daily?.temperature_2m_max?.length || !data.hourly?.temperature_2m?.length)
-        throw new Error('forecast');
-      saved = { at: Date.now(), data };
+      const at = Date.now();
+      if (!feed.valid(data, at)) throw new Error('forecast');
+      feed.saved = { at, data };
       try {
-        localStorage.setItem(CACHE, JSON.stringify(saved));
+        localStorage.setItem(feed.key, JSON.stringify(feed.saved));
       } catch {}
     } catch {
-      retryAt = Date.now() + 3 * minute;
+      feed.retryAt = Date.now() + 3 * minute;
     } finally {
-      pending = false;
+      feed.pending = false;
       clearTimeout(timeout);
     }
     show();
   }
+  function refresh() {
+    if (document.hidden) return;
+    const now = Date.now();
+    for (const feed of feeds) {
+      try {
+        const cached = JSON.parse(localStorage.getItem(feed.key));
+        if (cached?.at > (feed.saved?.at || 0) && cached.at <= now && cached.data?.current)
+          feed.saved = cached;
+      } catch {}
+    }
+    show();
+    if (navigator.onLine !== false) return Promise.all(feeds.map(feed => load(feed, now)));
+  }
   document.addEventListener('visibilitychange', refresh);
   addEventListener('online', () => {
-    retryAt = 0;
+    for (const feed of feeds) feed.retryAt = 0;
     void refresh();
   });
   addEventListener('pageshow', refresh);

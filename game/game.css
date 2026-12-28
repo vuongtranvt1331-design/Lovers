@@ -192,16 +192,15 @@ svg {
   margin-top: 2px;
   display: flex;
   align-items: center;
-  gap: 0.3em;
+  justify-content: space-between;
+  gap: .65em;
   font-size: max(11px, 0.9em);
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
   font-weight: 900;
 }
-.metrics svg {
-  width: 1.08em;
-  height: 1.08em;
-}
-#weather[data-stale='true'] .metrics {
+#pm25 { color: #c6f3ff; }
+#weather[data-stale='true'] #uv {
   color: #cad2dc;
 }
 .portrait {

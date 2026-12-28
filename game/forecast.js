@@ -41,7 +41,8 @@ function overview(w, effects) {
       <div>${art('drop')}<span>Mưa ${value(w.minutes,' phút')}<b>${value(w.mm, ' mm')}</b></span></div>
       <div><span>Mưa giờ này<b>${value(w.probability, '%')}</b></span></div>
       <div>${art('wind')}<span>Gió<b>${value(w.wind, ' km/h')}</b></span></div>
-      <div>${art('rays')}<span>Chỉ số UV<b>${value(w.uv, '')}</b></span></div>
+      <div><span>UV<b>${value(w.uv, '')}</b></span></div>
+      <div><span>Bụi mịn PM2.5${w.airStamp ? ' · ' + timeLabel(w.airStamp) : ''}<b>${value(w.pm25, ' µg/m³')}</b></span></div>
     </div>
     ${scene ? `<small class="wx-effect">${scene}</small>` : ''}`;
 }
@@ -81,7 +82,10 @@ export function renderForecast(container, w, effects) {
       <div class="wx-title">${art('calendar')}<h3>Dự báo ${days.length || 7} ngày</h3></div>
       <div class="wx-days">${days.map(dayRow).join('') || '<p>Chưa có dự báo. Game sẽ tải lại khi có mạng.</p>'}</div>
     </section>
-    <a class="wx-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Giờ Hà Nội · Dữ liệu từ Open-Meteo ↗</a>`;
+    <div class="wx-credit">Giờ Hà Nội · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo ↗</a><br>
+      PM2.5 ước tính từ mô hình <a href="https://ads.atmosphere.copernicus.eu/datasets/cams-global-atmospheric-composition-forecasts" target="_blank" rel="noopener noreferrer">CAMS Global ↗</a>
+      · <a href="https://open-meteo.com/en/docs/air-quality-api#data_sources" target="_blank" rel="noopener noreferrer">CAMS ENSEMBLE ↗</a>
+    </div>`;
   const timeline = container.querySelector('.wx-timeline');
   timeline.hidden = !selected;
   if (!selected) return;
