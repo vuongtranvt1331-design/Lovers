@@ -6,6 +6,8 @@ import { createBaymax } from './baymax.js';
 import { createMinion } from './minion.js';
 import { createRunner } from './runners.js';
 import { createSanta } from './santa.js';
+import { createPikachu } from './pikachu.js';
+import { createSister } from './sisters.js';
 import { BufferAttribute } from 'three';
 
 // Keep float positions for joint alignment. Static normals and colours can
@@ -28,6 +30,8 @@ export function createGuest(id) {
   else if (id === 'totoro') guest = createTotoro();
   else if (id === 'minion') guest = createMinion();
   else if (id === 'santa') guest = createSanta();
+  else if (id === 'pikachu') guest = createPikachu();
+  else if (id === 'elsa' || id === 'anna') guest = createSister(id);
   else if (id === 'nobita' || id === 'doraemon') {
     const {root, head, pose} = (id === 'nobita' ? createNobita : createDoraemon)(addHat);
     head.rotation.order = 'YXZ';

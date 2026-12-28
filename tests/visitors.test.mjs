@@ -13,7 +13,7 @@ function setup(random, cached = true) {
 }
 
 test('only town and park prepare visitors, once, outside the scenery cache', () => {
-  const {scene, guests, visible} = setup(() => .42);
+  const {scene, guests, visible} = setup(() => .31);
   for (const zone of ['home', 'school', 'garden']) {
     guests.open(zone);
     guests.frame(0);
@@ -49,7 +49,7 @@ test('only town and park prepare visitors, once, outside the scenery cache', () 
 
 test('random lead and direction, distance-based walking, cooldown and repeat', () => {
   // First the boy leads, then Jerry runs ahead, then the cat in a hat leads.
-  const values = [0, .42, .1, .5, .9, 0, .7, .5, .1, 0, .5, .9, .5, .1];
+  const values = [0, .31, .1, .5, .9, 0, .48, .5, .1, 0, .31, .9, .5, .1];
   const {scene, guests, visible} = setup(() => values.shift(), false);
   guests.open('town');
   for (const t of [0,.4,.9,4]) guests.frame(t);
@@ -89,7 +89,7 @@ test('random lead and direction, distance-based walking, cooldown and repeat', (
 });
 
 test('the paired crossing follows the park pavers clear of the running lanes', () => {
-  const {guests, visible} = setup(() => .42);
+  const {guests, visible} = setup(() => .31);
   guests.open('park');
   let together = 0;
   for (let tick = 0; tick < 280; tick++) {
@@ -110,7 +110,8 @@ test('the paired crossing follows the park pavers clear of the running lanes', (
   assert.equal(visible().length, 0);
 });
 
-const groups = [['totoro'], ['baymax'], ['nobita','doraemon'], ['minion','minion','minion'], ['jerry','tom'], ['santa']];
+const groups = [['totoro'], ['baymax'], ['nobita','doraemon'], ['minion','minion','minion'], ['jerry','tom'],
+  ['santa'], ['pikachu'], ['elsa','anna']];
 test('all visitor groups alternate without repeats, keep within the geometry budget and detach', () => {
   for (const [i, ids] of groups.entries()) {
     const {scene, guests, visible} = setup(() => (i+.5)/groups.length);
@@ -165,7 +166,7 @@ test('Santa waves while walking and repeats his four-stride cycle without a pose
     assert.ok(m.elements.every((x,j)=>Math.abs(x - start[i].elements[j]) < 1e-6));
   }
   for (const direction of [-1,1]) {
-    const values=[.5,.97,.55,direction < 0 ? .1 : .8];
+    const values=[.5,.68,.55,direction < 0 ? .1 : .8];
     const {guests,visible}=setup(()=>values.shift());
     guests.open('town');
     guests.frame(0);
@@ -179,8 +180,25 @@ test('Santa waves while walking and repeats his four-stride cycle without a pose
   }
 });
 
+test('new visitors have seamless secondary movement on ears, tail, braids and cape', () => {
+  for(const [id,joints] of [['pikachu',['LEar','REar','Bolt']],['anna',['Train','Hem','BraidL','BraidR']],
+    ['elsa',['Train','Hem','BraidL']]]) {
+    const {root,walk}=createGuest(id);
+    for(const name of joints) {
+      const joint=root.getObjectByName(name);
+      walk(0);
+      const start=joint.quaternion.clone();
+      walk(.196);
+      assert.ok(joint.quaternion.angleTo(start)>.001,id+' '+name);
+      walk(4);
+      assert.ok(joint.quaternion.angleTo(start)<1e-6);
+    }
+  }
+});
+
 test('every visitor alternates two articulated feet through both stride and lift', () => {
   const rigs = {
+    pikachu:['LPaw','RPaw'], anna:['LBoot','RBoot'], elsa:['LBoot','RBoot'],
     santa:['Santa_LBoot','Santa_RBoot'],
     nobita:['Nobita_LShoe','Nobita_RShoe'], doraemon:['Dora_ShoeL','Dora_ShoeR'],
     baymax:['Baymax_LFoot','Baymax_RFoot'], totoro:['totoro-foot-0','totoro-foot-1'],

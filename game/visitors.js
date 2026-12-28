@@ -10,10 +10,13 @@ const groups = {
   hats:    {ids:['nobita','doraemon'],         sizes:[.78,.78],     gap:1.32, speed:1.05, gait:.78},
   minions: {ids:['minion','minion','minion'], sizes:[.81,.72,.77], gap:1.18, speed:1.16, gait:.9},
   runners: {ids:['jerry','tom'],              sizes:[.84,.8],      gap:1.85, speed:1.74, gait:1.8},
-  santa:   {ids:['santa'],                    sizes:[.82],         gap:0,    speed:.96,  gait:.92}
+  santa:   {ids:['santa'],                    sizes:[.82],         gap:0,    speed:.96,  gait:.92},
+  pikachu: {ids:['pikachu'],                  sizes:[.76],         gap:0,    speed:1.17, gait:.78},
+  sisters: {ids:['elsa','anna'],              sizes:[.84,.81],     gap:1.63, speed:.94,  gait:.87}
 };
 const order = Object.keys(groups);
-const shades = {nobita:.67, doraemon:.84, totoro:1.1, baymax:1, minion:.82, jerry:.53, tom:.79, santa:.97};
+const shades = {nobita:.67, doraemon:.84, totoro:1.1, baymax:1, minion:.82, jerry:.53, tom:.79, santa:.97,
+  pikachu:.72, elsa:.91, anna:.89};
 
 function choosePass(random, previous, kind) {
   const choices = order.filter(key => key !== previous);
@@ -21,7 +24,7 @@ function choosePass(random, previous, kind) {
   const group = groups[kind];
   return {
     ...group, kind,
-    reverse: kind === 'hats' && random() >= .5,
+    reverse: (kind === 'hats' || kind === 'sisters') && random() >= .5,
     speed: group.speed * (.89 + random() * .22),
     heading: random()
   };
@@ -111,7 +114,15 @@ export function createVisitors(scene, shadow, cached, random = Math.random) {
       walk(along / (size * gait) + i * .31);
       const glance = .5 + .5 * Math.cos(along * 1.34 + i * 1.7);
       const towardCamera = portrait && direction > 0;
-      if (kind === 'santa') {
+      if (kind === 'pikachu') {
+        // Keep the lightning bolt beside the silhouette from the phone camera.
+        root.scale.x *= direction;
+        if (!portrait) guests[i].tail.rotation.y += .98;
+        head.rotation.y -= towardCamera ? .16 : .46+.27*glance;
+      } else if (kind === 'sisters') {
+        body.rotation.y -= direction * (towardCamera ? .055 : .24);
+        head.rotation.y -= direction * (towardCamera ? .10 : .30+.16*glance);
+      } else if (kind === 'santa') {
         // Keep the waving mitten on the viewer's side throughout the pass.
         // The mirrored rig must glance in its own local positive X direction.
         root.scale.x *= -direction;
