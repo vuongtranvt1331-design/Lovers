@@ -22,6 +22,7 @@ Mỗi hồ sơ có một dòng **Học bài** trong sổ nếu chưa bắt đầ
 - Dùng điện thoại dọc hoặc ngang. Bàn ghế và góc nhìn tự đổi theo màn hình. Đổi hướng không làm gián đoạn hoạt động.
 - Kéo để xem xung quanh. Chụm hai ngón hoặc lăn chuột để thu phóng. Kính lúp chuyển giữa cận cảnh và toàn cảnh. Mũi tên đưa bạn về đúng vị trí nhân vật của mình.
 - Thanh dưới cho phép xem khu vực khác mà vẫn giữ hoạt động đang chạy. Hai người ở hai nơi sẽ có avatar riêng. Khi cùng địa điểm, một trái tim trong vòng tròn đại diện cho cả hai.
+- Ở **Ra ngoài** và **Công viên**, bạn có thể gặp Tom đuổi Jerry, Totoro, Baymax, ba Minion hoặc Doraemon và Nobita đội nón lá. Mỗi lượt có một nhóm ngẫu nhiên. Khách đi ngang không thay đổi hoạt động hay điểm nước của hai bạn.
 - Trong **Tạm dừng**, kéo thanh âm lượng dưới nút đổi nhân vật. Kéo hết sang trái để tắt tiếng. Dấu ✓ xanh và × đỏ cho biết từng tùy chọn đang bật hay tắt. Tháng 12 có thêm trang phục và cây Noel.
 
 ### Trang trí và Gallery

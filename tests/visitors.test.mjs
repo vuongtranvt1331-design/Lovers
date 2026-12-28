@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, Object3D } from 'three';
+import { Group, Object3D, Vector3 } from 'three';
+import { createGuest } from '../game/guests/index.js';
 import { createVisitors } from '../game/visitors.js';
 import { onPath, parkWalkZ } from '../game/park.js';
 
@@ -47,7 +48,8 @@ test('only town and park prepare visitors, once, outside the scenery cache', () 
 });
 
 test('random lead and direction, distance-based walking, cooldown and repeat', () => {
-  const values = [0, .9, .1, .5, 0, .1, .9, .5];
+  // First the boy leads, then Jerry runs ahead, then the cat in a hat leads.
+  const values = [0, .5, .1, .5, .9, 0, .8, .5, .1, 0, .5, .9, .5, .1];
   const {scene, guests, visible} = setup(() => values.shift(), false);
   guests.open('town');
   for (const t of [0,.4,.9,4]) guests.frame(t);
@@ -64,19 +66,30 @@ test('random lead and direction, distance-based walking, cooldown and repeat', (
     assert.equal(node.layers.mask, 1);
   }
   guests.frame(22);
+  assert.equal(scene.children.length, 0);
   guests.frame(49);
   assert.equal(visible().length, 0);
   guests.frame(55);
-  assert.equal(visible().length, 2);
+  assert.deepEqual(visible().map(n=>n.name), ['jerry','tom']);
+  const [jerry, tom] = visible();
+  assert.ok(jerry.position.x < tom.position.x);
+  const lead = jerry.position.x;
+  guests.frame(56);
+  assert.ok(jerry.position.x < lead);
+  guests.frame(63);
+  assert.equal(scene.children.length, 0);
+  guests.frame(96);
+  assert.equal(visible()[0],boy);
+  assert.equal(visible()[1],cat);
   assert.ok(cat.position.x < boy.position.x);
   const from = cat.position.x;
-  guests.frame(56);
+  guests.frame(97);
   assert.ok(cat.position.x < from);
   assert.equal(values.length, 0);
 });
 
 test('the paired crossing follows the park pavers clear of the running lanes', () => {
-  const {guests, visible} = setup(() => .1);
+  const {guests, visible} = setup(() => .5);
   guests.open('park');
   let together = 0;
   for (let tick = 0; tick < 280; tick++) {
@@ -95,4 +108,67 @@ test('the paired crossing follows the park pavers clear of the running lanes', (
   }
   assert.ok(together > 150);
   assert.equal(visible().length, 0);
+});
+
+const groups = [['totoro'], ['baymax'], ['nobita','doraemon'], ['minion','minion','minion'], ['jerry','tom']];
+test('all five passes alternate without repeats, keep within the geometry budget and detach', () => {
+  for (const [i, ids] of groups.entries()) {
+    const {scene, guests, visible} = setup(() => (i+.5)/groups.length);
+    guests.open('park');
+    guests.frame(0);
+    guests.frame(10);
+    assert.deepEqual(visible().map(n => n.name), ids);
+    let triangles = 0, meshes = 0;
+    const buffers = visible().map(root => {
+      const geometries = [];
+      root.traverse(({geometry:g}) => {
+        if (!g) return;
+        assert.ok(g.attributes.normal.normalized && g.attributes.color.normalized);
+        triangles += g.index.count/3;
+        meshes++;
+        geometries.push(g);
+      });
+      return geometries;
+    });
+    assert.ok(triangles > 0 && triangles < 9000 && meshes <= 24, ids.join(','));
+    if (ids.length === 3) {
+      for (const [k,g] of buffers[0].entries()) {
+        assert.equal(buffers[1][k],g);
+        assert.equal(buffers[2][k],g);
+      }
+      const shoes = visible().map(root=>root.getObjectByName('Minion_LShoe'));
+      assert.equal(new Set(shoes).size, 3);
+      assert.notEqual(shoes[0].position.z,shoes[1].position.z);
+    }
+    guests.frame(35);
+    assert.equal(scene.children.length,0);
+    guests.frame(35 + 28 + (i+.5)/groups.length*30 + 6);
+    assert.ok(visible().length);
+    assert.notDeepEqual(visible().map(n => n.name), ids);
+    guests.open('garden');
+    assert.equal(scene.children.length,0);
+  }
+});
+
+test('every visitor alternates two articulated feet through both stride and lift', () => {
+  const rigs = {
+    nobita:['Nobita_LShoe','Nobita_RShoe'], doraemon:['Dora_ShoeL','Dora_ShoeR'],
+    baymax:['Baymax_LFoot','Baymax_RFoot'], totoro:['totoro-foot-0','totoro-foot-1'],
+    minion:['Minion_LShoe','Minion_RShoe'], tom:['FootL','FootR'], jerry:['FootL','FootR']
+  };
+  for (const [id,bones] of Object.entries(rigs)) {
+    const {root,walk} = createGuest(id);
+    const feet = bones.map(name=>root.getObjectByName(name));
+    const samples = [[],[]];
+    for (let i=0; i<=120; i++) {
+      walk(i/60);
+      feet.forEach((foot,k)=>samples[k].push(foot.getWorldPosition(new Vector3())));
+    }
+    for (const [k,points] of samples.entries()) {
+      const ys=points.map(p=>p.y), zs=points.map(p=>p.z);
+      assert.ok(Math.max(...ys)-Math.min(...ys) > .025, id+' lift');
+      assert.ok(Math.max(...zs)-Math.min(...zs) > .14, id+' stride');
+      assert.ok(points.some((p,i)=>p.z > samples[1-k][i].z + .07), id+' alternate');
+    }
+  }
 });

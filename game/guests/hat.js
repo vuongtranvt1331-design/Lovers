@@ -1,81 +1,60 @@
 import * as T from 'three';
 import {part} from '../characters.js';
 
-const {sin,cos,PI}=Math,TAU=PI*2,V=T.Vector3;
-function surface(m,n,point,invert=false){
- const positions=[],indices=[],colors=[];
- for(let j=0;j<=n;j++) for(let i=0;i<m;i++){
-   const [v,rgb]=point(i*TAU/m,j/n,i,j);
-   positions.push(v.x,v.y,v.z);colors.push(Math.min(1,rgb.r),Math.min(1,rgb.g),Math.min(1,rgb.b));
-   if(j<n){
-      const a=j*m+i,b=j*m+(i+1)%m;
-      if(!invert)indices.push(a,b,a+m,b,b+m,a+m);
-      else indices.push(a,a+m,b,b,a+m,b+m);
-   }
- }
- const g=new T.BufferGeometry();
- g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
- g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();return g;
+// A few coloured bands give the woven crown, rolled edge and underside
+// their own silhouette. The trim and the ties share one draw with the crown.
+function straw(radius, height) {
+  const positions = [], normals = [], colors = [], indices = [];
+  const count = 24;
+  const rows = [
+    // radial fraction, height, slope of normal, colour
+    [0, height, 0, 0xffda88],
+    [.54, height * .46 + .022, .62, 0xffe2a2],
+    [.981, .009, .76, 0xf6d18b],
+    [1.016, .002, 2, 0xffdc8a],
+    [1.012, -.017, -2, 0xac662f],
+    [.971, -.004, -.76, 0xf4c976],
+    [0, height - .01, 0, 0xbc8744]
+  ];
+  for (const [j, [r, y, slope, tint]] of rows.entries()) {
+    const base = new T.Color(tint);
+    const vertical = (j < 4 ? 1 : -1) / Math.hypot(slope, 1);
+    for (let i = 0; i < count; i++) {
+      const a = 2 * Math.PI * i / count, x = Math.sin(a), z = Math.cos(a);
+      positions.push(x * r * radius, y, z * r * radius);
+      normals.push(x * vertical * slope, vertical, z * vertical * slope);
+      const light = r && i % 2 ? .88 : 1;
+      colors.push(base.r * light, base.g * light, base.b * light);
+      if (!j) continue;
+      const k = j * count + i, next = j * count + (i + 1) % count;
+      if (j > 1) indices.push(k - count, k, next - count);
+      if (r) indices.push(next - count, k, next);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  g.setIndex(indices);
+  return g;
 }
-function silk(points,col,width){
- const c=new T.CatmullRomCurve3(points.map(p=>new V(...p)));
- const skin=new T.Color(col);
- return surface(6,14,(a,v)=>{
-   const dir=c.getTangentAt(v);
-   const normal=c.getPointAt(v).normalize();
-   const binormal=dir.clone().cross(normal).normalize();
-   normal.crossVectors(binormal,dir).normalize();
-   const p=c.getPointAt(v).addScaledVector(binormal,width*.5*sin(a)).addScaledVector(normal,width*.18*cos(a));
-   return [p,skin.clone().multiplyScalar(.88+.12*cos(a))];
- });
-}
-export function addHat(head,name){
- const robot=name==='doraemon',r=robot?.693:.552,h=robot?.448:.352;
- const base=new T.Group();base.name='NonLa';head.add(base);
- const cone=new T.Group();base.add(cone);
- cone.name='PalmLeaf';
- cone.position.set(0,robot?.237:.124,robot?-.054:-.024);
- cone.rotation.x=robot?-.411:-.245;
- cone.rotation.z=robot?-.012:.034;
- // Overlapping palm leaves, smoothly rounded crown and the underside ribbing.
- const crown=v=>h*(1-v)+.022*sin(PI*v);
- part(cone,({add})=>{
-   for(const outside of [true,false]){
-      const a0=new T.Color(outside?0xf4d38c:0xe5bf76);
-      const a1=new T.Color(outside?0xffe5a6:0xffdf95);
-      add(surface(48,4,(a,u,i)=>{
-        const v=.028+.972*u;
-        const plane=Math.floor(i/3);
-        const seam=i%3===0,edge=i%3===1;
-        const y=crown(v)+(outside?.002:-.013)+(seam?-.0013:.0006)*v;
-        const tint=a0.clone().lerp(a1,.43+.16*sin(7*a)+.098*cos(3*a)+.13*sin(plane*135.8)+.08*(i%4));
-        const detail=seam?.898:edge?1.04:1+.013*sin(i*9.4);
-        return [new V(r*v*sin(a),y,r*v*cos(a)),tint.multiplyScalar(1+(detail-1)*Math.sqrt(v))];
-      },outside),0xffffff);
-   }
-   function ring(t,thick,dy,color){
-     const q=new T.TorusGeometry(t*r,thick,5,36);
-     q.rotateX(PI/2).translate(0,crown(t)+dy,0);add(q,color);
-   }
-   ring(1,.012,-.004,0xb27337);
-   ring(.989,.0095,.002,0xffdf94);
-   for(let j=1;j<=3;j++)ring(j*.25,.006,-.014,0xbd833d);
-   const cap=new T.SphereGeometry(1,10,6);
-   cap.scale(r*.046,.018,r*.046).translate(0,h-.011,0);add(cap,0xe6ad5e);
- });
- part(base,({add})=>{
 
-   for(const s of [-1,1]){
-     const points=robot?
-      [[.54,.33,.063],[.544,.17,.084],[.515,.017,.119],[.463,-.143,.169],[.381,-.267,.201],[.277,-.361,.207],[.17,-.403,.209],[-.001,-.422,.231]]:
-      [[.362,.238,.044],[.34,.138,.09],[.318,.012,.116],[.283,-.086,.113],[.222,-.193,.138],[.119,-.269,.135],[-.001,-.297,.108]];
-     const fitted=points.map(([x,y,z])=>[x*s,y,z]);
-
-     const a=robot?.774:.652,b=robot?.206:.17;
-     const anchor=new V(s*r*a,crown(Math.hypot(a,b))-.008,r*b).applyQuaternion(cone.quaternion).add(cone.position);
-     fitted[0]=anchor.toArray();
-     add(silk(fitted,robot?0xf54893:0x7841b9,robot?.057:.043),0xffffff);
-   }
- });
- return base;
+export function addHat(head, name) {
+  const robot = name === 'doraemon';
+  const points = robot
+    ? [[.537,.361,.041],[.544,.17,.084],[.515,.017,.119],[.463,-.143,.169],
+       [.381,-.267,.201],[.277,-.361,.207],[.17,-.403,.209],[0,-.422,.231]]
+    : [[.356,.26,.034],[.34,.138,.09],[.318,.012,.116],[.283,-.086,.113],
+       [.222,-.193,.138],[.119,-.269,.135],[0,-.297,.108]];
+  const curve = points.slice(0,-1).map(([x,y,z]) => new T.Vector3(-x,y,z));
+  curve[0].set(...(robot ? [-.535,.37,.037] : [-.364,.241,.04]));
+  for (const p of points.slice().reverse()) curve.push(new T.Vector3(...p));
+  const ties = new T.TubeGeometry(new T.CatmullRomCurve3(curve), 18, robot ? .025 : .021, 4);
+  const hat = part(head, ({add}) => {
+    if (robot) add(straw(.693,.448), 0xffffff, 0,.237,-.054, 1,1,1, -.411,0,-.012);
+    else add(straw(.552,.352), 0xffffff, 0,.124,-.024, 1,1,1, -.245,0,.034);
+    add(ties, robot ? 0xf54893 : 0x7841b9);
+  });
+  hat.name = 'NonLa';
+  return hat;
 }

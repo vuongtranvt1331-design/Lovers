@@ -2,86 +2,130 @@ import { MathUtils } from 'three';
 import { createGuest } from './guests/index.js';
 import { parkWalkZ } from './park.js';
 
-const size = .78;
-const spacing = 1.32;
 const edge = 9.4;
+// Gait is the distance covered per second in each model's local coordinates.
+const groups = {
+  totoro:  {ids:['totoro'],                   sizes:[.83],         gap:0,    speed:1,    gait:.9},
+  baymax:  {ids:['baymax'],                   sizes:[.8],          gap:0,    speed:.9,   gait:.9},
+  hats:    {ids:['nobita','doraemon'],         sizes:[.78,.78],     gap:1.32, speed:1.05, gait:.78},
+  minions: {ids:['minion','minion','minion'], sizes:[.81,.72,.77], gap:1.18, speed:1.16, gait:.9},
+  runners: {ids:['jerry','tom'],              sizes:[.84,.8],      gap:1.85, speed:1.74, gait:1.8}
+};
+const order = Object.keys(groups);
+const shades = {nobita:.67, doraemon:.84, totoro:1.1, baymax:1, minion:.82, jerry:.53, tom:.79};
 
-// Ambient visitors use the scene clock only. No account, activity or hit target.
+function choosePass(random, previous, kind) {
+  const choices = order.filter(key => key !== previous);
+  kind ??= choices[Math.floor(random() * choices.length)];
+  const group = groups[kind];
+  return {
+    ...group, kind,
+    reverse: kind === 'hats' && random() >= .5,
+    speed: group.speed * (.89 + random() * .22),
+    heading: random()
+  };
+}
+
+// An encounter is scenery, never an activity, hit target or account event.
 export function createVisitors(scene, shadow, cached, random = Math.random) {
+  const pool = new Map();
   const guests = [];
-  let place, arrival, firstFrame, pass;
+  let place, arrival, prepareAt, pass, previous, footprint;
 
   function prepareOne(id) {
-    const guest = createGuest(id);
-    const { root, head } = guest;
-    head.rotation.order = 'YXZ';
-    const shade = shadow();
-    // The shadow follows translation and scale but stays flat below the rig.
-    shade.position.y = .016;
-    shade.scale.setScalar(id === 'nobita' ? .67 : .84);
-    root.add(shade);
-    root.traverse(part => {
-      part.castShadow = false;
-      if (cached) part.layers.set(1);
-    });
-    root.visible = false;
-    scene.add(root);
+    const key = id === 'minion' ? id + guests.length : id;
+    let guest = pool.get(key);
+    if (!guest) {
+      guest = createGuest(id);
+      const { root } = guest;
+      // All visitors reuse a single soft contact shadow texture.
+      footprint ??= shadow();
+      const shade = footprint.clone();
+      shade.position.y = .016;
+      shade.scale.setScalar(shades[id]);
+      root.add(shade);
+      root.traverse(part => {
+        part.castShadow = false;
+        if (cached) part.layers.set(1);
+      });
+      pool.set(key,guest);
+    }
+    guest.root.visible = false;
+    scene.add(guest.root);
     guests.push(guest);
   }
 
   function hide() {
-    for (const guest of guests) guest.root.visible = false;
+    for (const guest of guests) {
+      guest.root.visible = false;
+      scene.remove(guest.root);
+    }
+    guests.length = 0;
     pass = null;
   }
 
   function open(zone) {
-    if (place === zone) return; // Reflow on rotation keeps the current crossing.
+    if (place === zone) return; // Keep the current pass on a phone rotation.
     hide();
     place = zone;
-    firstFrame = null;
+    arrival = null;
   }
 
   function frame(time, portrait) {
     if (place !== 'town' && place !== 'park') return;
-    if (firstFrame == null) {
-      firstFrame = time;
+    if (arrival == null) {
+      prepareAt = time + .25;
       arrival = time + 1.5 + random() * 3;
-      return;
     }
-    // Build the pair once on separate frames, after the scenery is ready.
-    if (guests.length < 2 && time - firstFrame >= .25 + guests.length * .45)
-      prepareOne(guests.length ? 'doraemon' : 'nobita');
-    if (time < arrival || guests.length < 2) return;
     if (!pass) {
-      pass = {
-        direction: random() < (portrait ? .25 : .5) ? -1 : 1,
-        leader: random() < .5 ? 0 : 1,
-        speed: .93 + random() * .24
-      };
+      pass = choosePass(random, previous);
+      pass.direction = pass.heading < (portrait ? .25 : .5) ? -1 : 1;
     }
-    const {direction, leader, speed} = pass;
+    const {direction, reverse, speed, gap, sizes, gait, kind, ids} = pass;
     const distance = (time - arrival) * speed;
-    if (distance >= 2 * edge + spacing) {
+    if (distance >= 2 * edge + gap * (ids.length - 1)) {
+      previous = kind;
       hide();
       arrival = time + 28 + random() * 30;
+      prepareAt = arrival - 1.25;
       return;
     }
-    for (const [i, {root, head, walk}] of guests.entries()) {
-      const along = distance - (i === leader ? 0 : spacing);
+    // Build only the selected guests, on separate frames before their entrance.
+    while (guests.length < ids.length && time >= prepareAt + guests.length * .45)
+      prepareOne(ids[guests.length]);
+    if (distance <= 0) return;
+    for (let i=0; i<guests.length; i++) {
+      const {root, body, head, walk} = guests[i];
+      const along = distance - (reverse ? 1-i : i) * gap;
+      const size = sizes[i];
       const x = direction * (along - edge);
       const margin = edge - Math.abs(x);
       root.visible = margin > 0;
       if (!root.visible) continue;
-      const z = place === 'park' ? parkWalkZ(x) : 1.22;
-      root.position.set(x, .003, z + (i ? -.045 : .045));
+      const park = place === 'park';
+      const z = park ? parkWalkZ(x) : 1.22;
+      root.position.set(x,.003,z + (ids.length === 1 ? (park ? 0 : .06) : (i%2 ? -.045 : .045)));
       root.scale.setScalar(size * MathUtils.smoothstep(margin, 0, .56));
-      root.rotation.y = direction * (Math.PI / 2 - .125);
-      // Drive foot contact by distance. Offset the two gaits and glance out occasionally.
-      walk(along / (size * .78) + i * .31);
+      root.rotation.y = direction * (Math.PI / 2 - (kind === 'runners' ? .043 : .095));
+      walk(along / (size * gait) + i * .31);
       const glance = .5 + .5 * Math.cos(along * 1.34 + i * 1.7);
       const towardCamera = portrait && direction > 0;
-      head.rotation.y -= direction * (towardCamera ? .10 + .24 * glance : .38 + .52 * glance);
-      head.rotation.x -= (i ? .37 : .27) + .104 * glance;
+      if (kind === 'hats') {
+        head.rotation.y -= direction * (towardCamera ? .10 + .24 * glance : .38 + .52 * glance);
+        head.rotation.x -= (i ? .37 : .27) + .104 * glance;
+      } else if (kind === 'runners') {
+        // Jerry looks back over his shoulder while Tom keeps his eyes on the chase.
+        head.rotation.y -= direction * ((towardCamera ? .14 : .42) + (i ? .28*glance : 1.16*glance**3));
+        head.rotation.x -= .21;
+      } else if (head) {
+        const turn = towardCamera ? .12 : .54 * (.76 + .39*glance);
+        head.rotation.y -= direction * turn;
+        if (kind === 'baymax') {
+          body.rotation.y -= direction * turn * .77;
+          head.rotation.x -= .12;
+        }
+        if (kind === 'minions') head.rotation.x -= .105;
+      }
     }
   }
   return {open, frame};
