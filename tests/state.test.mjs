@@ -228,8 +228,8 @@ test('rest clocks survive reload and log their own time across midnight without 
 
   FocusState.clearRemote();
   await FocusState.open(midnight + MINUTE);
-  assert.equal(FocusState.elapsedMs('ppa', midnight + MINUTE), 2 * MINUTE);
-  assert.equal(FocusState.elapsedMs('tbv', midnight + MINUTE), 11 * MINUTE);
+  assert.equal(FocusState.elapsedMs('ppa', midnight + MINUTE), MINUTE);
+  assert.equal(FocusState.elapsedMs('tbv', midnight + MINUTE), MINUTE);
 
   await FocusState.changeActivity('ppa', 'home_gaming', midnight + MINUTE);
   const rest = logs.filter(entry => entry.user === 'ppa' && entry.activity === 'home_idle');
@@ -239,7 +239,7 @@ test('rest clocks survive reload and log their own time across midnight without 
   assert.equal(FocusState.data.plant.dropsToday, 0);
 });
 
-test('uninterrupted cooking from 23:50 to 00:10 closes once and credits the new day', async () => {
+test('uninterrupted cooking from 23:50 starts a fresh 20-minute block at midnight', async () => {
   const start = midnight - 10 * MINUTE;
   await FocusState.open(start);
   await FocusState.changeActivity('ppa', 'home_cooking', start);
@@ -248,17 +248,20 @@ test('uninterrupted cooking from 23:50 to 00:10 closes once and credits the new 
   assert.equal(FocusState.data.plant.dropsToday, 0);
   await FocusState.refresh(midnight + 10 * MINUTE);
   assert.equal(FocusState.data.users.ppa.currentActivity, 'home_cooking');
+  assert.equal(FocusState.rewardInfo('ppa', midnight + 10 * MINUTE).progressMs, 10 * MINUTE);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
+  await FocusState.refresh(midnight + COOKING);
   assert.equal(FocusState.data.users.ppa.nextRewardAt, null);
   assert.equal(FocusState.data.plant.waterHistoryByDate[day].ppa, 0);
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 4);
   assert.equal(FocusState.data.plant.waterHistoryByDate[nextDay(day)].ppa, 0);
-  assert.equal(await FocusState.waterPlant('ppa', midnight + 10 * MINUTE), 4);
-  await FocusState.changeActivity('ppa', 'home_idle', midnight + 10 * MINUTE);
+  assert.equal(await FocusState.waterPlant('ppa', midnight + COOKING), 4);
+  await FocusState.changeActivity('ppa', 'home_idle', midnight + COOKING);
   assert.equal(FocusState.data.plant.waterHistoryByDate[nextDay(day)].ppa, 4);
   const before = await FocusState.historySnapshot(day);
   const after = await FocusState.historySnapshot(nextDay(day));
   for (const snapshot of [before, after]) {
-    assert.equal(snapshot.logs.find(entry => entry.kind === 'activity').durationMinutes, 10);
+    assert.equal(snapshot.logs.find(entry => entry.kind === 'activity').durationMinutes, snapshot === before ? 10 : 20);
     assert.equal(snapshot.users.ppa.currentActivity, 'home_idle');
   }
   await FocusState.refresh(midnight + DAY_MS);
@@ -413,17 +416,18 @@ test('an old Thailand payout deadline is cancelled and prior water is retained',
   assert.equal(FocusState.data.plant.activityRewardRulesVersion, 2);
 });
 
-test('a reward earned exactly at midnight retains its new-day ledger row', async () => {
+test('a block completed exactly at midnight is logged against the day that earned it', async () => {
   await FocusState.open(midnight - COOKING);
   await FocusState.changeActivity('ppa', 'home_cooking', midnight - COOKING);
   await FocusState.refresh(midnight);
   assert.equal(today(midnight - 1), day);
   assert.equal(today(midnight), nextDay(day));
-  const history = await FocusState.history(nextDay(day));
+  const history = await FocusState.history(day);
   assert.equal(history.find(entry => entry.kind === 'pomodoro').awardedWater, 4);
+  assert.equal(FocusState.rewardInfo('ppa', midnight).nextCreditAt, midnight + COOKING);
 });
 
-test('midnight expires unpoured drops and a reward due at midnight can be poured that day', async () => {
+test('midnight expires unpoured drops and only fresh blocks can be poured that day', async () => {
   const start = midnight - COOKING;
   await FocusState.open(start);
   assert.equal(await FocusState.completeQuest('ppa', 'eat_veggies', start), true);
@@ -431,7 +435,8 @@ test('midnight expires unpoured drops and a reward due at midnight can be poured
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 1);
   room.users.tbv.waterDropsAvailable = 41;
   await FocusState.changeActivity('ppa', 'home_cooking', start);
-  assert.equal(await FocusState.waterPlant('ppa', midnight), 4);
+  assert.equal(await FocusState.waterPlant('ppa', midnight), false);
+  assert.equal(await FocusState.waterPlant('ppa', midnight + COOKING), 4);
   assert.equal(FocusState.data.plant.historyStatusByDate[day], 'failed');
   assert.deepEqual(FocusState.data.plant.waterHistoryByDate[day], { ppa: 0, tbv: 0 });
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
@@ -804,7 +809,7 @@ test('same-activity scheduled slots do not re-award and a running session become
   assert.equal(FocusState.data.users.ppa.startTime, noon + hour);
 });
 
-test('a reward exactly at a midnight scheduled switch is credited once to the new day', async () => {
+test('a midnight scheduled switch credits the closing day just once', async () => {
   const anchor = midnight - 60 * MINUTE;
   const start = midnight - COOKING;
   await FocusState.open(anchor);
@@ -815,11 +820,11 @@ test('a reward exactly at a midnight scheduled switch is credited once to the ne
   await Promise.all([FocusState.refresh(midnight), PeerState.refresh(midnight)]);
   assert.equal(FocusState.data.users.ppa.currentActivity, 'home_gaming');
   assert.equal(FocusState.data.users.ppa.startTime, midnight);
-  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 4);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
   assert.equal(FocusState.data.plant.historyStatusByDate[day], 'failed');
   const rewards = logs.filter(log => log.kind === 'pomodoro' && log.awardedWater > 0);
   assert.equal(rewards.length, 1);
-  assert.equal(rewards[0].creditDate, nextDay(day));
+  assert.equal(rewards[0].creditDate, day);
 });
 
 test('long offline catch-up bounds transaction log writes and duplicate refreshes cannot replay rewards', async () => {
@@ -898,7 +903,7 @@ test('three-day activities log every interval once across concurrent refresh and
   PeerState.clearRemote();
   assert.equal(PeerState.applyRemote(room), true);
   await Promise.all([FocusState.refresh(end), PeerState.refresh(end)]);
-  assert.equal(FocusState.elapsedMs('ppa', end), 3 * DAY_MS);
+  assert.equal(FocusState.elapsedMs('ppa', end), DAY_MS / 2);
   await FocusState.changeActivity('ppa', 'home_idle', end);
   const intervals = logs.filter(log => log.user === 'ppa' && log.kind === 'activity' && log.activity === 'home_gaming')
     .sort((a, b) => a.startTimestamp - b.startTimestamp);
@@ -1003,8 +1008,9 @@ test('yesterday carry cannot shorten a deadline at midnight, and a cross-day int
   await FocusState.changeActivity('ppa', 'home_idle', noon + carry);
   const start = midnight - COOKING + carry;
   await FocusState.changeActivity('ppa', 'home_cooking', start);
-  assert.equal(FocusState.rewardInfo('ppa', start).nextCreditAt, midnight + carry);
+  assert.equal(FocusState.rewardInfo('ppa', start).nextCreditAt, midnight);
   await FocusState.refresh(midnight);
+  assert.equal(FocusState.rewardInfo('ppa', midnight).nextCreditAt, midnight + COOKING);
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
   assert.equal(FocusState.data.users.ppa.currentActivity, 'home_cooking');
   const todayCarry = 5 * MINUTE;
@@ -1254,12 +1260,13 @@ test('needsExercise flags users with no sport or walking completed in the last 2
   assert.equal(FocusState.needsExercise('ppa', noon + 2 * DAY_MS), true);
 });
 
-test('sleep is wake-only and long sessions cannot create a history span above 24 hours', async () => {
+test('sleep pays while still asleep and long sessions cannot create a history span above 24 hours', async () => {
   await FocusState.open(noon);
   await FocusState.changeActivity('ppa', 'home_sleeping', noon);
   await FocusState.refresh(noon + DAY_MS + MINUTE);
   assert.equal(FocusState.data.plant.dropsToday, 0);
-  assert.equal(FocusState.elapsedMs('ppa', noon + DAY_MS + MINUTE), DAY_MS + MINUTE);
+  assert.equal(FocusState.elapsedMs('ppa', noon + DAY_MS + MINUTE), DAY_MS / 2 + MINUTE);
+  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 10);
   await FocusState.changeActivity('ppa', 'home_idle', noon + DAY_MS + MINUTE);
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 10);
   assert.equal(FocusState.data.plant.dropsToday, 0);
@@ -1268,7 +1275,7 @@ test('sleep is wake-only and long sessions cannot create a history span above 24
   assert.equal(intervals.reduce((sum, entry) => sum + entry.durationMinutes, 0), 24 * 60 + 1);
 });
 
-test('waking after several days saves the activity and timestamps its reward on the wake date', async () => {
+test('reopening after several days settles sleep once per day and expires old balances', async () => {
   await FocusState.open(noon);
   await FocusState.changeActivity('tbv', 'home_sleeping', noon);
   const wake = noon + 6 * DAY_MS + MINUTE;
@@ -1277,14 +1284,18 @@ test('waking after several days saves the activity and timestamps its reward on 
   assert.equal(FocusState.data.users.tbv.currentActivity, 'home_idle');
   assert.equal(FocusState.data.users.tbv.waterDropsAvailable, 10);
   const credit = logs.filter(log => log.awardedWater > 0);
-  assert.equal(credit.length, 1);
-  assert.equal(credit[0].dateStr, today(wake));
-  assert.equal(today(credit[0].startTimestamp), today(wake));
-  assert.equal(credit[0].durationMinutes, 0);
-  assert(credit[0].endTimestamp <= wake);
+  assert.equal(credit.length, 14);
+  for (let i = 0; i <= 6; i++) {
+    const date = today(noon + i * DAY_MS);
+    const daily = credit.filter(row => row.dateStr === date);
+    assert.deepEqual(daily.map(row => row.awardedWater), [5, 5]);
+    assert.equal(daily[0].endTimestamp, daily[1].startTimestamp);
+    assert.equal(today(daily[0].startTimestamp), date);
+    assert.ok(daily[1].endTimestamp <= wake);
+  }
 });
 
-test('sleep pays only the first eligible wake from cumulative same-day sleep', async () => {
+test('interrupted sleep accumulates only today and a later session cannot claim again', async () => {
   const hour = 60 * MINUTE;
   const first = midnight - 2 * hour;
   await FocusState.open(first);
@@ -1292,13 +1303,10 @@ test('sleep pays only the first eligible wake from cumulative same-day sleep', a
   await FocusState.changeActivity('ppa', 'home_idle', midnight + 2 * hour);
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
   await FocusState.changeActivity('ppa', 'home_sleeping', midnight + 3 * hour);
-  assert.equal(FocusState.rewardInfo('ppa', midnight + 4 * hour).carriedMs, 4 * hour);
-  assert.equal(FocusState.rewardInfo('ppa', midnight + 4 * hour).progressMs, 5 * hour);
+  assert.equal(FocusState.rewardInfo('ppa', midnight + 4 * hour).carriedMs, 2 * hour);
+  assert.equal(FocusState.rewardInfo('ppa', midnight + 4 * hour).progressMs, 3 * hour);
   await FocusState.refresh(midnight + 6 * hour);
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 0);
-  await FocusState.changeActivity('ppa', 'home_idle', midnight + 6 * hour);
-  assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 5);
-  await FocusState.changeActivity('ppa', 'home_sleeping', midnight + 7 * hour);
   await FocusState.changeActivity('ppa', 'home_idle', midnight + 8 * hour);
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 5);
   await FocusState.changeActivity('ppa', 'home_sleeping', midnight + 9 * hour);
@@ -1311,6 +1319,61 @@ test('sleep pays only the first eligible wake from cumulative same-day sleep', a
   await FocusState.changeActivity('ppa', 'home_sleeping', midnight + DAY_MS);
   await FocusState.changeActivity('ppa', 'home_idle', midnight + DAY_MS + 8 * hour);
   assert.equal(FocusState.data.users.ppa.waterDropsAvailable, 10);
+});
+
+test('18-hour sleep continues over New Year, with two peers and one daily sleep entitlement', async () => {
+  const hour = 60 * MINUTE;
+  const jan = dateStart('2027-01-01');
+  const start = jan - 18 * hour;
+  await FocusState.open(start);
+  for (const id of ['ppa', 'tbv']) await FocusState.changeActivity(id, 'home_sleeping', start);
+  await FocusState.refresh(jan - 1);
+  const version = room.users.ppa.sessionVersion;
+  assert.equal(room.users.ppa.waterDropsAvailable, 10);
+  assert.equal(await FocusState.waterPlant('ppa', jan - 1), 10);
+  PeerState.applyRemote(room);
+  const both = t => Promise.all([FocusState.refresh(t), PeerState.refresh(t)]);
+  await both(jan);
+  assert.equal(room.plant.waterHistoryByDate['2026-12-31'].ppa, 10);
+  assert.equal(FocusState.elapsedMs('ppa', jan), 0);
+  assert.equal(FocusState.nextRefreshAt(jan), jan + 7 * hour);
+  for (const hours of [6, 7, 8, 18]) {
+    const now = jan + hours * hour;
+    await both(now);
+    for (const id of ['ppa', 'tbv']) {
+      const u = room.users[id];
+      assert.equal(u.startTime, start);
+      assert.equal(u.currentActivity, 'home_sleeping');
+      assert.equal(u.sessionVersion, version);
+      assert.equal(u.waterDropsAvailable, hours < 7 ? 0 : hours === 7 ? 5 : 10);
+      assert.equal(u.waterDropsToday, 0);
+      assert.equal(FocusState.elapsedMs(id, now), hours * hour);
+    }
+    if (hours === 7) {
+      assert.equal(FocusState.nextRefreshAt(now), jan + 8 * hour);
+      FocusState.clearRemote();
+      await FocusState.open(now);
+      assert.equal(FocusState.rewardInfo('ppa', now).progressMs, 7 * hour);
+    }
+  }
+  assert.equal(room.plant.rewardHistoryByDate['2027-01-01'].ppa.sleep, 10);
+  assert.equal(logs.filter(row => row.awardedWater && row.user === 'ppa' && row.dateStr === '2027-01-01')
+    .reduce((sum, row) => sum + row.awardedWater, 0), 10);
+});
+
+test('a previously saved cross-day focus deadline and overlap are both rebased on first open', async () => {
+  const start = midnight - 45 * MINUTE;
+  await FocusState.open(start);
+  await FocusState.changeActivity('ppa', 'work_locked_in', start);
+  await FocusState.refresh(midnight);
+  Object.assign(room.users.ppa, { rewardBlockStartedAt: start, nextRewardAt: start + FOCUS,
+    pairedFocusMs: midnight - start, pairedFocusThrough: midnight });
+  await FocusState.open(midnight + 10 * MINUTE);
+  assert.equal(room.users.ppa.nextRewardAt, midnight + FOCUS);
+  assert.equal(room.users.ppa.waterDropsAvailable, 0);
+  assert.equal(room.users.ppa.pairedFocusMs, 0);
+  await FocusState.refresh(midnight + FOCUS);
+  assert.equal(room.users.ppa.waterDropsAvailable, 6);
 });
 
 test('first eight-hour wake grants ten and a migrated paid sleep cannot earn again', async () => {

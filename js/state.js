@@ -1,7 +1,7 @@
 import { BALANCE_VERSION, canSelectActivity, isRetiredOutdoor, DAILY_QUESTS, DAILY_WATER_MAX, stageTarget, STAGE_GROWTH_DAY_CAP,
   STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js';
 import { PocketDB } from './db.js';
-import { DAY_MS, MINUTE_MS as MINUTE, dateStart, nextDay, offsetDay, timestamp, today } from './gameTime.js';
+import { DAY_MS, MINUTE_MS as MINUTE, dateStart, elapsedToday, nextDay, offsetDay, timestamp, today } from './gameTime.js';
 import { MOODS } from './moods.js';
 
 export const FocusState = (() => {
@@ -70,7 +70,7 @@ export const FocusState = (() => {
     for (const [activity, entry] of Object.entries(raw || {})) {
       const rule = ruleFor(activity);
       if (!rule || !canSelectActivity(key, activity)) continue;
-      const limit = rule.wakeOnly ? SLEEP_TARGET_MS : carryLimit(rule);
+      const limit = rule.tiers ? SLEEP_TARGET_MS : carryLimit(rule);
       const elapsedMs = bounded(entry?.elapsedMs, 0, limit);
       if (elapsedMs) progress[activity] = {
         elapsedMs, pairedMs: rule.pairGroup ? bounded(entry?.pairedMs, 0, elapsedMs) : 0,
@@ -114,13 +114,9 @@ export const FocusState = (() => {
   function activityDeadline(activity, start, target, progress, day) {
     if (start === null) return null;
     const rule = ruleFor(activity);
-    if (rule?.wakeOnly) return null;
+    if (rule?.tiers) return null;
     if (!rule) return start + DAY_MS;
-    const full = start + target;
-    if (today(start) !== day) return full;
-    const shortened = start + Math.max(1, target - (progress[activity]?.elapsedMs ?? 0));
-    // A continuous session can cross midnight, but yesterday's saved fragments expire.
-    return today(shortened) === today(start) ? shortened : full;
+    return start + Math.max(1, target - (today(start) === day ? progress[activity]?.elapsedMs ?? 0 : 0));
   }
 
   function readUser(key, raw, day, rewardMigrationDay) {
@@ -183,7 +179,7 @@ export const FocusState = (() => {
       scheduleVersion: bounded(raw?.scheduleVersion, 0) + Number(Boolean(scheduleNeedsRecovery(raw, activitySchedule, scheduleAnchorAt))),
       lastWateredDate: dateStart(raw?.lastWateredDate) !== null && raw.lastWateredDate <= day
         ? raw.lastWateredDate : null,
-      creditedActivityStartTime: explicitSession && raw.creditedActivityStartTime === startTime ? startTime : null,
+      creditedActivityStartTime: explicitSession && raw.creditedActivityStartTime === rewardBlockStartedAt ? rewardBlockStartedAt : null,
       oneTimeRewardHandled: explicitSession && raw.oneTimeRewardHandled === true,
       pairedFocusMs,
       pairedFocusThrough,
@@ -419,10 +415,10 @@ export const FocusState = (() => {
         user.activityRewardClaims.home_sleeping = true;
         user.activityRewardAmounts.home_sleeping = paidSleep;
       }
-      const sleepTier = SLEEP_TIERS.findLast(tier => tier.reward <= paidSleep);
-      if (sleepTier && (user.rewardProgress.home_sleeping?.elapsedMs ?? 0) < sleepTier.minutes * MINUTE) {
-        user.rewardProgress.home_sleeping = { elapsedMs: sleepTier.minutes * MINUTE, pairedMs: 0 };
-      }
+      // Older clients could persist a pending reward spanning two dates.
+      // Rebase just the reward clock, never the actual session or its history.
+      if (user.explicitSession && user.rewardBlockStartedAt < dateStart(plant.date))
+        beginRewardBlock(user, dateStart(plant.date));
     }
     return { users, plant, messages: readMessages(raw?.messages) };
   }
@@ -507,7 +503,7 @@ export const FocusState = (() => {
         users[key].activityRewardClaims = {};
         users[key].activityRewardAmounts = {};
         const user = users[key];
-        if (user.explicitSession && user.nextRewardAt === null) beginRewardBlock(user, dateStart(plant.date));
+        if (user.explicitSession) beginRewardBlock(user, boundary);
       }
       plant.dropsToday = 0;
     }
@@ -525,7 +521,8 @@ export const FocusState = (() => {
   }
 
   function award(draft, user, rule, start, deadline, waterDrops, logs) {
-    const creditDate = today(deadline);
+    // A block ending at 00:00 used only the closing day's time.
+    const creditDate = today(deadline - 1);
     if (creditDate < draft.plant.date) return false;
     rollTo(draft, creditDate, logs);
     const plant = draft.plant;
@@ -669,6 +666,23 @@ export const FocusState = (() => {
     return total;
   }
 
+  // Sleep milestones are derived, so existing sleepers also qualify without
+  // reselecting the activity. Only the same sleep block can upgrade 5 to 10.
+  function sleepMilestone(user) {
+    if (user.currentActivity !== 'home_sleeping' || !user.explicitSession) return null;
+    const paid = user.activityRewardAmounts.home_sleeping ?? 0;
+    const start = user.rewardBlockStartedAt;
+    if (user.activityRewardClaims.home_sleeping && user.creditedActivityStartTime !== start) return null;
+    const tier = SLEEP_TIERS.find(item => item.reward > paid);
+    if (!tier) return null;
+    const carry = user.rewardProgress.home_sleeping?.elapsedMs ?? 0;
+    const at = minutes => start + Math.max(1, minutes * MINUTE - carry);
+    const prior = SLEEP_TIERS.find(item => item.reward === paid);
+    return { at: at(tier.minutes), from: prior ? at(prior.minutes) : start, amount: tier.reward - paid };
+  }
+
+  const rewardDueAt = user => user.nextRewardAt ?? sleepMilestone(user)?.at ?? null;
+
   function settle(draft, now, logs, meta = null) {
     for (let count = 0; count < MAX_SETTLEMENT_EVENTS; count++) {
       if (count > 0 && totalSegments(logs) >= MAX_TRANSACTION_LOG_SEGMENTS) {
@@ -678,20 +692,29 @@ export const FocusState = (() => {
       const boundary = dateStart(nextDay(draft.plant.date));
       const eventAt = Math.min(boundary, ...USERS.flatMap(key => {
         const user = draft.users[key];
-        return [user.nextRewardAt ?? Infinity, user.activitySchedule[0]?.startsAt ?? Infinity, nextHistoryAt(user)];
+        return [rewardDueAt(user) ?? Infinity, user.activitySchedule[0]?.startsAt ?? Infinity, nextHistoryAt(user)];
       }));
       if (eventAt > now) {
         updateTarget(draft);
         return false;
       }
-      freezePairing(draft, eventAt);
-      rollTo(draft, today(eventAt), logs);
-      for (const user of Object.values(draft.users)) {
-        if (nextHistoryAt(user) <= eventAt) closeActivity(user, eventAt, logs);
+      // At midnight both profiles may finish a reward and log a day each.
+      // Reserve the full four-log transaction budget for that boundary.
+      if (eventAt === boundary && logs.length) {
+        updateTarget(draft);
+        return true;
       }
+      freezePairing(draft, eventAt);
       // A reward exactly at a scheduled switch belongs to the outgoing activity.
       for (const key of USERS) {
         const user = draft.users[key];
+        const sleep = sleepMilestone(user);
+        if (sleep?.at === eventAt) {
+          if (!award(draft, user, WATER_REWARDS.sleep, sleep.from, eventAt, sleep.amount, logs))
+            user.creditedActivityStartTime = null;
+          user.activityRewardClaims.home_sleeping = true;
+          continue;
+        }
         if (user.nextRewardAt !== eventAt) continue;
         const rule = ruleFor(user.currentActivity);
         if (today(eventAt) >= draft.plant.date && rule && !user.activityRewardClaims[user.currentActivity]) {
@@ -705,6 +728,10 @@ export const FocusState = (() => {
         }
         user.nextRewardAt = null;
         user.oneTimeRewardHandled = true;
+      }
+      rollTo(draft, today(eventAt), logs);
+      for (const user of Object.values(draft.users)) {
+        if (nextHistoryAt(user) <= eventAt) closeActivity(user, eventAt, logs);
       }
       for (const key of USERS) {
         const user = draft.users[key];
@@ -729,23 +756,14 @@ export const FocusState = (() => {
 
   function transitionActivity(draft, user, activity, instant, logs) {
     freezePairing(draft, instant);
-    creditSleep(draft, user, instant, logs);
+    if (user.currentActivity === 'home_sleeping' && !user.activityRewardClaims.home_sleeping) {
+      const saved = user.rewardProgress.home_sleeping?.elapsedMs ?? 0;
+      const elapsedMs = saved + Math.max(0, instant - user.rewardBlockStartedAt);
+      if (elapsedMs) user.rewardProgress.home_sleeping = { elapsedMs, pairedMs: 0 };
+    }
     rememberInterrupted(user, instant);
     closeActivity(user, instant, logs);
     setActivity(user, activity, instant);
-  }
-
-  function creditSleep(draft, user, wakeAt, logs) {
-    if (user.currentActivity !== 'home_sleeping' || !user.explicitSession || user.oneTimeRewardHandled
-      || user.activityRewardClaims.home_sleeping || user.creditedActivityStartTime === user.startTime
-      || wakeAt <= user.startTime) return;
-    const previous = user.rewardProgress.home_sleeping?.elapsedMs ?? 0;
-    const elapsedMs = Math.min(SLEEP_TARGET_MS, previous + Math.max(0, wakeAt - user.startTime));
-    user.rewardProgress.home_sleeping = { elapsedMs, pairedMs: 0 };
-    const tier = SLEEP_TIERS.findLast(entry => elapsedMs >= entry.minutes * MINUTE);
-    if (tier && award(draft, user, WATER_REWARDS.sleep, user.startTime, wakeAt, tier.reward, logs)) {
-      user.activityRewardClaims.home_sleeping = true;
-    }
   }
 
   function apply(raw, now, operation, legacyLogs, guard, proof, recentLogs = []) {
@@ -930,16 +948,15 @@ export const FocusState = (() => {
     const claimed = user.waterDate === day && user.activityRewardClaims[activity] === true;
     const amount = user.waterDate === day ? user.activityRewardAmounts[activity] ?? 0 : 0;
     let expected = rule.reward;
-    if (rule.wakeOnly) {
-      const carry = user.waterDate === day ? user.rewardProgress[activity]?.elapsedMs ?? 0 : 0;
-      const elapsed = user.currentActivity === activity ? Math.max(0, instant - user.startTime) : 0;
-      expected = SLEEP_TIERS.findLast(tier => carry + elapsed >= tier.minutes * MINUTE)?.reward ?? SLEEP_TIERS[0].reward;
+    if (rule.tiers) {
+      expected = user.waterDate === day ? sleepMilestone(user)?.amount ?? (claimed ? 0 : SLEEP_TIERS[0].reward)
+        : SLEEP_TIERS[0].reward;
     } else if (rule.pairGroup && user.currentActivity === activity && user.nextRewardAt !== null) {
       const paired = pairedDuration(user, state.users[partnerOf(user)], instant) + (carriedIntoDeadline(user)?.pairedMs ?? 0);
       if (paired * 5 >= user.rewardTargetMs * 4) expected = Math.ceil(rule.reward * 1.2);
     }
     const remaining = rule.cap === null ? expected : Math.max(0, rule.cap - creditedOn(state.plant, user, rule.category, day));
-    return { eligible: true, claimed, amount, expected: claimed ? 0 : Math.min(expected, remaining) };
+    return { eligible: true, claimed, amount, expected: claimed && !rule.tiers ? 0 : Math.min(expected, remaining) };
   }
 
   return {
@@ -1167,8 +1184,7 @@ export const FocusState = (() => {
 
     elapsedMs(value, now = Date.now()) {
       const user = model?.users[userKey(value)];
-      if (user?.idleStartedAt != null) return Math.max(0, time(now) - user.idleStartedAt);
-      return user?.startTime != null ? Math.max(0, time(now) - user.startTime) : 0;
+      return elapsedToday(user?.idleStartedAt ?? user?.startTime, time(now));
     },
     targetMs(value) {
       return model?.users[userKey(value)]?.rewardTargetMs ?? null;
@@ -1181,11 +1197,11 @@ export const FocusState = (() => {
       const rule = ruleFor(user?.currentActivity);
       const instant = time(now);
       const day = today(instant);
-      const nextCreditAt = rule && !rule.wakeOnly ? user.nextRewardAt : null;
-      const carry = rule?.wakeOnly && user.waterDate === day ? user.rewardProgress.home_sleeping
+      const nextCreditAt = rule ? rewardDueAt(user) : null;
+      const carry = rule?.tiers && user.waterDate === day ? user.rewardProgress.home_sleeping
         : nextCreditAt === null ? null : carriedIntoDeadline(user);
       const carriedMs = carry?.elapsedMs ?? 0;
-      const target = rule?.wakeOnly ? SLEEP_TARGET_MS : user?.rewardTargetMs ?? null;
+      const target = rule?.tiers ? SLEEP_TARGET_MS : user?.rewardTargetMs ?? null;
       const claimedToday = user?.waterDate === day && user.activityRewardClaims[user.currentActivity] === true;
       const pairedMs = rule?.pairGroup
         ? pairedDuration(user, model.users[partnerOf(user)], instant) + (carry?.pairedMs ?? 0) : 0;
@@ -1199,24 +1215,23 @@ export const FocusState = (() => {
         claimedToday,
         awardedToday: status.amount,
         expectedReward: status.expected,
-        eligibility: !status.eligible ? 'no_reward' : status.claimed ? 'claimed'
-          : status.expected === 0 ? 'daily_cap' : rule?.wakeOnly ? 'wake_only' : 'eligible',
-        progressMs: target === null ? 0 : claimedToday ? target
-          : Math.min(target, carriedMs + Math.max(0, instant - user.rewardBlockStartedAt)),
+        eligibility: !status.eligible ? 'no_reward' : status.claimed && !status.expected ? 'claimed'
+          : status.expected === 0 ? 'daily_cap' : 'eligible',
+        progressMs: target === null ? 0 : claimedToday && !status.expected ? target
+          : Math.min(target, carriedMs + elapsedToday(user.rewardBlockStartedAt, instant)),
         carriedMs,
         remainingMs: nextCreditAt === null ? null : Math.max(0, nextCreditAt - instant),
         nextCreditAt,
         pairedMs,
         pairedRatio: rule?.pairGroup ? Math.min(1, pairedMs / target) : 0,
-        wakeOnly: rule?.wakeOnly === true,
-        sleepTiers: rule?.wakeOnly ? SLEEP_TIERS.map(tier => ({ ...tier })) : [],
+        sleepTiers: rule?.tiers ? SLEEP_TIERS.map(tier => ({ ...tier })) : [],
       };
     },
 
     nextRefreshAt(now = Date.now()) {
       if (!model) return time(now);
       const midnight = dateStart(nextDay(model.plant.date));
-      const milestones = USERS.flatMap(key => [model.users[key].nextRewardAt,
+      const milestones = USERS.flatMap(key => [rewardDueAt(model.users[key]),
         model.users[key].activitySchedule[0]?.startsAt ?? null, nextHistoryAt(model.users[key])]);
       return Math.min(midnight ?? Infinity, ...milestones.filter(value => value !== null));
     },

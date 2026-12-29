@@ -60,7 +60,7 @@ export const STAGE_DAILY_INCREASES = [1, 1, 1, 1, 1, 1, 1, 1, 0];
 export const STAGE_MAINTENANCE_RATIO = 0.85;
 
 export const WATER_REWARDS = {
-  sleep: { category: "sleep", minutes: null, reward: null, cap: 10, wakeOnly: true,
+  sleep: { category: "sleep", minutes: null, reward: null, cap: 10,
     tiers: [{ minutes: 420, reward: 5 }, { minutes: 480, reward: 10 }] },
   study: { category: "study", minutes: 40, reward: 8, cap: 20, pairGroup: "study" },
   focus: { category: "focus", minutes: 50, reward: 6, cap: 24, pairGroup: "work" },
@@ -92,7 +92,7 @@ export const DAILY_WATER_MAX_BY_PROFILE = Object.fromEntries(["ppa", "tbv"].map(
     const eligibleCount = Object.entries(WATER_ACTIVITY_CATEGORIES)
       .filter(([activity, group]) => group === category && canSelectActivity(profile, activity)).length;
     const award = rule.pairGroup ? Math.ceil(rule.reward * 1.2) : rule.reward;
-    return sum + Math.min(rule.cap, rule.wakeOnly ? rule.cap : eligibleCount * award);
+    return sum + Math.min(rule.cap, rule.tiers ? rule.cap : eligibleCount * award);
   }, 0);
   return [profile, activityMaximum + DAILY_QUESTS.reduce((sum, quest) => sum + quest.reward, 0)];
 }));

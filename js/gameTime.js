@@ -30,6 +30,12 @@ export function offsetDay(key, offset) {
 
 export const nextDay = key => offsetDay(key, 1);
 
+// Keep the actual session start for history and optimistic locking.
+export function elapsedToday(start, now = Date.now()) {
+  if (timestamp(start) === null) return 0;
+  return Math.max(0, Math.min(now - start, (now + VIETNAM_OFFSET_MS) % DAY_MS));
+}
+
 export function isChristmasSeason(epoch = Date.now()) {
   return today(epoch).slice(5, 7) === '12';
 }

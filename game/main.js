@@ -7,7 +7,7 @@ import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from
 import { icon } from './icons.js';
 import { miniature } from './miniatures.js';
 import { markerProgress } from './markerProgress.js';
-import { isChristmasSeason } from '../js/gameTime.js';
+import { elapsedToday, isChristmasSeason } from '../js/gameTime.js';
 import { furnitureEditor } from './furniture.js';
 import { bindNotebook } from './notebook.js';
 import { partnerMood } from './moodPicker.js';
@@ -109,7 +109,7 @@ function play(name = 'pop') {
   if (sound) void AudioEngine[name]();
 }
 function elapsed(player, compact = false) {
-  const min = Math.max(0, Math.floor((Date.now() - player.start) / 60000));
+  const min = Math.floor(elapsedToday(player.start) / 60000);
   if (compact) return min >= 60 ? Math.floor(min / 60) + 'h' + String(min % 60).padStart(2, '0') : min + ' phút';
   if (!min) return 'Vừa bắt đầu';
   return (min >= 60 ? Math.floor(min / 60) + ' giờ ' : '') + (min % 60 ? (min % 60) + ' phút' : '');
@@ -348,7 +348,7 @@ function pause() {
   const settings = document.createElement('div');
   settings.className = 'pause-settings';
   controls.append(settings);
-  function toggle(id, title, enabled, apply) {
+  function toggle(id, title, shortLabel, enabled, apply) {
     const control = button(title, () => {
       if (apply(!enabled) === false) return;
       enabled = !enabled;
@@ -357,14 +357,15 @@ function pause() {
     }, 'choice pause-toggle');
     function paint() {
       control.setAttribute('aria-pressed', String(enabled));
-      control.innerHTML = '<span>' + title + '</span>' + icon(enabled ? 'check' : 'x');
+      control.innerHTML = '<span>' + shortLabel + '</span>' + icon(enabled ? 'check' : 'x');
     }
     control.id = id;
+    control.title = title;
     paint();
     settings.append(control);
     return control;
   }
-  toggle('toggleWeather', 'Hiệu ứng thời tiết', effects, value => {
+  toggle('toggleWeather', 'Hiệu ứng thời tiết', 'Thời tiết', effects, value => {
     effects = value;
     view.setWeather(weather, effects);
     try { localStorage.setItem('pocket-3d-effects', effects ? 'on' : 'off'); } catch {}
@@ -372,7 +373,7 @@ function pause() {
   if (isChristmasSeason()) {
     let festive = false;
     try { festive = localStorage.getItem('pocket-3d-festive') === 'on'; } catch {}
-    const toggleOutfit = toggle('toggleFestive', 'Trang\u00a0phục Noel', festive, value => {
+    const toggleOutfit = toggle('toggleFestive', 'Trang\u00a0phục Noel', 'Noel', festive, value => {
       try {
         localStorage.setItem('pocket-3d-festive', value ? 'on' : 'off');
         location.reload();
@@ -438,10 +439,12 @@ function follow(id) {
 function rewardInfo(item) {
   const status = FocusState.activityRewardStatus(profile, item.id);
   if (!status.eligible) return '0 giọt';
+  if (item.id === 'home_sleeping' && status.amount === 5 && status.expected > 0)
+    return 'Đã nhận 5 giọt · Đủ 8h thêm 5';
   if (status.claimed) return 'Đã nhận ' + status.amount + ' giọt';
   if (!status.expected) return 'Đã đủ hạn mức ngày';
   const rule = WATER_REWARDS[WATER_ACTIVITY_CATEGORIES[item.id]];
-  if (rule.wakeOnly) return rule.tiers.map(t => t.minutes / 60 + 'h +' + t.reward).join(' · ') + ' giọt';
+  if (rule.tiers) return rule.tiers.map(t => t.minutes / 60 + 'h ' + t.reward).join(' · ') + ' giọt/ngày';
   const other = profile === 'ppa' ? 'tbv' : 'ppa';
   const companionGroup = FocusState.pairGroup(players[other]?.id);
   const pairedEligible = Boolean(rule.pairGroup && companionGroup === rule.pairGroup);
@@ -671,7 +674,7 @@ function updateHud() {
   const together = me.zone === player.zone && me.id === player.id;
   chip.classList.toggle('together', together);
   if (together) {
-    const sec = Math.max(0, Math.floor((Date.now() - Math.max(me.start, player.start)) / 1000));
+    const sec = Math.floor(elapsedToday(Math.max(me.start, player.start)) / 1000);
     const min = Math.floor(sec / 60);
     const sharedTime = me.id === 'out_running'
       ? String(min).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0')
@@ -681,7 +684,7 @@ function updateHud() {
     chip.querySelector('small').textContent = sharedTime;
     chip.title = 'Cùng nhau · ' + player.title + ' · ' + sharedTime;
   } else {
-    const minutes = Math.max(0, Math.floor((Date.now() - player.start) / 60000));
+    const minutes = Math.floor(elapsedToday(player.start) / 60000);
     const time = minutes < 60 ? minutes + ' phút' : Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'p';
     chip.querySelector('b').textContent = player.title;
     chip.querySelector('small').textContent = time;
