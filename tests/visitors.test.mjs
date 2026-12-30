@@ -196,6 +196,22 @@ test('new visitors have seamless secondary movement on ears, tail, braids and ca
   }
 });
 
+test('all town encounters use the shop pavement, leaving the opposite sidewalk empty', () => {
+  const seen = new Set();
+  for (let index=0;index<8;index++) {
+    const {guests,visible} = setup(() => (index+.5)/8);
+    guests.open('town');
+    for (let t=0;t<32;t+=.5) {
+      guests.frame(t,t%1===0);
+      for (const root of visible()) {
+        seen.add(root.name);
+        assert.ok(root.position.z>1 && root.position.z<1.5);
+      }
+    }
+  }
+  assert.equal(seen.size,11);
+});
+
 test('every visitor alternates two articulated feet through both stride and lift', () => {
   const rigs = {
     pikachu:['LPaw','RPaw'], anna:['LBoot','RBoot'], elsa:['LBoot','RBoot'],

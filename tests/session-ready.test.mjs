@@ -146,6 +146,21 @@ test('confirmed offline launch overlays a pending command and projects the partn
   assert.equal(tbv.id, 'out_going_to_school');
 });
 
+test('a future offline selection cannot block launch or silently start a later session', async t => {
+  const {room,db,broadcast} = setup(t,[['ppa','home_studying']]);
+  const key = localStorage.key(0);
+  const row = JSON.parse(localStorage.getItem(key));
+  row.at = now + 3 * 24 * hour;
+  localStorage.setItem(key, JSON.stringify(row));
+  db.server = snapshot(5);
+  broadcast({status:'online',raw:db.server});
+  const players = await room.ready;
+  assert.equal(room.pending,0);
+  assert.equal(players.ppa.id,'out_running');
+  assert.equal(JSON.parse(localStorage.getItem(key)).outcome,'superseded');
+  assert.equal(room.lastError,null);
+});
+
 test('one profile is insufficient when the partner is missing from the cache', async t => {
   const {room, broadcast} = setup(t);
   const partial = snapshot(2);

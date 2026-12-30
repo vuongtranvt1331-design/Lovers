@@ -7,7 +7,7 @@ import { WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from
 import { icon } from './icons.js';
 import { miniature } from './miniatures.js';
 import { markerProgress } from './markerProgress.js';
-import { elapsedToday, isChristmasSeason } from '../js/gameTime.js';
+import { elapsedToday, gameNow, isChristmasSeason } from '../js/gameTime.js';
 import { furnitureEditor } from './furniture.js';
 import { bindNotebook } from './notebook.js';
 import { partnerMood } from './moodPicker.js';
@@ -427,6 +427,7 @@ function pause() {
   ver.textContent = 'Phiên bản · ' + release;
   footer.append(ver);
   choices.append(footer);
+  offerUpdate();
 }
 function weatherPanel() {
   showMenu('Thời tiết Hà Nội', 'weather');
@@ -482,7 +483,7 @@ function openSlotPicker(item, trigger, restoring = false) {
   if (already) return;
   trigger.classList.add('expanded');
   const { anchorAt, entries } = room.scheduleOf(profile);
-  const base = entries.length && anchorAt ? anchorAt : Date.now();
+  const base = entries.length && anchorAt ? anchorAt : gameNow();
   const active = players[profile].id === item.id;
   const picker = document.createElement('div');
   picker.className = 'slot-picker';
@@ -705,7 +706,7 @@ function updateOwnNoteLabel() {
   label.setAttribute('aria-label', text ? 'Mở ghi chú · ' + text : 'Mở ghi chú');
 }
 function updateMarkers() {
-  const now = Date.now();
+  const now = gameNow();
   const required = book?.requiredActivities();
   const rewardFor = id => FocusState.activityRewardStatus(profile, id, now);
   for (const [id, marker] of markers) {
@@ -748,7 +749,7 @@ function changed() {
   chat.refresh();
   editor?.unlock(FocusState.data?.plant?.currentStage);
   const latest = FocusState.data?.messages?.at(-1);
-  if (lastMessage !== undefined && latest?.kind === 'text' && lastMessage !== latest.id && Date.now()-latest.at < 12000)
+  if (lastMessage !== undefined && latest?.kind === 'text' && lastMessage !== latest.id && gameNow()-latest.at < 12000)
     view.received(latest.to.toLowerCase());
   lastMessage = latest?.id || '';
   book?.syncActivityNotes(room.status === 'online');
@@ -1019,7 +1020,7 @@ function bindInput() {
     if (zone === 'garden' && s) {
       if (s.id === 'trophy') {
         const target = new Date('2027-01-01T00:00:00+07:00').getTime();
-        const daysLeft = Math.max(0, Math.ceil((target - Date.now()) / 86400000));
+        const daysLeft = Math.max(0, Math.ceil((target - gameNow()) / 86400000));
         notify(daysLeft > 0 ? '🏆 365 ngày yêu nhau (còn ' + daysLeft + ' ngày)' : '🏆 365 ngày yêu nhau');
         return;
       }
@@ -1193,12 +1194,20 @@ export async function boot(scene) {
   registerOffline();
   async function reconnect() {
     retry.disabled = true;
-    try { await room.reconnect(); }
+    try {
+      if (!await room.reconnect() && !room.isReady) showSyncIssue();
+    }
     finally { retry.disabled = false; }
+  }
+  function showSyncIssue() {
+    if (room.lastError === 'permission-denied' || room.lastError === 'clock-range') {
+      loading.querySelector('[role=status]').textContent = 'Chưa đồng bộ được. Kiểm tra ngày giờ tự động trên máy rồi thử lại.';
+    }
+    retry.hidden = false;
   }
   retry.onclick = reconnect;
   const slow = setTimeout(() => {
-    if (!room.isReady) retry.hidden = false;
+    if (!room.isReady) showSyncIssue();
   },6500);
   sync.then(() => {
     if (retry.onclick === reconnect) retry.hidden = true;
@@ -1258,6 +1267,7 @@ export async function boot(scene) {
   el('world').removeAttribute('inert');
   el('world').removeAttribute('aria-busy');
   loading.hidden = true;
+  reportRelease();
   sceneDirty = false;
   lastTick = performance.now();
   if (!loaded) notify('Một số mẫu chưa tải được. Đang dùng đồ mặc định.');
@@ -1305,6 +1315,20 @@ async function followPush() {
     if (pendingPush) void followPush();
   }
 }
+let updateReady = false;
+function offerUpdate() {
+  const stamp = document.querySelector('.pause-version');
+  if (!updateReady || !stamp || el('applyUpdate')) return;
+  const apply = button('Mở phiên bản mới', () => location.reload(), 'choice');
+  apply.id = 'applyUpdate';
+  apply.textContent = 'Mở phiên bản mới';
+  stamp.before(apply);
+}
+function reportRelease() {
+  navigator.serviceWorker?.controller?.postMessage({
+    type: 'SHELL_READY', version: document.querySelector('meta[name=pocket-release]')?.content
+  });
+}
 function registerOffline() {
   function readPushHash() {
     const match = /^#push\/(activity|chat|garden|notes|settings|weather)\/(ppa|tbv)$/.exec(location.hash);
@@ -1317,17 +1341,32 @@ function registerOffline() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', e => {
       if (e.data?.type === 'POCKET_OPEN') receivePush(e.data);
+      if (e.data?.type === 'UPDATE_READY') {
+        updateReady = true;
+        offerUpdate();
+      }
     });
+    navigator.serviceWorker.addEventListener('controllerchange', reportRelease);
     // Keep this document on its current immutable assets. The updated
     // worker serves the new release on the next visit without a mid-boot reload.
     navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then((reg) => {
       const activate = (worker) => worker?.postMessage({ type: 'SKIP_WAITING' });
       if (reg.waiting && navigator.serviceWorker.controller) activate(reg.waiting);
-      reg.addEventListener('updatefound', () => {
+      const watchInstallation = () => {
         const next = reg.installing;
         next?.addEventListener('statechange', () => {
           if (next.state === 'installed' && navigator.serviceWorker.controller) activate(next);
         });
+      };
+      watchInstallation();
+      reg.addEventListener('updatefound', watchInstallation);
+      let checked = performance.now();
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden || navigator.onLine === false) return;
+        reportRelease();
+        if (performance.now() - checked < 60000) return;
+        checked = performance.now();
+        void reg.update().catch(() => {});
       });
     }).catch(() => {});
   }

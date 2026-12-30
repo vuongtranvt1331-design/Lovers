@@ -1,4 +1,4 @@
-import { dateStart, nextDay, offsetDay, today } from './gameTime.js';
+import { dateStart, gameNow, nextDay, offsetDay, syncGameClock, today } from './gameTime.js';
 
 const sdkRoot = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const firebaseConfig = {
@@ -49,7 +49,7 @@ async function probeConnection(client) {
   const { fs, refs } = client;
   if (navigator.onLine === false) return;
   try {
-    const snapshot = await fs.getDocFromServer(refs.room);
+    const [snapshot] = await Promise.all([fs.getDocFromServer(refs.room), syncGameClock()]);
     clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
     reconnectDelay = 3000;
@@ -74,9 +74,10 @@ function projectForURL() {
 function context() {
   if (initializing) return initializing;
   initializing = (async () => {
-    const [firebase, fs] = await Promise.all([
+    const [firebase, fs, clockReady] = await Promise.all([
       import(sdkRoot + 'firebase-app.js'),
       import(sdkRoot + 'firebase-firestore.js'),
+      syncGameClock(),
     ]);
     const { emulator, config } = projectForURL();
     const app = firebase.initializeApp(config);
@@ -92,6 +93,9 @@ function context() {
       logs: fs.collection(db, 'pocket_space', 'activity_history', 'logs'),
       noteDays: fs.collection(db, 'pocket_space', 'notes_state', 'days'),
     };
+    // The first request can time out while WebGL compiles. Give the clock
+    // one more chance before a cold launch submits timestamps to Firestore.
+    if (!clockReady && navigator.onLine !== false) await syncGameClock();
     const client = { fs, db, refs };
     listenRoom(client);
     addEventListener('offline', () => {
@@ -292,13 +296,13 @@ async function mutate(transform, needsLegacyLogs, options = {}) {
       const needsHistory = typeof needsLegacyLogs === 'function' && needsLegacyLogs(raw);
       // Upgrade older rooms once, using only indexed dates with logs. A
       // concurrent activity switch changes the revision, forcing a fresh read.
-      const date = today(options.now ?? Date.now());
+      const date = today(options.now ?? gameNow());
       const days = roles.some(key => raw.users[key] && !Object.hasOwn(raw.users[key], 'lastStudyStartedAt'))
         ? [date, offsetDay(date, -1), offsetDay(date, -2)].filter(day => current?.historyIndex?.[day] > 0) : [];
       if (days.length && (!recentHistory || recentHistory.revision !== (current.revision ?? 0))) {
         throw Object.assign(dbError('recent-history-required', 'Đang kiểm tra hoạt động học.'), { days, revision: current.revision ?? 0 });
       }
-      const legacyDate = raw.plant?.date ?? today(options.now ?? Date.now());
+      const legacyDate = raw.plant?.date ?? today(options.now ?? gameNow());
       if (needsHistory && (!legacyHistory || legacyHistory.revision !== (current?.revision ?? 0)
         || legacyHistory.date !== legacyDate)) {
         throw Object.assign(dbError('legacy-history-required', 'Đang đồng bộ lịch sử cũ.'), { date: legacyDate });
@@ -364,7 +368,7 @@ async function mutate(transform, needsLegacyLogs, options = {}) {
         targetWater: draft.plant.targetDrops,
         actor: writeActor,
         action: options.action ?? 'refresh',
-        clientEvaluatedAt: fs.Timestamp.fromMillis(change.evaluatedAt ?? options.now ?? Date.now()),
+        clientEvaluatedAt: fs.Timestamp.fromMillis(change.evaluatedAt ?? options.now ?? gameNow()),
         updatedAt: fs.serverTimestamp(),
       });
       return { ...change, revision };
@@ -577,7 +581,7 @@ async function addNote(owner, date, text) {
   }
   const { fs, refs } = await context();
   const id = fs.doc(refs.noteDays).id;
-  const createdAt = Date.now();
+  const createdAt = gameNow();
   return mutateNoteDay(owner, date, draft => {
     draft.tasks[id] = { text: body, createdAt };
     draft.taskOrder.push(id);
@@ -633,7 +637,7 @@ async function pinNote(owner, date, id) {
   });
 }
 async function syncReminders(owner, date, changes, studyStart = null) {
-  const createdAt = Date.now();
+  const createdAt = gameNow();
   return mutateNoteDay(owner, date, draft => {
     let changed = false;
     for (const [kind, rule] of Object.entries(reminders)) {

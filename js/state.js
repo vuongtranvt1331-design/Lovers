@@ -1,7 +1,7 @@
 import { BALANCE_VERSION, canSelectActivity, isRetiredOutdoor, DAILY_QUESTS, DAILY_WATER_MAX, stageTarget, STAGE_GROWTH_DAY_CAP,
   STAGE_PROGRESSION_DAYS, STAGE_TARGETS, WATER_ACTIVITY_CATEGORIES, WATER_ACTIVITY_MINUTES, WATER_REWARDS } from './catalog.js';
 import { PocketDB } from './db.js';
-import { DAY_MS, MINUTE_MS as MINUTE, dateStart, elapsedToday, nextDay, offsetDay, timestamp, today } from './gameTime.js';
+import { DAY_MS, MINUTE_MS as MINUTE, dateStart, elapsedToday, gameNow, nextDay, offsetDay, timestamp, today } from './gameTime.js';
 import { MOODS } from './moods.js';
 
 export const FocusState = (() => {
@@ -47,7 +47,7 @@ export const FocusState = (() => {
   let queue = Promise.resolve();
   let idSequence = 0;
 
-  const time = value => timestamp(value) ?? Date.now();
+  const time = value => timestamp(value) ?? gameNow();
   const bounded = (value, fallback, max = Number.MAX_SAFE_INTEGER) =>
     Number.isFinite(value) ? Math.min(max, Math.max(0, Math.trunc(value))) : fallback;
   const ruleFor = activity => activityRules.get(activity);
@@ -891,7 +891,7 @@ export const FocusState = (() => {
   }
 
   function snapshot() {
-    const current = model || normalize(null, Date.now());
+    const current = model || normalize(null, gameNow());
     return {
       users: Object.fromEntries(USERS.map(key => {
         const user = current.users[key];
@@ -937,7 +937,7 @@ export const FocusState = (() => {
     });
   }
 
-  function activityRewardStatus(value, activity, now = Date.now()) {
+  function activityRewardStatus(value, activity, now = gameNow()) {
     const key = userKey(value);
     const rule = ruleFor(activity);
     if (!key || !rule || !canSelectActivity(key, activity)) return { eligible: false, claimed: false, amount: 0, expected: 0 };
@@ -960,13 +960,13 @@ export const FocusState = (() => {
   }
 
   return {
-    open(now = Date.now()) { return write(now, undefined, { action: 'open' }); },
-    refresh(now = Date.now()) { return write(now); },
+    open(now = gameNow()) { return write(now, undefined, { action: 'open' }); },
+    refresh(now = gameNow()) { return write(now); },
 
     applyRemote(raw) {
       if (!raw || !Number.isSafeInteger(raw.revision) || raw.revision < 0 || raw.revision < revision) return false;
       persisted = true;
-      return adopt(normalize(raw, Date.now()), raw.revision);
+      return adopt(normalize(raw, gameNow()), raw.revision);
     },
 
     clearRemote() {
@@ -977,7 +977,7 @@ export const FocusState = (() => {
       persisted = false;
     },
 
-    waterPlant(value, now = Date.now()) {
+    waterPlant(value, now = gameNow()) {
       const key = userKey(value);
       if (!key) return Promise.resolve(false);
       const instant = time(now);
@@ -994,7 +994,7 @@ export const FocusState = (() => {
       }, { actor: key, action: 'waterPlant' });
     },
 
-    completeQuest(value, quest, now = Date.now()) {
+    completeQuest(value, quest, now = gameNow()) {
       const key = userKey(value);
       const info = QUESTS.get(quest);
       if (!key || !info || info.pair || info.automatic) return Promise.resolve(false);
@@ -1011,7 +1011,7 @@ export const FocusState = (() => {
       }, { actor: key, action: 'completeQuest', guard: () => true });
     },
 
-    completeNotesQuest(value, date, now = Date.now()) {
+    completeNotesQuest(value, date, now = gameNow()) {
       const key = userKey(value);
       const info = QUESTS.get('complete_5_notes');
       const instant = time(now);
@@ -1030,7 +1030,7 @@ export const FocusState = (() => {
       }, { actor: key, action: 'completeNotesQuest', noteQuest: { owner: key, date: day } });
     },
 
-    requestQuest(value, quest, now = Date.now()) {
+    requestQuest(value, quest, now = gameNow()) {
       const key = userKey(value);
       const info = QUESTS.get(quest);
       if (!key || !info?.pair) return Promise.resolve(null);
@@ -1050,7 +1050,7 @@ export const FocusState = (() => {
       }, { actor: key, action: 'requestQuest', guard: () => true });
     },
 
-    respondToQuest(value, requestId, accept, now = Date.now()) {
+    respondToQuest(value, requestId, accept, now = gameNow()) {
       const key = userKey(value);
       if (!key || typeof requestId !== 'string' || typeof accept !== 'boolean') return Promise.resolve(false);
       const instant = time(now);
@@ -1073,7 +1073,7 @@ export const FocusState = (() => {
       }, { actor: key, action: 'respondToQuest', guard: () => true });
     },
 
-    setMood(value, mood, now = Date.now()) {
+    setMood(value, mood, now = gameNow()) {
       const key = userKey(value);
       if (!key || !MOOD_IDS.has(mood)) return Promise.resolve(false);
       // Capture before queueing. A retry may observe a newer choice on another
@@ -1092,7 +1092,7 @@ export const FocusState = (() => {
       });
     },
 
-    changeActivity(value, activity, now = Date.now(), expectedSessionVersion) {
+    changeActivity(value, activity, now = gameNow(), expectedSessionVersion) {
       const key = userKey(value);
       if (!key || !canSelectActivity(key, activity)) return Promise.resolve(false);
       const instant = time(now);
@@ -1113,7 +1113,7 @@ export const FocusState = (() => {
       });
     },
 
-    scheduleActivity(value, activity, startsAt, slot, anchorAt, now = Date.now(), expectedScheduleVersion) {
+    scheduleActivity(value, activity, startsAt, slot, anchorAt, now = gameNow(), expectedScheduleVersion) {
       const key = userKey(value);
       const instant = time(now);
       if (!key || !canSelectActivity(key, activity) || ![1, 2].includes(slot)
@@ -1136,7 +1136,7 @@ export const FocusState = (() => {
         || draft.users[key].scheduleVersion === expected });
     },
 
-    cancelScheduledActivity(value, slot, now = Date.now(), expectedScheduleVersion) {
+    cancelScheduledActivity(value, slot, now = gameNow(), expectedScheduleVersion) {
       const key = userKey(value);
       if (!key || ![1, 2].includes(slot)) return Promise.resolve(false);
       const expected = expectedScheduleVersion ?? model?.users[key]?.scheduleVersion;
@@ -1151,7 +1151,7 @@ export const FocusState = (() => {
         || draft.users[key].scheduleVersion === expected });
     },
 
-    send(from, to, kind, text, now = Date.now()) {
+    send(from, to, kind, text, now = gameNow()) {
       const sender = userKey(from);
       const recipient = userKey(to);
       const body = typeof text === 'string' ? text.trim().slice(0, 500) : '';
@@ -1167,7 +1167,7 @@ export const FocusState = (() => {
       }, { actor: sender, action: 'send', guard: () => true });
     },
 
-    setChatRead(reader, messageId = null, now = Date.now()) {
+    setChatRead(reader, messageId = null, now = gameNow()) {
       const key = userKey(reader);
       if (!key) return Promise.resolve(false);
       const next = typeof messageId === 'string' && messageId.trim() ? messageId.trim() : null;
@@ -1182,7 +1182,7 @@ export const FocusState = (() => {
     historySnapshot,
     history(dateKey) { return historySnapshot(dateKey).then(history => history.logs); },
 
-    elapsedMs(value, now = Date.now()) {
+    elapsedMs(value, now = gameNow()) {
       const user = model?.users[userKey(value)];
       return elapsedToday(user?.idleStartedAt ?? user?.startTime, time(now));
     },
@@ -1192,7 +1192,7 @@ export const FocusState = (() => {
     activityRewardStatus,
     pairGroup(activity) { return ruleFor(activity)?.pairGroup ?? null; },
 
-    rewardInfo(value, now = Date.now()) {
+    rewardInfo(value, now = gameNow()) {
       const user = model?.users[userKey(value)];
       const rule = ruleFor(user?.currentActivity);
       const instant = time(now);
@@ -1228,7 +1228,7 @@ export const FocusState = (() => {
       };
     },
 
-    nextRefreshAt(now = Date.now()) {
+    nextRefreshAt(now = gameNow()) {
       if (!model) return time(now);
       const midnight = dateStart(nextDay(model.plant.date));
       const milestones = USERS.flatMap(key => [rewardDueAt(model.users[key]),
@@ -1236,10 +1236,10 @@ export const FocusState = (() => {
       return Math.min(midnight ?? Infinity, ...milestones.filter(value => value !== null));
     },
     today,
-    needsExercise(value, now = Date.now()) {
+    needsExercise(value, now = gameNow()) {
       return missingRecentReward(value, now, 2, ['sport', 'walking']);
     },
-    needsStudy(value, now = Date.now()) {
+    needsStudy(value, now = gameNow()) {
       const user = model?.users[userKey(value)];
       if (!user) return false;
       if (user.lastStudyStartedAt === undefined) return null; // Await the initial history check.

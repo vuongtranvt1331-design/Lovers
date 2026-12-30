@@ -4,7 +4,7 @@ import { FocusState } from '../js/state.js';
 import { DAILY_QUESTS } from '../js/catalog.js';
 import { requiredActivities } from './markerProgress.js';
 import { bindMoodPicker } from './moodPicker.js';
-import { dateStart, DAY_MS, today } from '../js/gameTime.js';
+import { dateStart, DAY_MS, gameNow, today } from '../js/gameTime.js';
 
 // Both devices edit the same owner/day document.
 export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onNotesChange, play) {
@@ -177,7 +177,7 @@ export function bindNotebook(currentProfile, faces, pauseWorld, resumeWorld, onN
   function tick() {
     clearTimeout(clock);
     if (!dialog.open || document.hidden) return;
-    const now = Date.now();
+    const now = gameNow();
     notes.watchClock(now);
     clock = setTimeout(tick, dateStart(today(now)) + DAY_MS - now + 25);
   }

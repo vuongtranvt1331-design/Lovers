@@ -3,6 +3,8 @@ import { createGuest } from './guests/index.js';
 import { parkWalkZ } from './park.js';
 
 const edge = 9.4;
+// Visitors use only the shop side. The far (left in portrait) pavement stays empty.
+const shopLane = 1.22;
 // Gait is the distance covered per second in each model's local coordinates.
 const groups = {
   totoro:  {ids:['totoro'],                   sizes:[.83],         gap:0,    speed:1,    gait:.9},
@@ -41,6 +43,7 @@ export function createVisitors(scene, shadow, cached, random = Math.random) {
     let guest = pool.get(key);
     if (!guest) {
       guest = createGuest(id);
+      if (typeof guest.walk !== 'function') return false;
       const { root } = guest;
       // All visitors reuse a single soft contact shadow texture.
       footprint ??= shadow();
@@ -57,6 +60,7 @@ export function createVisitors(scene, shadow, cached, random = Math.random) {
     guest.root.visible = false;
     scene.add(guest.root);
     guests.push(guest);
+    return true;
   }
 
   function hide() {
@@ -95,8 +99,15 @@ export function createVisitors(scene, shadow, cached, random = Math.random) {
       return;
     }
     // Build only the selected guests, on separate frames before their entrance.
-    while (guests.length < ids.length && time >= prepareAt + guests.length * .45)
-      prepareOne(ids[guests.length]);
+    while (guests.length < ids.length && time >= prepareAt + guests.length * .45) {
+      if (!prepareOne(ids[guests.length])) {
+        previous = kind;
+        hide();
+        arrival = time + 28;
+        prepareAt = arrival - 1.25;
+        return;
+      }
+    }
     if (distance <= 0) return;
     for (let i=0; i<guests.length; i++) {
       const {root, body, head, walk} = guests[i];
@@ -107,7 +118,7 @@ export function createVisitors(scene, shadow, cached, random = Math.random) {
       root.visible = margin > 0;
       if (!root.visible) continue;
       const park = place === 'park';
-      const z = park ? parkWalkZ(x) : 1.22;
+      const z = park ? parkWalkZ(x) : shopLane;
       root.position.set(x,.003,z + (ids.length === 1 ? (park ? 0 : .06) : (i%2 ? -.045 : .045)));
       root.scale.setScalar(size * MathUtils.smoothstep(margin, 0, .56));
       root.rotation.y = direction * (Math.PI / 2 - (kind === 'runners' ? .043 : .095));

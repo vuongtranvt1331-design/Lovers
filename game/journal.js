@@ -1,4 +1,5 @@
 import { canSelectActivity, isRetiredOutdoor } from '../js/catalog.js';
+import { gameNow } from '../js/gameTime.js';
 
 // One key per event so that simultaneous tabs cannot replace each other's pending writes.
 // Names and note contents never enter the diagnostic stream.
@@ -52,13 +53,16 @@ export function journal({ store, prefix, db, state, online, notify }) {
   }
   function error(owner, code) {
     if (!codes.has(code) || !roles.includes(owner)) return;
-    const at = Date.now();
+    const at = gameNow();
     const key = owner + '/' + code;
     if (at - (recent.get(key) ?? 0) < 60000) return;
     recent.set(key,at);
     save({ id:eventId(), owner, code, at });
   }
   async function replay(r) {
+    // A legacy offline command with a future date must not block every sync
+    // or start an activity automatically days later. Keep it in the journal.
+    if (r.at > gameNow() + 120000) return false;
     const {users,plant} = state.data;
     const current = users[r.owner];
     // The room may already have committed this exact transition before connectivity was lost.
@@ -87,6 +91,7 @@ export function journal({ store, prefix, db, state, online, notify }) {
     // The reporting channel cannot block the shared room or cause a second reward.
     for (const r of list()) {
       if (!online()) break;
+      if (r.at > gameNow() + 120000) continue;
       if (r.activity && !r.outcome) continue;
       try {
         if (r.activity) await db.uploadOfflineActivity(r);

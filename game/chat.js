@@ -1,4 +1,5 @@
 import { FocusState } from '../js/state.js';
+import { gameNow } from '../js/gameTime.js';
 import { signalChat } from './pushClient.js';
 
 const other = id => id === 'ppa' ? 'tbv' : 'ppa';
@@ -19,7 +20,7 @@ function dayKey(ts) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-function dayLabel(ts, now = Date.now()) {
+function dayLabel(ts, now = gameNow()) {
   const d = new Date(ts);
   const today = new Date(now);
   const startOfDay = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
@@ -124,7 +125,7 @@ export function bindChat({profile, showMenu, notify, play, online, changed, reco
       empty.textContent = 'Chưa có tin nhắn.';
       rows.append(empty);
     }
-    const now = Date.now();
+    const now = gameNow();
     let lastDay = '';
     for (let i = 0; i < log.length; i++) {
       const msg = log[i];

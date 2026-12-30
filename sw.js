@@ -5,9 +5,9 @@
  */
 'use strict';
 
-const VERSION = 'PPA0.8.0-1dc402170ea3';
-const BUNDLE = ["app/core-05efe9701412.bin","app/scene-9d62d1cb0e2c.bin","app/start-1393b1350b6e.js","app/style-6ef997ba348d.css"];
-const BUNDLE_INTEGRITY = {"app/core-05efe9701412.bin":"sha384-0QhCtmaTSNXsllhup34oVEjbe5wEGNUypTk3uJ1s4Hm/7iO0J8bf3w8xjD98EvPz","app/scene-9d62d1cb0e2c.bin":"sha384-JuuxWe1FHf570yMJ8qKIXcXNoaEOMxwblr3cuuHlsOOmzF20wrkQNJXIY7uPr1rA"};
+const VERSION = 'PPA0.9.0-184bf5ed8a7e';
+const BUNDLE = ["app/core-377e20f01f54.bin","app/scene-8258aaeb85ff.bin","app/start-18d42fa33239.js","app/style-6ef997ba348d.css"];
+const BUNDLE_INTEGRITY = {"app/core-377e20f01f54.bin":"sha384-dV5slSO4Vqta6CIdlxqtGlf1/Xyz0a6lHnt6XCTg55t0FSlsyrurMeXSknw8OaLR","app/scene-8258aaeb85ff.bin":"sha384-fRCEfj6oHgsfudzZ1ji8JP92EB08lPbcT+52AC5vwypgtWze6KGnsuuAxUIpSyIG"};
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';
@@ -213,7 +213,25 @@ self.addEventListener('activate', event => {
   })().catch(() => {}));
   // No clients.claim(): activation never swaps scripts into an existing tab.
 });
+// Activation often happens with the old PWA still open. Retire its cached
+// scenes only once the new world has booted and no other tab needs them.
+async function releaseReady(client, version) {
+  if (!client || !inScope(new URL(client.url))) return;
+  if (version !== VERSION) {
+    client.postMessage({type:'UPDATE_READY'});
+    return;
+  }
+  const windows = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+  if (windows.some(w => w.id !== client.id && inScope(new URL(w.url)))) return;
+  const keys = await caches.keys();
+  if (self.registration.installing || self.registration.waiting) return;
+  await Promise.all(keys.filter(name => name.startsWith(PREFIX) && name.endsWith(':shell')
+    && name !== SHELL_CACHE).map(name => caches.delete(name)));
+}
 self.addEventListener('message', event => {
+  if (event.data?.type === 'SHELL_READY') {
+    event.waitUntil(releaseReady(event.source, event.data.version).catch(() => {}));
+  }
   if (event.data?.type === 'SKIP_WAITING') {
     event.ports?.[0]?.postMessage({ type: 'SKIP_WAITING_ACK', version: VERSION });
     event.waitUntil(self.skipWaiting());

@@ -2,6 +2,7 @@ import { journal } from './journal.js';
 import { ACTIVITY_TITLES, canSelectActivity } from '../js/catalog.js';
 import { FocusState } from '../js/state.js';
 import { PocketDB } from '../js/db.js';
+import { gameNow, syncGameClock } from '../js/gameTime.js';
 
 export const zones = { home: 'Nhà', park: 'Công viên', school: 'Chỗ làm', town: 'Ra ngoài', garden: 'Vườn' };
 export const profiles = ['ppa', 'tbv'];
@@ -107,7 +108,7 @@ export function session(notify, changed, currentProfile = getProfile) {
   const prefix = 'pocket-3d:' + (demo ? 'demo:' : 'shared:') + 'queue:';
   const online = () => status === 'online' && navigator.onLine !== false;
   const log = journal({ store, prefix, db: PocketDB, state: FocusState, online, notify });
-  const initialTime = Date.now();
+  const initialTime = gameNow();
 
   function connection() {
     if (online()) {
@@ -117,7 +118,7 @@ export function session(notify, changed, currentProfile = getProfile) {
       return;
     }
     if (unavailableSince !== null) return;
-    unavailableSince = Date.now();
+    unavailableSince = gameNow();
     warning = setTimeout(() => {
       if (online()) return;
       warned = true;
@@ -137,7 +138,7 @@ export function session(notify, changed, currentProfile = getProfile) {
   function applyRoom(settled = false) {
     const { users } = FocusState.data;
     const waiting = log.pending();
-    const now = Date.now();
+    const now = gameNow();
     for (const id of profiles) {
       const u = users[id];
       const latest = waiting.findLast(r => r.owner === id);
@@ -172,7 +173,7 @@ export function session(notify, changed, currentProfile = getProfile) {
       // for the next tick instead of blocking the first frame on a slow link.
       if (queued || !resolveReady) await log.flush();
       if (!online() || log.pending().length) return;
-      if (!resolveReady && !force && !queued && FocusState.nextRefreshAt() > Date.now()) return;
+      if (!resolveReady && !force && !queued && FocusState.nextRefreshAt() > gameNow()) return;
       // This also loads legacy user documents or creates both real profiles
       // when the server has explicitly confirmed the room does not yet exist.
       const updated = await FocusState.refresh();
@@ -191,7 +192,7 @@ export function session(notify, changed, currentProfile = getProfile) {
     if (online()) {
       void refresh(waking);
     } else {
-      if (FocusState.nextRefreshAt() <= Date.now()) applyRoom();
+      if (FocusState.nextRefreshAt() <= gameNow()) applyRoom();
       if (navigator.onLine !== false && (waking || warned || status !== 'connecting')) void PocketDB.reconnect().catch(() => {});
     }
   }
@@ -222,10 +223,14 @@ export function session(notify, changed, currentProfile = getProfile) {
     });
     void PocketDB.start().catch(() => {});
     setInterval(() => tick(false), 10000);
-    document.addEventListener('visibilitychange', () => tick(true));
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden) return;
+      await syncGameClock();
+      tick(true);
+    });
     addEventListener('online', () => {
       if (!online()) void PocketDB.reconnect().catch(() => {});
-      else void refresh(true);
+      else void syncGameClock().then(() => refresh(true));
     });
     addEventListener('storage', e => {
       if (e.key?.startsWith(prefix)) applyRoom();
@@ -243,7 +248,7 @@ export function session(notify, changed, currentProfile = getProfile) {
     const id = currentProfile();
     if (!profiles.includes(id) || !canSelectActivity(id, item?.id)) return false;
     if (item.id === players[id].id) return true;
-    const now = Date.now();
+    const now = gameNow();
     const version = known.has(id) ? FocusState.data.users[id].sessionVersion : null;
     if (!online() || log.pending(id).length) return keep(id, item, now, version);
     let ok;
@@ -262,7 +267,7 @@ export function session(notify, changed, currentProfile = getProfile) {
   }
   function scheduleOf(id) {
     const user = FocusState.data?.users?.[id];
-    const now = Date.now();
+    const now = gameNow();
     const entries = (user?.activitySchedule ?? [])
       .filter(entry => entry.startsAt > now)
       .map(entry => ({
@@ -276,12 +281,12 @@ export function session(notify, changed, currentProfile = getProfile) {
     const id = currentProfile();
     if (!profiles.includes(id) || !canSelectActivity(id, item?.id) || ![1, 2].includes(slot)) return false;
     if (!online()) throw new Error('Cần có mạng để đặt lịch hàng chờ.');
-    const now = Date.now();
+    const now = gameNow();
     const user = FocusState.data?.users?.[id];
     const existingAnchor = user?.activitySchedule?.length && user.scheduleAnchorAt ? user.scheduleAnchorAt : null;
     if (existingAnchor && existingAnchor + slot * 3600000 <= now) await refresh(true);
     const freshUser = FocusState.data?.users?.[id];
-    const instant = Date.now();
+    const instant = gameNow();
     const anchorAt = freshUser?.activitySchedule?.length && freshUser.scheduleAnchorAt ? freshUser.scheduleAnchorAt : instant;
     const startsAt = anchorAt + slot * 3600000;
     const existing = freshUser?.activitySchedule?.find(entry => entry.slot === slot);
@@ -298,7 +303,7 @@ export function session(notify, changed, currentProfile = getProfile) {
     if (!online()) throw new Error('Cần có mạng để hủy lịch hàng chờ.');
     const freshUser = FocusState.data?.users?.[id];
     const expectedVersion = known.has(id) ? freshUser?.scheduleVersion : undefined;
-    const ok = await FocusState.cancelScheduledActivity(id, slot, Date.now(), expectedVersion);
+    const ok = await FocusState.cancelScheduledActivity(id, slot, gameNow(), expectedVersion);
     applyRoom();
     if (!ok) throw new Error('Lịch này đã thay đổi hoặc hết hạn.');
     return true;

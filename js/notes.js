@@ -1,5 +1,5 @@
 import { PocketDB } from "./db.js";
-import { today } from "./gameTime.js";
+import { gameNow, today } from "./gameTime.js";
 
 // Keep moves relative to stable IDs. Remote additions, checks and deletions
 // remain visible even while an earlier drag is still saving.
@@ -414,7 +414,7 @@ export function createNotesDrawer(currentProfile, canAct, onProgress) {
 
   // Day keys remain internal so rewards, archive integrity and old scheduled notes
   // keep working. Always follow Hanoi midnight, including on a resumed tab.
-  function watchClock(now = Date.now()) {
+  function watchClock(now = gameNow()) {
     const day = today(now);
     if (day === currentDay) return;
     currentDay = day;

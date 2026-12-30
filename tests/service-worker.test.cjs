@@ -147,6 +147,7 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     assert.ok(parts[core].includes('firebase-firestore.js'));
     assert.ok(!parts[game].includes('firebase-firestore.js'), 'the world must not open a second room');
     assert.ok(parts[game].includes('createWorld'));
+    assert.ok(!parts[game].includes('Pedestrian'), 'legacy pedestrians must not ship in the cached scene');
     for (const token of ['home_showering','home_welding','home_play_with_cofi','gardenBar','notesDrawer','notes_state','firebase-firestore.js','open-meteo.com','AudioContext']) {
       assert.ok(gameCode.includes(token), 'compiled game includes ' + token);
     }
@@ -180,6 +181,17 @@ for (const scope of ['https://example.test/Lovers/', 'http://127.0.0.1:8787/']) 
     assert.ok(f.stores.has(oldName), 'open old tab keeps its cache');
     assert.ok(!f.stores.has(obsoleteImages), 'obsolete runtime image cache is removed');
     assert.ok(f.stores.has(otherScope), 'cache cleanup stays within the installation scope');
+    const windowClient = {url:scope,id:'current',postMessage:msg=>{windowClient.message=msg;}};
+    const ready = version => f.event('message',{data:{type:'SHELL_READY',version},source:windowClient});
+    await ready('old');
+    assert.equal(windowClient.message.type,'UPDATE_READY');
+    await ready(f.VERSION);
+    assert.ok(f.stores.has(oldName),'second tab needs the previous scene');
+    f.state.windows = [windowClient];
+    await ready(f.VERSION);
+    assert.ok(!f.stores.has(oldName),'remove old scenes after the new one boots');
+    assert.ok(f.stores.has(f.SHELL_CACHE));
+    assert.ok(f.stores.has(otherScope));
     const messages = [];
     await f.event('message', { data: { type: 'SKIP_WAITING' }, ports: [{ postMessage(value) { messages.push(value); } }] });
     assert.equal(f.state.skip, 1); assert.equal(messages[0].type, 'SKIP_WAITING_ACK');

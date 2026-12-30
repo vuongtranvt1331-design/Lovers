@@ -1,3 +1,4 @@
+import { gameNow } from '../js/gameTime.js';
 import { weatherIcon } from './weatherIcons.js';
 
 const hanoi = 'latitude=21.0285&longitude=105.8542&timezone=Asia%2FHo_Chi_Minh';
@@ -33,7 +34,7 @@ export function applyTheme(w) {
   const dark = name === 'dark';
   const bar = document.querySelector('meta[name="theme-color"]');
   if (bar) bar.content = dark ? '#101e31' : '#213551';
-  const at = Date.now();
+  const at = gameNow();
   // Reuse the last choice only briefly for the next launch. Never extend it
   // across a known sunrise or sunset.
   const boundary = w.night ? w.sunrise || '06:00' : w.sunset || '18:00';
@@ -115,7 +116,7 @@ function airForHour(data, local) {
     && Number.isFinite(sample.pm2_5) && sample.pm2_5 >= 0;
 }
 
-export function weatherAt(saved, now = Date.now(), air) {
+export function weatherAt(saved, now = gameNow(), air) {
   const local = localTime(now);
   const age = now - saved?.at;
   const fresh = age >= 0 && age < 90 * minute;
@@ -212,7 +213,7 @@ export function watchWeather(onChange) {
     node.dataset.weatherColor = weatherColor(id, value);
   }
   function show() {
-    const w = weatherAt(forecast.saved, Date.now(), air.saved?.data);
+    const w = weatherAt(forecast.saved, gameNow(), air.saved?.data);
     // The modal needs a new active hour, sunrise/sunset, and freshness transitions.
     // The changing minute alone should not interrupt scrolling.
     const key = [forecast.saved?.at, w.local.slice(0, 13), w.night, w.stale, w.temp, w.uv, w.pm25].join('/');
@@ -236,14 +237,14 @@ export function watchWeather(onChange) {
       const res = await fetch(feed.url, { signal: controller.signal, referrerPolicy: 'no-referrer' });
       if (!res.ok) throw new Error('forecast');
       const data = await res.json();
-      const at = Date.now();
+      const at = gameNow();
       if (!feed.valid(data, at)) throw new Error('forecast');
       feed.saved = { at, data };
       try {
         localStorage.setItem(feed.key, JSON.stringify(feed.saved));
       } catch {}
     } catch {
-      feed.retryAt = Date.now() + 3 * minute;
+      feed.retryAt = gameNow() + 3 * minute;
     } finally {
       feed.pending = false;
       clearTimeout(timeout);
@@ -252,7 +253,7 @@ export function watchWeather(onChange) {
   }
   function refresh() {
     if (document.hidden) return;
-    const now = Date.now();
+    const now = gameNow();
     for (const feed of feeds) {
       try {
         const cached = JSON.parse(localStorage.getItem(feed.key));
