@@ -907,7 +907,8 @@ function drawLabels() {
     const h = Math.max(size * 1.25, unit * 1.97);
     actors.push({ id, x, y, w: size, h, label });
     if (!heart.hidden) {
-      const side = id === 'ppa' ? -1 : 1;
+      const cradled = players.ppa.action === 'cofi' && players.tbv.action === 'cofi';
+      const side = (id === 'ppa' ? -1 : 1) * (cradled ? -1 : 1);
       place(heart, x + side * size * .46, y - h / 2 - 2);
     }
   }

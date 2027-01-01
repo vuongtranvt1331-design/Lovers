@@ -44,6 +44,33 @@ test('Visits alternate between two activities, with play and avoiding the vacuum
   assert.equal(cofiRoutine(players,weather), 'play');
 });
 
+test('the sofa cuddle lifts both feet and lays TBV across PPA’s lap, with room for both faces', () => {
+  const sofa = buildHome().spots.find(s => s.id === 'sofa');
+  const pair = ['PPA','TBV'].map(createCharacter);
+  const point = (actor, name) => actor.root.getObjectByName(name).getWorldPosition(actor.root.position.clone());
+  for (let frame = 0; frame <= 30; frame++) {
+    const lean = frame / 30;
+    for (const [i,actor] of pair.entries()) {
+      const [x,z,yaw] = actorSeat(sofa,'cofi','cofi',i,lean);
+      actor.root.position.set(x,0,z);
+      actor.root.rotation.y = yaw;
+      actor.root.scale.setScalar(1.2);
+      actor.pose('cuddle', frame/30, true, yaw, false, 0, {lean,sofa:true});
+    }
+    assert.ok(point(pair[0],'face').distanceTo(point(pair[1],'face')) > .83, 'clear the glasses while leaning in');
+  }
+  const [ppa,tbv] = pair;
+  const head = point(tbv,'face');
+  assert.ok(head.x < ppa.root.position.x && point(tbv,'leftFoot').x > ppa.root.position.x);
+  assert.ok(point(ppa,'leftHand').distanceTo(head) < .60);
+  for (const foot of ['leftFoot','rightFoot']) {
+    assert.ok(point(tbv,foot).y > .8);
+    tbv.pose('cofi',1,false,0,false,0,{sofa:true});
+    assert.ok(point(tbv,foot).y < .55);
+    tbv.pose('cuddle',1,true,0,false,0,{lean:1,sofa:true});
+  }
+});
+
 for (const portrait of [false, true]) {
   test('only one Cofi appears as either player joins or leaves the sofa, portrait=' + portrait, () => {
     const room = buildHome(portrait);

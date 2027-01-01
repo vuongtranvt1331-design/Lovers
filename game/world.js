@@ -507,7 +507,7 @@ export function createWorld(canvas) {
       if (!spot) continue;
       const sibling = players[ids[1 - i]];
       const together = state.spot === sibling.spot;
-      let [x, z, yaw] = actorSeat(spot, state.action, together ? sibling.action : null, i);
+      let [x, z, yaw] = actorSeat(spot, state.action, together ? sibling.action : null, i, lean);
       let y = 0,
         action = state.action,
         kiss = 0;
@@ -603,6 +603,7 @@ export function createWorld(canvas) {
         : ['bath','desk','dining','workshop','kitchen'].includes(spot.id) ? 1.08 : 1.14;
       actor.root.scale.setScalar((1 + 0.07 * pop) * scale);
       const cat = area.cofi;
+      actor.cuddling = cuddle;
       actor.pose(cuddle ? 'cuddle' : action, cuddle ? t : t + i * (together ? 0.38 : 1.73), together, yaw, height > width, kiss, {
         lean,
         sofa: spot.id === 'sofa',
@@ -636,6 +637,11 @@ export function createWorld(canvas) {
   function actorHit(id) {
     const actor = actors[id].root;
     if (!actor.visible) return null;
+    // Their hips overlap on the sofa. Follow the visible faces for taps and chat.
+    if (actors[id].cuddling) {
+      const p = actors[id].face.matrixWorld.elements;
+      return [...project(p[12],p[13],p[14]), .86 * width * zoom / frameWidth];
+    }
     const { x, y, z } = actor.position;
     return [...project(x, y + 1.06, z), width * zoom / frameWidth];
   }

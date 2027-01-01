@@ -1,10 +1,11 @@
 import { Group, Vector3 } from 'three';
 
-export function actorSeat(spot, action, otherAction, i) {
+export function actorSeat(spot, action, otherAction, i, lean = 1) {
   if (spot.id === 'sofa' && action === 'cofi' && otherAction === 'cofi') {
     const [left, right] = spot.seats;
     const yaw = (left[2] + right[2]) / 2;
-    const side = i ? .26 : -.86, front = i ? .095 : -.20;
+    const side = i ? .66 - .69 * lean : -.46;
+    const front = i ? .06 + .19 * lean + .09 * Math.sin(lean * Math.PI) : -.18;
     return [(left[0]+right[0])/2 + side*Math.cos(yaw) + front*Math.sin(yaw),
       (left[1]+right[1])/2 - side*Math.sin(yaw) + front*Math.cos(yaw), yaw];
   }

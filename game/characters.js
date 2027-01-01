@@ -650,27 +650,29 @@ export function createCharacter(id) {
     const stroke = sin(t * 2.9) * lean;
     const settle = .008 * cos(t * 2.9);
     if (ppa) {
-      body.rotation.set(-.14, .08, -.04);
-      face.position.y = .79;
+      body.rotation.set(-.22, -.08, -.055);
+      face.position.y = .82;
       face.scale.setScalar(.88);
-      face.rotation.set(-.06 + .045 * stroke, .29, -.13);
+      face.rotation.set(.13 + .045 * stroke, -.20, .08);
       left.leg(-1.55, 1.29, -.08, false, .05);
       right.leg(-1.55, 1.22, -.08, false, .05);
-      left.arm(-.24 + .18*lean + .065*stroke, .16 + .24*lean + .10*stroke, .36 + .26*lean + .02*cos(t*2.9), false, elbow.set(-.32,.24,.30));
-      right.arm(.43 + .11*lean,.34 + settle,.40,false,elbow.set(.45,.19,.17));
+      left.arm(-.30 - .26*lean + .064*stroke, .24 + .28*lean + .077*stroke, .32 + .47*lean, false, elbow.set(-.43-.20*lean,.26,.35));
+      right.arm(.39 - .23*lean,.48 + settle,.42 + .25*lean,false,elbow.set(.46,.36,.325));
     } else {
-      hips.rotation.y = .52 * lean;
-      body.rotation.set(.32*lean, -.52*lean, (1.26 + settle)*lean, 'YXZ');
-      face.position.set(0,.715,.084);
+      // Roll from the pelvis, bringing the knees and feet up with the torso.
+      hips.position.y += .26 * lean + .05 * sin(PI*lean);
+      // Lead with the shoulders, arcing in front of PPA's glasses on the way down.
+      hips.rotation.set(-.40*lean, .13*lean + .47*sin(PI*lean), 1.45*lean);
+      body.rotation.set(0,0,settle);
+      face.position.set(0,.715,.108);
       face.scale.setScalar(.79);
-      face.rotation.set(-.24,-.22 + .87*lean,-.16*lean);
+      face.rotation.set(-.19,-.22 + .60*lean,-.56*lean);
       lids.visible = lean > .45;
       eyes.visible = !lids.visible;
-      left.leg(-1.61,1.36,.06,false,-.16);
-      right.leg(-1.68 + settle,1.47,.04,false,.14);
-      inverseTorso.copy(body.quaternion).invert();
-      restArm(left,-.28,.04,.27,-.12 - .35*lean,.135,.28);
-      restArm(right,.31 - .39*lean,.26,.21,.12 - .52*lean,.205 + settle,.26);
+      left.leg(-1.61+.27*lean,1.38+.44*lean,.06,false,-.16*lean);
+      right.leg(-1.62-.08*lean + settle,1.51+.44*lean,.04,false,-.18*lean);
+      left.arm(-.07,.13+.24*lean,.30,false,elbow.set(-.25,.13,.15));
+      right.arm(.06,.19+.18*lean,.30,false,elbow.set(.24,.15,.16));
     }
   }
 
@@ -1045,5 +1047,5 @@ export function createCharacter(id) {
     }
   }
   pose('idle', 0);
-  return {root, pose, lapCat: items.cofi[0]};
+  return {root, pose, face, lapCat: items.cofi[0]};
 }
