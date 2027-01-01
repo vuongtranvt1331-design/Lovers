@@ -12,7 +12,8 @@ function status(area, profile, claimed = [], notes = [], capped = []) {
 }
 
 test('water markers reflect claims in the current profile, not decorative activities', () => {
-  assert.equal(status('sofa','tbv').progress,'neutral');
+  assert.equal(status('sofa','tbv').progress,'none');
+  assert.equal(status('sofa','tbv',['home_play_with_cofi']).progress,'complete');
   assert.equal(status('sofa','ppa').progress,'none');
   assert.equal(status('sofa','ppa',['home_play_with_cofi']).progress,'complete');
   const claims = ['home_desk_work'];

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHome } from '../game/home.js';
+import { createCharacter } from '../game/characters.js';
+import { actorSeat } from '../game/layout.js';
 import { cofiRoutine } from '../game/cofiRoutine.js';
 
 const home = (spot, action, start = 1) => Object.freeze({ zone:'home', spot, action, start });
@@ -36,9 +38,37 @@ test('Visits alternate between two activities, with play and avoiding the vacuum
   assert.equal(cofiRoutine(players,weather), 'avoid');
   players.ppa = home('sofa','cofi');
   assert.equal(cofiRoutine(players,weather), 'play');
+  players.tbv = home('sofa','cofi');
+  assert.equal(cofiRoutine(players,weather), 'jealous');
+  players.ppa = home('sofa','relax');
+  assert.equal(cofiRoutine(players,weather), 'play');
 });
 
 for (const portrait of [false, true]) {
+  test('only one Cofi appears as either player joins or leaves the sofa, portrait=' + portrait, () => {
+    const room = buildHome(portrait);
+    const sofa = room.spots.find(s => s.id === 'sofa');
+    const actors = ['PPA','TBV'].map(createCharacter);
+    const cat = room.cofi, mark = cat.getObjectByName('Cofi huff');
+    const play = home('sofa','cofi'), idle = home('sofa','relax');
+    let t = 0;
+    for (const [ppa,tbv] of [[idle,play],[play,play],[play,idle],[play,play],[idle,idle]]) {
+      const both = ppa === play && tbv === play;
+      room.update(++t, {ppa,tbv}, weather);
+      for (const [i,actor] of actors.entries()) {
+        actor.pose(both ? 'cuddle' : [ppa,tbv][i].action, t, true, 0, portrait);
+      }
+      const visible = actors.filter(a => visibleIn(a.root, a.lapCat)).length;
+      assert.equal(Number(cat.visible) + visible, 1);
+      assert.equal(visibleIn(cat, mark), both);
+      if (both) {
+        const side = ([x,z]) => portrait ? -z : x;
+        const seats = [0,1].map(i => side(actorSeat(sofa,'cofi','cofi',i)));
+        assert.ok(seats[0] < seats[1] && seats[1] < side([cat.position.x,cat.position.z]));
+      }
+    }
+  });
+
   test('Cofi keeps the same rig from takeoff through sleep and petting in ' +
     (portrait ? 'portrait' : 'landscape'), () => {
     const room = buildHome(portrait);

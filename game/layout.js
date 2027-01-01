@@ -1,6 +1,13 @@
 import { Group, Vector3 } from 'three';
 
 export function actorSeat(spot, action, otherAction, i) {
+  if (spot.id === 'sofa' && action === 'cofi' && otherAction === 'cofi') {
+    const [left, right] = spot.seats;
+    const yaw = (left[2] + right[2]) / 2;
+    const side = i ? .26 : -.86, front = i ? .095 : -.20;
+    return [(left[0]+right[0])/2 + side*Math.cos(yaw) + front*Math.sin(yaw),
+      (left[1]+right[1])/2 - side*Math.sin(yaw) + front*Math.cos(yaw), yaw];
+  }
   // One shared mattress. Bring the pair together on its right side so
   // Cofi has her own corner at the left, in either camera orientation.
   if (spot.id === 'bed' && action === 'sleep' && otherAction === 'sleep') {

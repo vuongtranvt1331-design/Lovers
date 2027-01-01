@@ -86,9 +86,8 @@ const catTarget = button('Vuốt ve Cofi', () => {
   if (zone !== 'home' || !view.cofiPoint()) return;
   view.pet();
   play();
-  if (profile !== 'ppa') return;
   const playWithCofi = optionsFor('home', 'sofa', profile).find(item => item.action === 'cofi');
-  if (playWithCofi && players.ppa.id !== playWithCofi.id) {
+  if (playWithCofi && players[profile].id !== playWithCofi.id) {
     showMenu('Cofi', 'cofi');
     choice('Vuốt ve Cofi', 'Giữ hoạt động hiện tại', () => { view.pet(); dismiss(); });
     actionChoice(playWithCofi);
@@ -876,7 +875,7 @@ function drawLabels() {
   const cat = zone === 'home' && view.cofiPoint();
   catTarget.hidden = !cat;
   if (cat) {
-    const title=profile==='ppa'?'Chơi với Cofi':'Vuốt ve Cofi';
+    const title=players[profile].action==='cofi'?'Vuốt ve Cofi':'Chơi với Cofi';
     if(catTarget.title!==title) {
       catTarget.title=title;
       catTarget.setAttribute('aria-label',title);

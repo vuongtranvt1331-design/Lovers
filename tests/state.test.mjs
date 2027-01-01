@@ -179,7 +179,7 @@ test('profile-specific leisure sessions preserve their own timers and history', 
   for (const [index, [owner, other, activity, title, category]] of activities.entries()) {
     const start = noon + index * 30 * MINUTE;
     assert.equal(ACTIVITY_TITLES.get(activity), title);
-    assert.equal(await FocusState.changeActivity(other, activity, start), false);
+    if (activity === 'home_football') assert.equal(await FocusState.changeActivity(other, activity, start), false);
     assert.equal(await FocusState.changeActivity(owner, activity, start), true);
     assert.equal(FocusState.elapsedMs(owner, start + 10 * MINUTE), 10 * MINUTE);
     assert.equal(FocusState.rewardInfo(owner, start).category, category);
@@ -191,6 +191,17 @@ test('profile-specific leisure sessions preserve their own timers and history', 
     assert.equal(interval.durationMinutes, 20);
     assert.equal(FocusState.data.users[owner].waterDropsAvailable, owner === 'ppa' ? 2 : 0);
   }
+});
+
+test('both players can join Cofi independently and leave without stopping the other session', async () => {
+  await FocusState.open(noon);
+  const play = 'home_play_with_cofi';
+  for (const id of ['tbv', 'ppa']) assert.equal(await FocusState.changeActivity(id, play, noon), true);
+  await FocusState.changeActivity('ppa', 'home_idle', noon + 20 * MINUTE);
+  assert.equal(FocusState.data.users.tbv.currentActivity, play);
+  assert.equal(FocusState.elapsedMs('tbv', noon + 21 * MINUTE), 21 * MINUTE);
+  await FocusState.changeActivity('tbv', 'home_idle', noon + 22 * MINUTE);
+  for (const id of ['tbv', 'ppa']) assert.ok(FocusState.data.users[id].waterDropsAvailable >= 2);
 });
 
 test('French study is exclusive to TBV and shares the study group while earning once per activity', async () => {

@@ -126,6 +126,42 @@ export function createCofi(portrait = false, perches = null) {
     ball(fur,.208,.551,-.119,.079,.079,.079);
   });
   tail.position.set(0,.017,-.303);
+  const frown = batch(head, ({line}) => {
+    for (const s of [-1,1]) line(0xf6dabc,.012,[[s*.052,.036,.193],[s*.135,.079,.15]]);
+  });
+  const huff = batch(cofi, ({line}) => {
+    for (const s of [-1,1]) for (const d of [-1,1]) {
+      const arc = [[s*.034,d*.145,0],[s*.053,d*.068,0],[s*.145,d*.034,0]];
+      line(cream,.038,arc);
+      line(0xf34037,.024,arc.map(([x,y])=>[x,y,.029]));
+    }
+  });
+  huff.name = 'Cofi huff';
+  huff.visible = frown.visible = false;
+  function sitBesideCouple(t, purr) {
+    const flick = Math.sin(t*7);
+    const glance = Math.sin(t*1.8);
+    chest.position.y = .36 + .011 * flick;
+    chest.rotation.x = -.43;
+    head.position.set(0,.25,.28);
+    head.rotation.set(-.24 - .24*purr,-.32 + .22*glance,.08*glance);
+    bell.position.x = 0;
+    for (const whisker of whiskers) whisker.rotation.y = 0;
+    ears[0].rotation.z = .82 + .06*flick;
+    ears[1].rotation.z = -.82 + .06*flick;
+    eyes.scale.y = .68;
+    frown.visible = eyes.visible = purr < .5;
+    lids.visible = !eyes.visible;
+    tail.position.z = -.31;
+    tail.rotation.set(0,.28*flick,-1.63 + .17*flick);
+    for (const {paw,f} of paws) {
+      paw.position.setY(0).setZ(f > 0 ? .15 : -.2);
+      paw.scale.y = f > 0 ? 1.38 : .78;
+    }
+    huff.position.set(.21,1.16 + .025*glance,.06);
+    huff.rotation.set(-.72,.24,.12*flick);
+    huff.scale.setScalar(1+.12*Math.sin(t*5));
+  }
   cofi.traverse(node => { node.userData.dynamic = true; });
 
   let mode = 'floor'; // 'floor' | 'jumpUp' | 'perch' | 'jumpDown'
@@ -385,7 +421,7 @@ export function createCofi(portrait = false, perches = null) {
       visit = t;
     }
     const base = cofiRoutine(players, weather, Math.floor((t - visit) / VISIT_SECONDS));
-    const carrying = recipient && t < mailUntil && base !== 'play' && !cleaners.length
+    const carrying = recipient && t < mailUntil && base !== 'play' && base !== 'jealous' && !cleaners.length
       ? deliveryPlace(players[recipient], base === 'bedside') : null;
     if (!carrying) recipient = null;
     const next = carrying || base;
@@ -410,10 +446,17 @@ export function createCofi(portrait = false, perches = null) {
     const purr = Math.sin(Math.PI * affection / 1.8);
     showBasketCat(nap, t, purr);
     walker.visible = !nap;
-    if (nap) {
+    const jealous = routine === 'jealous' && !!perches?.sofa?.rightSeat;
+    huff.visible = jealous;
+    if (jealous) sitBesideCouple(t, purr);
+    else {
+      frown.visible = false;
+      chest.rotation.x = 0;
+    }
+    if (nap || jealous) {
       cofi.visible = true;
-      cofi.position.copy(basket);
-      cofi.rotation.y = perches.sofa.yaw;
+      cofi.position.copy(jealous ? perches.sofa.rightSeat : basket);
+      cofi.rotation.y = perches.sofa.yaw - (jealous ? .29 : 0);
       mode = 'basket';
       initialized = true;
       return;

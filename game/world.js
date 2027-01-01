@@ -476,6 +476,10 @@ export function createWorld(canvas) {
     }
     area.update?.(t, players, weather);
     const asleep = place === 'home' && players.ppa.action === 'sleep' && players.tbv.action === 'sleep';
+    const cuddle = place === 'home' && players.ppa.action === 'cofi' && players.tbv.action === 'cofi';
+    const now = performance.now();
+    const joined = Math.max(players.ppa.entered, players.tbv.entered);
+    const lean = cuddle && joined > 0 ? T.MathUtils.smoothstep(now - joined, 0, 950) : 1;
     if (lighting.rest(asleep)) viewChanged = true;
     area.tree?.update(t);
     if (area.scooter) {
@@ -507,7 +511,7 @@ export function createWorld(canvas) {
       let y = 0,
         action = state.action,
         kiss = 0;
-      if (together && spot.seats.length >= 2) {
+      if (together && !cuddle && spot.seats.length >= 2) {
         const [ox, oz] = actorSeat(spot, sibling.action, state.action, 1 - i);
         if (
           spot.id === 'sofa' &&
@@ -591,16 +595,16 @@ export function createWorld(canvas) {
         action = c.sweeping ? (useVac ? 'cleanVacSweep' : 'cleanSweep') : (useVac ? 'cleanVacWalk' : 'cleanWalk');
       }
       const arrival = clamp((performance.now() - state.entered) / 460, 0, 1);
-      const pop = spot.id === 'car' || action === 'sleep' ? 0 : Math.sin(Math.PI * arrival);
+      const pop = spot.id === 'car' || action === 'sleep' || cuddle ? 0 : Math.sin(Math.PI * arrival);
       const seated = spot.id === 'sofa' && action !== 'football';
       actor.root.position.set(x, y + 0.19 * pop - (seated ? .06 : 0), z);
       actor.root.rotation.y = yaw;
       const scale = seated ? 1.2 : spot.id === 'car' || action === 'sleep' ? 1
         : ['bath','desk','dining','workshop','kitchen'].includes(spot.id) ? 1.08 : 1.14;
       actor.root.scale.setScalar((1 + 0.07 * pop) * scale);
-      const now = performance.now();
       const cat = area.cofi;
-      actor.pose(action, t + i * (together ? 0.38 : 1.73), together, yaw, height > width, kiss, {
+      actor.pose(cuddle ? 'cuddle' : action, cuddle ? t : t + i * (together ? 0.38 : 1.73), together, yaw, height > width, kiss, {
+        lean,
         sofa: spot.id === 'sofa',
         cold: weather.temp != null && weather.temp < 15 && (place === 'park' || place === 'town'),
         greeting: sibling.zone === place && sibling.entered > 0 ? clamp(1 - (now - sibling.entered) / 2200, 0, 1) : 0,
@@ -636,9 +640,19 @@ export function createWorld(canvas) {
     return [...project(x, y + 1.06, z), width * zoom / frameWidth];
   }
   function cofiPoint() {
-    if (!area?.cofi?.visible) return null;
+    if (!area?.cofi) return null;
+    if (!area.cofi.visible) {
+      for (const id of ids) {
+        const { root, lapCat } = actors[id];
+        if (!root.visible || !lapCat.visible) continue;
+        const point = lapCat.matrixWorld.elements;
+        return [...project(point[12], point[13]+.1, point[14]), .68 * width * zoom / frameWidth];
+      }
+      return null;
+    }
     const { x, y, z } = area.cofi.position;
-    return [...project(x, y + 0.37, z), width * zoom / frameWidth];
+    const seated = area.cofi.userData.routine === 'jealous';
+    return [...project(x, y + (seated ? .64 : .37), z), width * zoom / frameWidth];
   }
   function locate(id, automatic = false) {
     following = id;

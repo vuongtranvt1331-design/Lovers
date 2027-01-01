@@ -9,7 +9,7 @@ export const ACTIVITY_GROUPS = [
     ["home_eating", "Dùng bữa", "◈"], ["home_chores", "Dọn nhà", "✧"],
     ["home_bed_rot", "Thư giãn trên sofa", "▣"], ["home_gaming", "Chơi game", "✚"],
     ["home_nap", "Chợp mắt", "☽"],
-    ["home_football", "Xem bóng đá", "⚽", "tbv"], ["home_play_with_cofi", "Chơi với Cofi", "🐾", "ppa"],
+    ["home_football", "Xem bóng đá", "⚽", "tbv"], ["home_play_with_cofi", "Chơi với Cofi", "🐾"],
   ]],
   ["Chỗ làm", [
     ["work_locked_in", "Tập trung", "✦"], ["work_teaching", "Dạy học", "📚"], ["work_meeting", "Họp", "▥"],

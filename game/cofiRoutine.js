@@ -31,7 +31,10 @@ function quietPlace(weather) {
 
 export function cofiRoutine(players, weather = {}, turn = 0) {
   const a = players.ppa, b = players.tbv;
-  if (atHome(a) && a.action === 'cofi') return 'play';
+  const ppaPlays = atHome(a) && a.action === 'cofi';
+  const tbvPlays = atHome(b) && b.action === 'cofi';
+  if (ppaPlays && tbvPlays) return 'jealous';
+  if (ppaPlays || tbvPlays) return 'play';
   if ((atHome(a) && a.action === 'clean') || (atHome(b) && b.action === 'clean')) return 'avoid';
   const left = companion(a), right = companion(b);
   if (left === 'sleep' && right === 'sleep') return 'bedside';

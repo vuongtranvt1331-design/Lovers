@@ -608,6 +608,7 @@ export function buildHome(portrait = false, decor = {}, furniture = {}) {
   const perches = {
     sofa: {
       catBed: layout.point('sofa', basket.clone()),
+      rightSeat: layout.point('sofa', new THREE.Vector3(.60,.50,1.24)),
       entryIdx: portrait ? 10 : 4,
       y: 0.49,
       yaw: portrait ? halfPi : 0,

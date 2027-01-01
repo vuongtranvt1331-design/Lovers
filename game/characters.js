@@ -538,7 +538,7 @@ function accessories(body, ppa, model) {
 }
 
 const seatedActions = new Set([
-  'sit', 'relax', 'read', 'type', 'eat', 'play', 'phone', 'coffee', 'bored', 'football', 'cofi',
+  'sit', 'relax', 'read', 'type', 'eat', 'play', 'phone', 'coffee', 'bored', 'football', 'cofi', 'cuddle',
 ]);
 
 export function createCharacter(id) {
@@ -646,6 +646,34 @@ export function createCharacter(id) {
     }
   }
 
+  function cuddlePose(t, lean = 1) {
+    const stroke = sin(t * 2.9) * lean;
+    const settle = .008 * cos(t * 2.9);
+    if (ppa) {
+      body.rotation.set(-.14, .08, -.04);
+      face.position.y = .79;
+      face.scale.setScalar(.88);
+      face.rotation.set(-.06 + .045 * stroke, .29, -.13);
+      left.leg(-1.55, 1.29, -.08, false, .05);
+      right.leg(-1.55, 1.22, -.08, false, .05);
+      left.arm(-.24 + .18*lean + .065*stroke, .16 + .24*lean + .10*stroke, .36 + .26*lean + .02*cos(t*2.9), false, elbow.set(-.32,.24,.30));
+      right.arm(.43 + .11*lean,.34 + settle,.40,false,elbow.set(.45,.19,.17));
+    } else {
+      hips.rotation.y = .52 * lean;
+      body.rotation.set(.32*lean, -.52*lean, (1.26 + settle)*lean, 'YXZ');
+      face.position.set(0,.715,.084);
+      face.scale.setScalar(.79);
+      face.rotation.set(-.24,-.22 + .87*lean,-.16*lean);
+      lids.visible = lean > .45;
+      eyes.visible = !lids.visible;
+      left.leg(-1.61,1.36,.06,false,-.16);
+      right.leg(-1.68 + settle,1.47,.04,false,.14);
+      inverseTorso.copy(body.quaternion).invert();
+      restArm(left,-.28,.04,.27,-.12 - .35*lean,.135,.28);
+      restArm(right,.31 - .39*lean,.26,.21,.12 - .52*lean,.205 + settle,.26);
+    }
+  }
+
   function pose(action, t, paired = false, yaw = root.rotation.y, portrait = false, kiss = 0, mood) {
     if (previous !== action) {
       left.bathing(action === 'shower');
@@ -728,6 +756,7 @@ export function createCharacter(id) {
     lids.visible = sleeping || phase % 3.69 > 3.55;
     eyes.visible = !lids.visible;
     if (sleeping) return sleepPose(paired, breath);
+    if (action === 'cuddle') return cuddlePose(t, mood?.lean);
 
     if (action === 'shower') {
       face.position.y = .721;
@@ -1016,5 +1045,5 @@ export function createCharacter(id) {
     }
   }
   pose('idle', 0);
-  return {root, pose};
+  return {root, pose, lapCat: items.cofi[0]};
 }
