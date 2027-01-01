@@ -663,14 +663,16 @@ export function createCharacter(id) {
       hips.position.y += .26 * lean + .05 * sin(PI*lean);
       // Lead with the shoulders, arcing in front of PPA's glasses on the way down.
       hips.rotation.set(-.40*lean, .13*lean + .47*sin(PI*lean), 1.45*lean);
+      // Roll inward around TBV's spine while preserving the arc onto PPA's lap.
+      hips.rotateY(1.99 * lean);
       body.rotation.set(0,0,settle);
-      face.position.set(0,.715,.108);
+      face.position.set(0,.715,.108 - .084*lean);
       face.scale.setScalar(.79);
-      face.rotation.set(-.19,-.22 + .60*lean,-.56*lean);
+      face.rotation.set(-.19 + .68*lean,-.22 + .18*lean,-.12*lean);
       lids.visible = lean > .45;
       eyes.visible = !lids.visible;
-      left.leg(-1.61+.27*lean,1.38+.44*lean,.06,false,-.16*lean);
-      right.leg(-1.62-.08*lean + settle,1.51+.44*lean,.04,false,-.18*lean);
+      left.leg(-1.61+.50*lean,1.38+.74*lean,.06,false,-.08*lean);
+      right.leg(-1.62+.57*lean + settle,1.51+.20*lean,.04,false,-.10*lean);
       left.arm(-.07,.13+.24*lean,.30,false,elbow.set(-.25,.13,.15));
       right.arm(.06,.19+.18*lean,.30,false,elbow.set(.24,.15,.16));
     }

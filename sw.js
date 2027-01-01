@@ -5,9 +5,9 @@
  */
 'use strict';
 
-const VERSION = 'PPA1.0.1-c425b42a5ef2';
-const BUNDLE = ["app/core-8d30c5b65252.bin","app/scene-ce61cde7bab5.bin","app/start-9c74a70f9022.js","app/style-6ef997ba348d.css"];
-const BUNDLE_INTEGRITY = {"app/core-8d30c5b65252.bin":"sha384-NWapC7WMdofiij5LIBzixRwDzki9/ZfwSFei15O+wT4d6pScVzLsB9uo3++y800/","app/scene-ce61cde7bab5.bin":"sha384-yMkBidYCeo/SZq8yUE022vnXihJglgLRflMzyQ66ZqX3cugh8dJmg17rFT52HVKt"};
+const VERSION = 'PPA1.0.2-7ee8b57171c5';
+const BUNDLE = ["app/core-8d30c5b65252.bin","app/scene-86d32cfa553a.bin","app/start-351c053d5e34.js","app/style-4d8371e9369f.css"];
+const BUNDLE_INTEGRITY = {"app/core-8d30c5b65252.bin":"sha384-NWapC7WMdofiij5LIBzixRwDzki9/ZfwSFei15O+wT4d6pScVzLsB9uo3++y800/","app/scene-86d32cfa553a.bin":"sha384-GCUF2oJeH+nbp2sZOlHTlXzF4MkKH0UcQSeX6dI4eNECxAMALfgaYAVY4dbA+pYu"};
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'pocket-space:' + encodeURIComponent(SCOPE.pathname) + ':';
 const SHELL_CACHE = PREFIX + VERSION + ':shell';

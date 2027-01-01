@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
-  <meta name="pocket-version" content="PPA1.0.1 · 20:03 01 JAN 27">
-  <meta name="pocket-release" content="PPA1.0.1-c425b42a5ef2">
+  <meta name="pocket-version" content="PPA1.0.2 · 20:09 01 JAN 27">
+  <meta name="pocket-release" content="PPA1.0.2-7ee8b57171c5">
   <script>
     // Set the splash before first paint, even while the 3D scene is offline.
     {
@@ -25,7 +25,7 @@
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     }
   </script>
-  <link rel="stylesheet" href="./app/style-6ef997ba348d.css">
+  <link rel="stylesheet" href="./app/style-4d8371e9369f.css">
 </head>
 <body>
   <div id="loading">
@@ -94,16 +94,16 @@
       </div>
       <button id="notesClose" aria-label="Đóng sổ ghi chú" data-icon="x"></button>
     </header>
+    <div id="notesScroll" tabindex="0" aria-label="Danh sách ghi chú">
+      <ul id="notesList" aria-label="Việc cần làm"></ul>
+    </div>
+    <p id="notesStatus" role="status" hidden></p>
     <form id="notesCompose">
       <input id="notesInput" type="text" inputmode="text" enterkeyhint="done" maxlength="100" autocomplete="off" aria-describedby="notesStatus" aria-label="Việc cần làm" placeholder="Thêm một việc…" required>
       <button id="notesAdd" type="submit">Thêm</button>
     </form>
-    <p id="notesStatus" role="status" hidden></p>
-    <div id="notesScroll" tabindex="0" aria-label="Danh sách ghi chú">
-      <ul id="notesList" aria-label="Việc cần làm"></ul>
-    </div>
     <footer id="moodPicker" role="group" aria-label="Cảm xúc"></footer>
   </dialog>
-  <script type="module" src="./app/start-9c74a70f9022.js"></script>
+  <script type="module" src="./app/start-351c053d5e34.js"></script>
 </body>
 </html>

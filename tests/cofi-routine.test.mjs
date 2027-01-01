@@ -61,6 +61,10 @@ test('the sofa cuddle lifts both feet and lays TBV across PPA’s lap, with room
   }
   const [ppa,tbv] = pair;
   const head = point(tbv,'face');
+  const towardPpa = point(ppa,'face').sub(head).normalize();
+  const forward = joint => joint.getWorldDirection(head.clone());
+  assert.ok(forward(tbv.face).dot(towardPpa) > .80, 'look toward PPA, away from the camera');
+  assert.ok(forward(tbv.face.parent).dot(towardPpa) > .70, 'turn the chest inward too');
   assert.ok(head.x < ppa.root.position.x && point(tbv,'leftFoot').x > ppa.root.position.x);
   assert.ok(point(ppa,'leftHand').distanceTo(head) < .60);
   for (const foot of ['leftFoot','rightFoot']) {
